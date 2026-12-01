@@ -22,7 +22,7 @@ import { HANDS_CAPABILITIES } from './protocol.ts'
  */
 
 import { createHash } from 'node:crypto'
-import { readFileSync, lstatSync, realpathSync } from 'node:fs'
+import { readFileSync, lstatSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { HandsAuthError, ResourceAuthenticator } from './auth.ts'
@@ -452,15 +452,16 @@ function validateWorkspaceRoot(root: string): void {
   let current = absolute
   while (true) {
     const info = lstatSync(current)
-    // Node exposes Windows junctions as symbolic links. Comparing realpath also
-    // rejects aliases that the filesystem resolves differently.
+    // Check every ancestor: a junction above the workspace is also a boundary
+    // violation. Windows 8.3 names are ordinary directory names, not links.
     if (info.isSymbolicLink()) throw new HandsAdmissionError('PATH_REPARSE_POINT', 'workspace root contains a link')
     const parent = dirname(current)
     if (parent === current) break
     current = parent
   }
-  const normalize = (p: string) => process.platform === 'win32' ? p.toLowerCase() : p
-  if (!lstatSync(absolute).isDirectory() || normalize(realpathSync.native(absolute)) !== normalize(absolute)) {
+  // Do not compare native realpath text: Windows expands legitimate 8.3 temp
+  // paths (e.g. RUNNER~1) to long names. The ancestor checks enforce no links.
+  if (!lstatSync(absolute).isDirectory()) {
     throw new HandsAdmissionError('PATH_REPARSE_POINT', 'workspace root is not canonical')
   }
 }

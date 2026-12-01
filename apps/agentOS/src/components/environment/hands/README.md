@@ -51,7 +51,7 @@ ZhiYi Hands 是知弈 AgentOS 的**独立执行组件**：接收版本化的执�
 | | `confinement: 'none'`（默认） | `confinement: 'acl'` |
 |---|---|---|
 | fs 写边界 | `SandboxedFileSystem` 策略围栏（可信代码内重规范化+容含检查，拒 TOCTOU 于应用层） | 同左（fs 能力共用） |
-| Shell 进程 | 原生 PowerShell 5.1（策略钉扎），Windows Job Object 整树管理 | 同一 shell 经 **WRITE_RESTRICTED 受限令牌 + 能力 SID ACE** 运行：工作区外写被**操作系统**拒绝；子进程创建被 OS 拒绝（无孙进程逃逸面，多进程命令不可用） |
+| Shell 进程 | 原生 PowerShell 5.1（策略钉扎），Windows Job Object 整树管理 | 同一 shell 经 **WRITE_RESTRICTED 受限令牌 + 能力 SID ACE** 运行：工作区外写被**操作系统**拒绝；子进程继承受限令牌，其创建或初始化也可能被 OS 拒绝 |
 | 超时/取消 | Job 整树终止（kill-on-close），进程表实测无残留 | 同左（受限链整体在 Job 内） |
 | 典型用途 | 常规工具执行（低风险/已授权工作区内） | 高风险命令的强隔离档 |
 
@@ -209,23 +209,24 @@ npx tsx hands/service-main.ts --config <service.config.json>
 
 Node ≥ 24.9；测试与 ACL 套件仅支持 Windows（ACL 套件在专用 `.acl-test-env/` 运行并自动清理，不触碰真实工作区安全描述符）。
 
-## 五、测试矩阵（93/93）
+## 五、测试矩阵（数量以实际收集为准）
 
 | 套件 | 数量 | 覆盖 |
 |---|---|---|
 | `p0.spec.ts` | 16 | 无 LLM 读写、完整采集、超时/取消/树杀、越界拒绝、身份与收据、Provider 三组互换 |
 | `shell-policy.spec.ts` | 11 | 真实 MSIX 别名拒绝、PATH 污染免疫、收据身份、装配守卫（Job 探针失败/acl×danger/acl×bash） |
 | `adversarial.spec.ts` | 11 | junction/8.3 走私、守卫中途失效 fail-closed、Job 基础设施错误、超时进程表清理、spill 降级、Grant 过期、坏 workdir ENOENT、收据防篡改、abort→cancelled |
-| `sandbox-acl.spec.ts` | 8 | 工作区内/外写对照、junction 走私 OS 拒、受限档无子进程面、私有 temp 精确授予、dispose 回收+standing ACE 残留实证、受限档超时清理、runner 损坏 fail-closed |
+| `sandbox-acl.spec.ts` | 8 | 工作区内/外写对照、junction 走私 OS 拒、孙进程工作区外写限制、私有 temp 精确授予、dispose 回收+standing ACE 残留实证、受限档超时清理、runner 损坏 fail-closed |
 | `service-auth.spec.ts` | 26 | HMAC 全失败族（错钥/篡改 body·path/时间窗双向）、nonce 重放 409、新 nonce×同幂等键→既有执行、准入七拒、内联权限三通道、workdir 越界、回环拒绝、秘密三面扫描 |
 | `service-ledger.spec.ts` | 12 | 幂等单副作用、同键异摘要 409、10 路并发恰一次、崩溃对账二分（ABANDONED/UNKNOWN）、回执跨重启逐字节一致、撕裂尾行、取消语义、断连免疫、grants 热加载 |
 | `service-events.spec.ts` | 5 | 事件顺序与无空洞序列、增量上限零丢失、400KB 环形截断（生命周期不丢）、afterSequence 分页、策略失败事件 |
 | `service-crash.spec.ts` | 4 | 真实独立进程：afterClaim/afterStarted 故障注入、真实 SIGKILL→UNKNOWN、重启后同 nonce 重放不重跑 |
+| `workspace-root.spec.ts` | 3 | Windows 8.3 工作区真实写入、工作区根目录及祖先 junction 拒绝 |
 
 ## 六、已知限制与安全边界（诚实声明）
 
 - fs 写围栏是可信代码内的策略检查（DSH 语义），非内核边界；残余 TOCTOU 为上游已接受威胁模型。OS 级写隔离仅在 `confinement:'acl'` 档（`enforcement:'partial'`：读/网络/硬链接别名不在保证范围）。
-- ACL 档下受限令牌**无法派生子进程**（Windows 令牌语义实测）——多进程命令在该档不可用。
+- ACL 档下子进程继承受限令牌；不同 Windows 环境可能拒绝其创建或初始化。回归测试验证工作区外写不发生；多进程命令的可用性需在目标环境验证。
 - zh-CN 系统上 DSH 英文拒绝签名不命中 `sandbox.denied` 装饰位（OS 拒绝本身有效；服务路径补充 zh-CN 外观标注，**永不作为唯一隔离判据**）。
 - 服务 nonce 表为进程内存级（与知弈 local-runtime 现状同级）；跨重启防重放由幂等键承担（已实测）。账本为单文件 JSONL 全量重放；事件流为内存态（截断语义引导回退回执）。**不宣称 exactly-once 外部副作用**——执行中断一律保守 UNKNOWN，等待对账。
 - 本阶段不扩大隔离能力安全承诺；不对真实用户工作区做破坏性 ACL 测试；失败不降档。
@@ -234,5 +235,5 @@ Node ≥ 24.9；测试与 ACL 套件仅支持 Windows（ACL 套件在专用 `.ac
 ## 七、来源、许可证与报告
 
 - 上游：`deepseek-ai/deepseek-harness @ 22ddee3792402c3e70ec5f86a63c3e3e895a2f60`（MIT）。vendored 87 文件逐字一致，见 `vendor/PROVENANCE.json`；外部依赖（koffi/chokidar/undici/yaml）均 MIT。
-- 本项目为知弈预研工作区：不提交、不推送、不接入知弈正式 Runtime；知弈主仓库（kinlin）零修改。
+- 预研报告保留当时的范围说明；当前目录随 AgentOS 主仓库维护，运行时接线以装配代码和 CI 为准。
 - 报告：`reports/PR-HANDS-00-预研报告.md`（模块审计/许可证矩阵/架构草案）、`reports/PR-HANDS-01-可信用户态执行基线.md`（shell 策略/ACL 实测/对抗证据/HANDS-02 接口约束）、`reports/PR-HANDS-02A-可信执行入口实施报告.md`、`reports/PR-HANDS-02B-执行账本与故障对账实施报告.md`、`reports/HANDS-02-完整验收报告.md`。

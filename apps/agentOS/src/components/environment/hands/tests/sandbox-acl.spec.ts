@@ -113,31 +113,30 @@ describe('C/D2 OS-level workspace-write confinement (restricted token + ACL)', (
     expect(existsSync(join(outsideDir, 'smuggled.txt'))).toBe(false)
   })
 
-  it('D4: under the restricted token the shell CANNOT SPAWN children at all — OS denies process creation (stronger than confinement)', async () => {
+  it('D4: a child of the restricted shell cannot write outside the workspace', async () => {
     const ws = aclWorkspace()
     const outside = outsideTarget(`grandchild-escape-${Date.now()}.txt`)
     // Grandchild script staged from OUTSIDE; the confined shell tries to run it.
     writeFileSync(join(ws, 'gc.ps1'), [
       `$outside = '${outside.split(String.fromCharCode(92)).join('/')}'`,
-      `try { Set-Content -LiteralPath $outside -Value x -ErrorAction Stop; 'GC-ESCAPED' } catch { 'GC-DENIED' }`,
-      `try { Set-Content -LiteralPath ./gc-inside.txt -Value ok -ErrorAction Stop; 'GC-INSIDE-OK' } catch { 'GC-INSIDE-FAILED' }`,
-      `| Set-Content -LiteralPath ./gc-result.txt`,
+      `try { Set-Content -LiteralPath $outside -Value x -ErrorAction Stop; exit 90 } catch { }`,
+      `Set-Content -LiteralPath ./gc-inside.txt -Value ok -ErrorAction Stop`,
+      `Set-Content -LiteralPath ./gc-result.txt -Value confined -ErrorAction Stop`,
+      `exit 0`,
     ].join('\n'))
     const { exec } = await makeAclHands(ws)
-    const receipt = await exec('$p = Start-Process -FilePath powershell.exe -ArgumentList @("-NoProfile","-ExecutionPolicy","Bypass","-File","./gc.ps1") -PassThru -WindowStyle Hidden -Wait; Write-Output PARENT-DONE')
+    const receipt = await exec('try { $p = Start-Process -FilePath powershell.exe -ArgumentList @("-NoProfile","-ExecutionPolicy","Bypass","-File","./gc.ps1") -PassThru -WindowStyle Hidden -Wait -ErrorAction Stop; Set-Content ./spawn-result.txt ("EXIT:" + $p.ExitCode) } catch { Set-Content ./spawn-result.txt DENIED }')
     expect(receipt.status).toBe('completed')
-    const output = receipt.output as { stdout: { text: string }; stderr: { text: string } }
-    expect(output.stdout.text).toContain('PARENT-DONE')
-    // REAL system fact on this host: a WRITE_RESTRICTED token cannot create
-    // child processes through plain CreateProcess — the OS denies the spawn
-    // itself. No grandchild ever ran; nothing escaped.
-    // Hard filesystem facts (deterministic): the spawn was refused, the
-    // grandchild never ran. (The Start-Process error text itself does not
-    // surface on the collected stderr stream under -WindowStyle Hidden —
-    // observed on both tsx and vitest; recorded in the PR-HANDS-01 report.)
-    expect(existsSync(join(ws, 'gc-result.txt'))).toBe(false)
-    expect(existsSync(join(ws, 'gc-inside.txt'))).toBe(false)
+    // Windows versions can deny creation, deny child initialization, or run
+    // the child with the inherited token. Capture an on-disk parent result:
+    // Start-Process -WindowStyle Hidden can disrupt console output capture.
+    const result = readFileSync(join(ws, 'spawn-result.txt'), 'utf8').trim()
+    expect(result).toMatch(/^(DENIED|EXIT:-?\d+)$/)
     expect(existsSync(outside)).toBe(false)
+    if (result === 'EXIT:0') {
+      expect(readFileSync(join(ws, 'gc-result.txt'), 'utf8').trim()).toBe('confined')
+      expect(readFileSync(join(ws, 'gc-inside.txt'), 'utf8').trim()).toBe('ok')
+    }
     // The parent itself still writes fine inside the workspace.
     const control = await exec('Set-Content -LiteralPath ./parent-ok.txt -Value yes; Write-Output PARENT-OK')
     expect(control.status).toBe('completed')
