@@ -99,9 +99,11 @@ class NativeGeneralAgent(BaseAgent):
                 capacity=4,
                 allowedTools=[
                     "knowledge_search",
+                    "codebase_search",
                     "web_search",
                     "web_extract",
                     "current_datetime",
+                    "industrial_calculator",
                 ],
                 description="Executes domain-neutral understanding, analysis, and artifact delivery.",
             )

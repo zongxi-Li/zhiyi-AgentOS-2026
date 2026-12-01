@@ -11,6 +11,7 @@ from adapters.agent.base import BaseAgent, AgentProfile, AgentOutput
 from contracts.acg.capabilities import PlanningCapabilityDescriptor, CapabilityPromptProfile
 
 TOOLS = ['read_file','list_files','write_file','patch_file','run_tests']
+READ_ONLY_TOOLS = ['knowledge_search','web_search','web_extract','codebase_search','current_datetime','industrial_calculator']
 OUTPUT = {'type':'object','properties':{'workspace_changes':{'type':'array','items':{'type':'object'}},
     'test_results':{'type':'array','items':{'type':'object'}},'execution_receipts':{'type':'array','items':{'type':'object'}},
     'development_summary':{'type':'string'}},'required':['workspace_changes','test_results','execution_receipts','development_summary']}
@@ -27,7 +28,7 @@ ACTION = {'type':'object','properties':{'actions':{'type':'array','minItems':1,'
 class WorkspaceDeveloper(BaseAgent):
     def __init__(self):
         super().__init__(AgentProfile(agentName='workspace_developer',domain='general',capabilities=['workspace_execution'],
-            allowedTools=TOOLS,capacity=1,bindingPriority=100,
+            allowedTools=TOOLS + READ_ONLY_TOOLS,capacity=1,bindingPriority=100,
             description='AgentOS-owned file development and real pytest verification through audited workspace tools.'))
 
     async def run(self, context):

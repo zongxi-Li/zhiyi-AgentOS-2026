@@ -506,6 +506,16 @@ class AgentsToolRuntime:
     def scoped(self, allowed_tools: Iterable[str]) -> "AgentsToolRuntime":
         return AgentsToolRuntime(self.catalog, set(allowed_tools).intersection(self.allowed_tools))
 
+    def list_tools(self):
+        """Reuse executable SDK schemas for ACG discovery, never Chat-only tools."""
+        from copy import deepcopy
+        from contracts.tools import ToolDefinition
+        return tuple(ToolDefinition(name=name, source="read-only",
+            description=SDK_TOOLS[name].description,
+            parameters=deepcopy(SDK_TOOLS[name].params_json_schema))
+            for name in sorted(self.allowed_tools.intersection(ReadOnlyToolCatalog.TOOL_NAMES))
+            if name in SDK_TOOLS and self.catalog.is_available(name))
+
     def capabilities(self) -> dict[str, Any]:
         command_available = (
             "run_command" in self.allowed_tools

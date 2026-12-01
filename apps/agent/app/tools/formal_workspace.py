@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 from uuid import uuid4
 
-from adapters.tool.audited_runtime import AuditedToolRuntime
+from adapters.tool.audited_runtime import AuditedToolRuntime, ToolAuthorizationError
 from adapters.tool.hands_http import HandsExecutionCancelled, HandsOutcomeUnknown
 from support.async_tasks import await_settled
 from components.resource.scheduler.binder import LeaseKeepAlive
@@ -49,7 +49,12 @@ class FormalWorkspaceTools:
         return FormalWorkspaceTools(self.runtime,self.fallback,context,guard)
 
     def list_tools(self):
-        return hands_tools()
+        discover = getattr(self.fallback, 'list_tools', None)
+        extra = tuple(discover()) if callable(discover) else ()
+        definitions = (*hands_tools(), *extra)
+        if len({tool.name for tool in definitions}) != len(definitions):
+            raise ValueError('Duplicate tool names in composed ACG catalog')
+        return definitions
 
     def describe(self, name):
         return next((tool for tool in self.list_tools() if tool.name == name), None)
@@ -220,10 +225,47 @@ class FormalWorkspaceTools:
         return {"identity": request['identity'], "retrievalRequestHash": stable_checksum(request),
                 "resultHash": stable_checksum(payload), "result": payload}
 
+    async def _execute_catalog_tool(self, definition, arguments, operation_key, **kwargs):
+        from contracts.tools import ToolResult
+        context = self.context
+        if context is None or self.guard is None or not context.commit_id:
+            raise PermissionError('Formal NodeRunner authority required')
+        self.guard()
+        validate_contract_payload(arguments, definition.parameters,
+            step_id=context.step.step_id, direction='input')
+        policy = (context.run.acg_blueprint or {}).get('metadata', {})
+        if policy.get('evidenceScope') == 'task_input_only' and definition.name in {
+                'knowledge_search', 'web_search', 'web_extract', 'codebase_search'}:
+            raise ToolAuthorizationError(definition.name)
+        store = self.runtime.execution_value_store
+        describe_model = getattr(context.model_runtime, 'describe_model', None)
+        model = describe_model() if callable(describe_model) else None
+        provider = kwargs.get('provider') or getattr(model, 'provider', None)
+        identity = dict(runId=context.run.run_id, stepId=context.step.step_id, commitId=context.commit_id)
+        store.put_tool_value(run_id=context.run.run_id, step_id=context.step.step_id,
+            key=operation_key + ':request', payload={**identity, 'tool': definition.name, 'arguments': arguments,
+                'provider': provider})
+        cached = store.get_tool_value(run_id=context.run.run_id, key=operation_key + ':result')
+        if cached is not None:
+            return ToolResult.model_validate(cached['result'])
+        raw = await self.fallback.execute(definition.name, arguments,
+            commit_id=context.commit_id, provider=provider)
+        envelope = json.loads(raw.text)
+        result = ToolResult(name=definition.name, source=definition.source,
+            status='completed' if envelope.get('ok') else 'failed',
+            output={key: envelope[key] for key in ('summary', 'data', 'sources') if key in envelope},
+            error=None if envelope.get('ok') else {'code': next(
+                (record.error_code for record in raw.tool_executions if record.error_code), 'TOOL_EXECUTION_FAILED')})
+        store.put_tool_value(run_id=context.run.run_id, step_id=context.step.step_id,
+            key=operation_key + ':result', payload={**identity, 'result': result.model_dump(mode='json')})
+        return result
+
     async def execute(self, name, arguments, *, operation_key=None, **kwargs):
         requested_name = name
         definition = self.describe(name)
-        if definition is not None:
+        if definition is not None and definition.source != 'hands' and operation_key:
+            return await self._execute_catalog_tool(definition, arguments, operation_key, **kwargs)
+        if definition is not None and definition.source == 'hands':
             validate_contract_payload(arguments, definition.parameters, step_id='hands', direction='input')
             if name == 'shell.exec' and 'runner' in arguments:
                 name = 'run_tests'
