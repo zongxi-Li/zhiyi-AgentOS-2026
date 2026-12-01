@@ -241,6 +241,10 @@ class BoundedReActPlanningLoop:
                     # A foreign observation is an authority mismatch, not a
                     # candidate to repair inside this bound action session.
                     return self._hand_off(turn.final_decision, observation_id, session, call_index)
+                # Proposal-only sessions cannot acquire execution authority by
+                # repairing a candidate decision's semantic validation errors.
+                if (session.htn_used or session.horizon_used) and turn.final_decision.action != "wait":
+                    return self._hand_off(turn.final_decision, observation_id, session, call_index)
                 try:
                     validate_runtime_candidate_decision(
                         turn.final_decision, observation=observation, task_plan=task_plan)
