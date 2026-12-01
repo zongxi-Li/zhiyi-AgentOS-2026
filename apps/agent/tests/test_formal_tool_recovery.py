@@ -1,9 +1,7 @@
 """Only the installed formal write-ahead adapter can prove no dispatch occurred."""
 import asyncio
 import json
-from pathlib import Path
 import sqlite3
-import sys
 from types import SimpleNamespace
 
 import pytest
@@ -12,11 +10,9 @@ from app.tools.formal_workspace import FormalWorkspaceTools
 from components.executor.value_store import SQLiteExecutionValueStore
 from runtime.orchestration.permit_recovery import assert_native_readonly_retry_safe, assert_replay_safe_operations
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "agentOS" / "tests" / "runtime"))
-from TEST.tests.runtime.test_permit_readonly_recovery import (  # noqa: E402
-    _native_attempt, _replace_payload, _seed_memory_input,
-)
-from TEST.tests.runtime.test_settled_session_retry_audit import _settled_shell, _register_authorization  # noqa: E402
+from TEST.fixtures.execution_values import replace_tool_payload, seed_memory_input
+from TEST.tests.runtime.test_permit_readonly_recovery import _native_attempt
+from TEST.tests.runtime.test_settled_session_retry_audit import _settled_shell, _register_authorization
 
 
 @pytest.fixture
@@ -29,7 +25,7 @@ def session(tmp_path):
     turn = store.get_tool_value(run_id=run.run_id, key=key)
     turn["response"]["toolCalls"].append({"id": "shell-call", "type": "function", "function": {
         "name": "shell__exec", "arguments": json.dumps({"command": "echo reviewed", "workdir": "."})}})
-    _replace_payload(store, run.run_id, key, turn)
+    replace_tool_payload(store, run.run_id, key, turn)
     runtime = SimpleNamespace(execution_value_store=store)
     runtime.tool_runtime = tools = FormalWorkspaceTools(runtime, SimpleNamespace(allowed_tools=()))
     services.tool_non_invocation_prover = tools.prove_not_dispatched
@@ -217,7 +213,7 @@ def test_formal_empty_session_with_frozen_memory_can_retry_without_replaying_wor
     store = runtime.execution_value_store
     with store._connection:
         store._connection.execute("DELETE FROM execution_values WHERE run_id=?", (run.run_id,))
-    _seed_memory_input(store, run, node, with_record=True)
+    seed_memory_input(store, run, node, with_record=True)
     before = list(store._connection.execute("SELECT * FROM execution_values ORDER BY reference"))
     proof = assert_native_readonly_retry_safe(services, run, node)
     assert proof["kind"] == "native_session_not_dispatched"
@@ -295,14 +291,14 @@ def test_formal_no_dispatch_only_exempts_validated_internal_memory(session, dama
     store = runtime.execution_value_store
     with store._connection:
         store._connection.execute("DELETE FROM execution_values WHERE run_id=?", (run.run_id,))
-    reference, snapshot = _seed_memory_input(store, run, node, with_record=True)
+    reference, snapshot = seed_memory_input(store, run, node, with_record=True)
     if damage == "owner":
         with store._connection:
             store._connection.execute("UPDATE execution_values SET step_id='other' WHERE reference=?", (reference,))
     elif damage in {"policy", "fake_memory"}:
         if damage == "policy": snapshot["policy"]["read"] = False
         else: snapshot["request"] = {"invocationId": node.operation_id + ":tools:0:call:0"}
-        _replace_payload(store, run.run_id, node.operation_id + ":memory-retrieval", snapshot)
+        replace_tool_payload(store, run.run_id, node.operation_id + ":memory-retrieval", snapshot)
     else:
         key = node.operation_id + ":hidden-activity"
         payload = (snapshot if damage == "extra_slot" else

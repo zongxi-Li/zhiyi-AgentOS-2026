@@ -8,7 +8,8 @@ from contracts.workflow import StepStatus
 from runtime.orchestration.permit_recovery import (
     _settled_result_data, assert_native_readonly_retry_safe, settled_retry_observations,
 )
-from TEST.tests.runtime.test_permit_readonly_recovery import _native_attempt, _replace_payload, store
+from TEST.fixtures.execution_values import replace_tool_payload
+from TEST.tests.runtime.test_permit_readonly_recovery import _native_attempt, store
 
 
 def confirmed_read(store, *, tool="fs.read", terminal_status="failed"):
@@ -19,11 +20,11 @@ def confirmed_read(store, *, tool="fs.read", terminal_status="failed"):
     if tool == "fs.list":
         receipt["output"] = {"path": ".", "entries": [{"name": "source.py", "type": "file", "size": 25}]}
         receipt["checksum"] = stable_checksum({key: value for key, value in receipt.items() if key != "checksum"})
-        _replace_payload(store, run.run_id, operation + ":receipt", receipt)
+        replace_tool_payload(store, run.run_id, operation + ":receipt", receipt)
     cached = store.get_tool_value(run_id=run.run_id, key=operation + ":result")
     cached["record"].update(status="completed", receiptChecksum=receipt["checksum"])
     cached["data"] = _settled_result_data(receipt, cached["record"]["executionId"], tool)
-    _replace_payload(store, run.run_id, operation + ":result", cached)
+    replace_tool_payload(store, run.run_id, operation + ":result", cached)
     return services, run, node, operation, cached, others
 
 
@@ -69,15 +70,15 @@ def test_repeatable_but_unconfirmed_or_failed_reads_never_supply_success_content
         receipt = cached["data"]["handsReceipt"]
         receipt["status"] = "failed"
         receipt["checksum"] = stable_checksum({key: value for key, value in receipt.items() if key != "checksum"})
-        _replace_payload(store, run.run_id, operation + ":receipt", receipt)
+        replace_tool_payload(store, run.run_id, operation + ":receipt", receipt)
         cached["record"]["receiptChecksum"] = receipt["checksum"]
-        _replace_payload(store, run.run_id, operation + ":result", cached)
+        replace_tool_payload(store, run.run_id, operation + ":result", cached)
     elif defect in {"failed_record", "unmatched_projection"}:
         if defect == "failed_record":
             cached["record"]["status"] = "failed"
         else:
             cached["data"]["content"] = "unverified content"
-        _replace_payload(store, run.run_id, operation + ":result", cached)
+        replace_tool_payload(store, run.run_id, operation + ":result", cached)
     else:
         store.put_tool_value(run_id=run.run_id, step_id=node.step_id, key=operation + ":unsettled",
             payload={"runId": run.run_id, "stepId": node.step_id, "attemptId": node.attempt_id,
@@ -97,11 +98,11 @@ def test_retry_observations_revalidate_all_evidence_against_admitted_proof(store
         proof["evidenceFingerprint"] = "forged"
     elif tamper == "result":
         cached["data"]["content"] = "changed after admission"
-        _replace_payload(store, run.run_id, operation + ":result", cached)
+        replace_tool_payload(store, run.run_id, operation + ":result", cached)
     else:
         receipt = cached["data"]["handsReceipt"]
         receipt["checksum"] = "changed after admission"
-        _replace_payload(store, run.run_id, operation + ":receipt", receipt)
+        replace_tool_payload(store, run.run_id, operation + ":receipt", receipt)
     with pytest.raises(ValueError, match="evidence changed|Hands receipt"):
         settled_retry_observations(services, run, node.step_id)
 

@@ -21,6 +21,7 @@ from runtime.orchestration.planning_results import read_planning_result_page
 from runtime.orchestration.state_persistence import acg_execution_state_from_run
 from runtime.orchestration.workspace_planning_context import workspace_discovery_snapshot
 from TEST.tests.runtime.test_planning_loop import Agent, Planner, attach, prepared, runtime_at
+from TEST.fixtures.execution_values import replace_tool_payload
 from TEST.tests.contracts.test_execution_evidence import EvidenceRun
 
 
@@ -257,10 +258,9 @@ def test_context_reader_requires_the_original_owned_content_address(tmp_path, ta
             key="unrelated-diagnostic-slot", payload=payload)
         entry = entry.model_copy(update={"context_ref": reference})
     else:
+        key = planning_context_key(payload)
         payload["request"]["goal"] = "changed after sealing"
-        with sqlite3.connect(store.db_path) as connection:
-            connection.execute("UPDATE execution_values SET payload_json=? WHERE reference=?",
-                (json.dumps(payload), entry.context_ref))
+        replace_tool_payload(store, run.run_id, key, payload)
         entry = entry.model_copy(update={"checksum": stable_checksum(payload)})
     observation = observation.model_copy(update={"context_catalog": (entry,)})
     with pytest.raises(ValueError):

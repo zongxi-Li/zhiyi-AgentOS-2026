@@ -5,6 +5,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
+from TEST.fixtures.execution_values import clear_run_values, replace_tool_payload, seed_memory_input
 from components.executor.value_store import SQLiteExecutionValueStore
 from contracts import stable_checksum
 from contracts.capability import ModelInvocationResponse
@@ -124,23 +125,10 @@ def test_existing_receipt_still_requires_authentic_correlation(store, defect):
     receipt.update(changes[defect])
     if defect != "checksum":
         receipt["checksum"] = stable_checksum({key: value for key, value in receipt.items() if key != "checksum"})
-    _replace_payload(store, run.run_id, operation + ":receipt", receipt)
+    replace_tool_payload(store, run.run_id, operation + ":receipt", receipt)
     with pytest.raises(ValueError, match="Hands receipt"):
         _readonly_session_proof(run, node,
             {"workspaceId": "workspace", "grantId": "grant"}, store._connection)
-
-
-def _replace_payload(store, run_id, key, payload):
-    # The storage layer checksums every body, so rewritten content must bring its
-    # metadata along; the body returns inline because no fixture needs an external one.
-    reference = "tool:" + hashlib.sha256((run_id + ":" + key).encode()).hexdigest()
-    encoded = json.dumps(payload)
-    data = encoded.encode("utf-8")
-    with store._connection:
-        store._connection.execute("UPDATE execution_values SET payload_json=? WHERE reference=?",
-                                  (encoded, reference))
-        store._connection.execute("UPDATE execution_value_storage SET byte_length=?,checksum=?,content_ref=NULL WHERE reference=?",
-                                  (len(data), hashlib.sha256(data).hexdigest(), reference))
 
 
 def test_readonly_proof_rejects_a_hidden_write_request_or_unknown_activity(store):
@@ -201,7 +189,7 @@ def test_diagnostic_exemption_requires_the_reserved_ledger_owner_and_exact_seale
             payload["request"]["capabilityId"] = "shell.exec"
         else:
             payload["__planning_context__"]["runId"] = "another-run"
-        _replace_payload(store, run.run_id, key, payload)
+        replace_tool_payload(store, run.run_id, key, payload)
     else:
         column, value = {"wrong_owner": ("step_id", node.step_id), "wrong_kind": ("kind", "context"),
             "operation_bound": ("operation_id", node.operation_id)}[defect]
@@ -234,7 +222,7 @@ def test_terminal_read_receipt_without_cached_result_can_be_retry_safe(store, st
     receipt = store.get_tool_value(run_id=run.run_id, key=operation + ":receipt")
     receipt["status"] = status
     receipt["checksum"] = stable_checksum({key: value for key, value in receipt.items() if key != "checksum"})
-    _replace_payload(store, run.run_id, operation + ":receipt", receipt)
+    replace_tool_payload(store, run.run_id, operation + ":receipt", receipt)
     ref = "tool:" + hashlib.sha256((run.run_id + ":" + operation + ":result").encode()).hexdigest()
     with store._connection:
         store._connection.execute("DELETE FROM execution_values WHERE reference=?", (ref,))
@@ -443,32 +431,9 @@ def _session_non_invocation(**kwargs):
 
 def _empty_native_attempt(store, **kwargs):
     seeded = _native_attempt(store, **kwargs)
-    run_id = seeded[1].run_id
-    with store._connection:
-        # A raw delete bypasses the store's own cleanup, so the checksum metadata goes with its rows.
-        store._connection.execute("DELETE FROM execution_value_files WHERE reference IN (SELECT reference FROM execution_value_storage WHERE run_id=?)", (run_id,))
-        store._connection.execute("DELETE FROM execution_value_storage WHERE run_id=?", (run_id,))
-        store._connection.execute("DELETE FROM execution_values WHERE run_id=?", (run_id,))
+    clear_run_values(store, seeded[1].run_id)
     seeded[0].tool_non_invocation_prover = _session_non_invocation
     return seeded
-
-
-def _seed_memory_input(store, run, node, *, with_record=False):
-    from components.executor.memory_input import frozen_memory_policy, normalize_memory_policy
-
-    policy = normalize_memory_policy(run.get_step(node.step_id).input)
-    records = ([{"memoryId": "prior-finding", "memoryType": "episodic", "scope": run.run_id,
-        "content": {"finding": "previously verified dependency"}, "createdAt": "2026-11-16T00:00:00Z"}]
-        if with_record else [])
-    snapshot = {"schemaVersion": 1,
-        "identity": {"runId": run.run_id, "stepId": node.step_id,
-            "attemptId": node.attempt_id, "commitId": node.operation_id},
-        "policy": frozen_memory_policy(policy), "records": records,
-        "retrievalEvent": {"scope": run.run_id, "mode": "bm25", "budget": policy["tokenBudget"],
-            "hitRefs": [record["memoryId"] for record in records]} if policy["read"] else None}
-    reference = store.put_tool_value(run_id=run.run_id, step_id=node.step_id,
-        key=node.operation_id + ":memory-retrieval", payload=snapshot)
-    return reference, snapshot
 
 
 @pytest.mark.parametrize("before_model", [False, True])
@@ -478,7 +443,7 @@ def test_frozen_memory_is_an_execution_input_and_does_not_block_safe_recovery(st
     services, run, node, *_ = prepare(store)
     if not read_memory:
         run.get_step(node.step_id).input = {"memoryPolicy": {"read": False, "write": False}}
-    reference, snapshot = _seed_memory_input(store, run, node, with_record=read_memory)
+    reference, snapshot = seed_memory_input(store, run, node, with_record=read_memory)
     before = list(store._connection.execute("SELECT * FROM execution_values ORDER BY reference"))
     proof = assert_native_readonly_retry_safe(services, run, node)
     assert proof["retrySafe"] is True
@@ -495,7 +460,7 @@ def test_frozen_memory_is_an_execution_input_and_does_not_block_safe_recovery(st
 def test_recovery_trusts_only_the_exact_owned_validated_memory_input(store, before_model, damage):
     prepare = _empty_native_attempt if before_model else _native_attempt
     services, run, node, *_ = prepare(store)
-    reference, snapshot = _seed_memory_input(store, run, node, with_record=True)
+    reference, snapshot = seed_memory_input(store, run, node, with_record=True)
     if damage.startswith("ledger_"):
         column, value = {"ledger_run": ("run_id", "other-run"), "ledger_step": ("step_id", "other-step"),
             "ledger_kind": ("kind", "context"), "ledger_operation": ("operation_id", node.operation_id)}[damage]
@@ -513,7 +478,7 @@ def test_recovery_trusts_only_the_exact_owned_validated_memory_input(store, befo
         elif damage == "scope": snapshot["records"][0]["scope"] = "other-run"
         elif damage == "event": snapshot["retrievalEvent"]["hitRefs"] = []
         elif damage == "external_fields": snapshot["request"] = {"invocationId": node.operation_id + ":hidden-write"}
-        _replace_payload(store, run.run_id, node.operation_id + ":memory-retrieval", snapshot)
+        replace_tool_payload(store, run.run_id, node.operation_id + ":memory-retrieval", snapshot)
     with pytest.raises(ValueError):
         assert_native_readonly_retry_safe(services, run, node)
 
@@ -522,7 +487,7 @@ def test_recovery_trusts_only_the_exact_owned_validated_memory_input(store, befo
 def test_valid_memory_input_never_hides_a_real_write_request(store, before_model):
     prepare = _empty_native_attempt if before_model else _native_attempt
     services, run, node, *_ = prepare(store)
-    _seed_memory_input(store, run, node)
+    seed_memory_input(store, run, node)
     operation = node.operation_id + ":tools:1:call:0"
     store.put_tool_value(run_id=run.run_id, step_id=node.step_id, key=operation + ":request",
         payload={"request": _request(operation, "fs.write", "note.txt").model_dump(by_alias=True, mode="json")})
@@ -532,14 +497,14 @@ def test_valid_memory_input_never_hides_a_real_write_request(store, before_model
 
 def test_memory_input_alone_cannot_authorize_recovery_and_is_included_in_its_evidence_fingerprint(store):
     services, run, node, *_ = _empty_native_attempt(store)
-    _, snapshot = _seed_memory_input(store, run, node)
+    _, snapshot = seed_memory_input(store, run, node)
     services.tool_non_invocation_prover = None
     with pytest.raises(ValueError, match="no-dispatch proof"):
         assert_native_readonly_retry_safe(services, run, node)
     services.tool_non_invocation_prover = _session_non_invocation
     first = assert_native_readonly_retry_safe(services, run, node)
     snapshot["retrievalEvent"]["fallbackReason"] = "SEMANTIC_MODEL_NOT_CONFIGURED"
-    _replace_payload(store, run.run_id, node.operation_id + ":memory-retrieval", snapshot)
+    replace_tool_payload(store, run.run_id, node.operation_id + ":memory-retrieval", snapshot)
     second = assert_native_readonly_retry_safe(services, run, node)
     assert first["evidenceFingerprint"] != second["evidenceFingerprint"]
 

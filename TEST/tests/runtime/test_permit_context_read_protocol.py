@@ -8,7 +8,8 @@ from adapters.tool.context_read import ContextReadTools
 from components.executor.value_store import SQLiteExecutionValueStore
 from contracts.context_read import context_read_parameters
 from runtime.orchestration.permit_recovery import assert_native_readonly_retry_safe
-from TEST.tests.runtime.test_permit_readonly_recovery import _native_attempt, _replace_payload
+from TEST.fixtures.execution_values import replace_tool_payload
+from TEST.tests.runtime.test_permit_readonly_recovery import _native_attempt
 
 
 @pytest.fixture
@@ -31,7 +32,7 @@ def append_context_call(attempt, *, version=None, tool="context.read_page", argu
     turn = store.get_tool_value(run_id=run.run_id, key=key)
     turn["response"]["toolCalls"].append({"id": "context-call", "type": "function", "function": {
         "name": tool.replace(".", "__"), "arguments": json.dumps(arguments)}})
-    _replace_payload(store, run.run_id, key, turn)
+    replace_tool_payload(store, run.run_id, key, turn)
     return services, run, node
 
 

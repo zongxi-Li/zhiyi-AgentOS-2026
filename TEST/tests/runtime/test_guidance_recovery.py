@@ -8,7 +8,8 @@ from contracts import stable_checksum
 from contracts.capability import ModelInvocationResponse
 from contracts.execution_guidance import ExecutionGuidance, execution_guidance_key
 from runtime.orchestration.permit_recovery import _readonly_session_proof, assert_native_readonly_retry_safe
-from TEST.tests.runtime.test_permit_readonly_recovery import _empty_native_attempt, _replace_payload, _seed, store  # noqa: F401
+from TEST.fixtures.execution_values import replace_tool_payload
+from TEST.tests.runtime.test_permit_readonly_recovery import _empty_native_attempt, _seed, store  # noqa: F401
 
 
 def reference(run_id, key):
@@ -107,7 +108,7 @@ def test_internal_guidance_requires_exact_ledger_slot_owner_and_sealed_payload(s
         if damage == "version": payload["version"] = True
         elif damage == "hash": payload["guidanceHash"] = "a" * 64
         else: payload["request"] = {"invocationId": node.operation_id + ":tools:0:call:1"}
-        _replace_payload(store, run.run_id, key, payload)
+        replace_tool_payload(store, run.run_id, key, payload)
     with pytest.raises(ValueError):
         proof(store, run, node)
 
@@ -126,7 +127,7 @@ def test_delivery_chain_and_archived_message_cannot_be_substituted(store, damage
     elif damage == "message_hash": payload["messageHash"] = "a" * 64
     else:
         delivery(store, run, node, 7, guidance(run, node), payload["guidanceHash"])
-    _replace_payload(store, run.run_id, key, payload)
+    replace_tool_payload(store, run.run_id, key, payload)
     with pytest.raises(ValueError):
         proof(store, run, node)
 
@@ -150,7 +151,7 @@ def test_completion_race_receipt_binds_the_frozen_final_candidate_and_delivered_
         payload["feedback"] = None
         payload["feedbackHash"] = stable_checksum(None)
     elif damage == "chain": payload["deliveredGuidanceHash"] = None
-    _replace_payload(store, run.run_id, key, payload)
+    replace_tool_payload(store, run.run_id, key, payload)
     if damage:
         with pytest.raises(ValueError, match="execution guidance"):
             assert_native_readonly_retry_safe(services, run, node)

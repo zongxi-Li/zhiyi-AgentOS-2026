@@ -11,7 +11,8 @@ from contracts import stable_checksum
 from contracts.task_operator_policy import TaskOperatorPolicy
 from components.executor.value_store import SQLiteExecutionValueStore
 from runtime.orchestration.permit_recovery import _native_session_proof, _registered_settled_proof, operator_recovery_authorization, settled_retry_observations
-from TEST.tests.runtime.test_permit_readonly_recovery import _native_attempt, _replace_payload
+from TEST.fixtures.execution_values import replace_tool_payload
+from TEST.tests.runtime.test_permit_readonly_recovery import _native_attempt
 
 
 @pytest.fixture
@@ -36,23 +37,23 @@ def _settled_shell(store):
     model["response"]["requestId"] = turn_key
     model["response"]["toolCalls"][0]["function"] = {
         "name": "shell__exec", "arguments": json.dumps(arguments)}
-    _replace_payload(store, run.run_id, turn_key + ":model-turn", model)
+    replace_tool_payload(store, run.run_id, turn_key + ":model-turn", model)
     request = store.get_tool_value(run_id=run.run_id, key=operation + ":request")
     request["request"].update(capabilityId="shell.exec", input=arguments)
-    _replace_payload(store, run.run_id, operation + ":request", request)
+    replace_tool_payload(store, run.run_id, operation + ":request", request)
     receipt = store.get_tool_value(run_id=run.run_id, key=operation + ":receipt")
     receipt.update(capabilityId="shell.exec", output={
         "stdout": {"text": "fixture\n", "truncated": False},
         "stderr": {"text": "", "truncated": False}, "exitCode": 0})
     receipt["checksum"] = stable_checksum({key: value for key, value in receipt.items() if key != "checksum"})
-    _replace_payload(store, run.run_id, operation + ":receipt", receipt)
+    replace_tool_payload(store, run.run_id, operation + ":receipt", receipt)
     cached = store.get_tool_value(run_id=run.run_id, key=operation + ":result")
     cached["record"].update(tool="shell.exec", status="completed", receiptChecksum=receipt["checksum"])
     cached["data"] = {"stdout": "fixture\n", "stdoutTruncated": False,
         "stderr": "", "stderrTruncated": False, "exitCode": 0,
         "executionId": cached["record"]["executionId"], "receiptChecksum": receipt["checksum"],
         "handsReceipt": receipt, "status": "completed"}
-    _replace_payload(store, run.run_id, operation + ":result", cached)
+    replace_tool_payload(store, run.run_id, operation + ":result", cached)
     auth = {"intent": "recover", "operationId": "explicit-recover", "requestFingerprint": "request-sha",
         "missionId": run.mission_id, "runId": run.run_id, "stepId": node.step_id,
         "policyRevision": 1, "actor": {"userId": "operator", "tenantId": "tenant"},
@@ -106,7 +107,7 @@ def test_tampered_result_data_record_or_ownership_is_rejected(store, defect):
             store._connection.execute("UPDATE execution_values SET kind='context' WHERE reference=?",
                 (_key_ref(run, operation + ":result"),))
     if defect != "kind":
-        _replace_payload(store, run.run_id, operation + ":result", cached)
+        replace_tool_payload(store, run.run_id, operation + ":result", cached)
     with pytest.raises(ValueError):
         _proof(store, run, node, auth)
 
@@ -234,7 +235,7 @@ def test_current_artifact_hash_is_rechecked_before_old_observations_are_reused(s
     proof = _register_authorization(store, run, node, auth)
     cached = store.get_tool_value(run_id=run.run_id, key=operation + ":result")
     cached["data"]["stdout"] = "modified after recovery admission"
-    _replace_payload(store, run.run_id, operation + ":result", cached)
+    replace_tool_payload(store, run.run_id, operation + ":result", cached)
     with pytest.raises(ValueError):
         _registered_settled_proof(services, run, node, proof, connection=store._connection)
 

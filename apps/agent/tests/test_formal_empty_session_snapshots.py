@@ -6,20 +6,20 @@ from types import SimpleNamespace
 
 import pytest
 
-from contracts.planning_context import PLANNING_CONTEXT_OWNER
+from contracts.planning_context import PLANNING_CONTEXT_OWNER, planning_context_key
 from contracts import stable_checksum
 from contracts.execution_guidance import ExecutionGuidance, execution_guidance_key
 from runtime.orchestration.planning_context_catalog import build_planning_context_catalog
-from tests.test_formal_tool_recovery import _seed_memory_input, session  # noqa: F401
+from TEST.fixtures.execution_values import clear_run_values, replace_tool_payload, seed_memory_input
+from tests.test_formal_tool_recovery import session  # noqa: F401
 
 
 @pytest.fixture
 def empty_session_snapshot(session):
     services, run, node, _, runtime, tools = session
     store = runtime.execution_value_store
-    with store._connection:
-        store._connection.execute("DELETE FROM execution_values WHERE run_id=?", (run.run_id,))
-    _seed_memory_input(store, run, node, with_record=True)
+    clear_run_values(store, run.run_id)
+    seed_memory_input(store, run, node, with_record=True)
     services.workflow_store = SimpleNamespace(get_mission=lambda _: SimpleNamespace(
         title="Review saved context", domain="general", intent="review"))
     entries = build_planning_context_catalog(services, run)
@@ -55,6 +55,7 @@ def test_only_the_owned_exactly_sealed_snapshot_is_exempt_from_execution_closure
                 (value, entry.context_ref))
     else:
         payload = store.get_output(run_id=run.run_id, output_ref=entry.context_ref)
+        key = planning_context_key(payload)
         if damage == "reference":
             store.put_tool_value(run_id=run.run_id, step_id=PLANNING_CONTEXT_OWNER,
                 key="unsealed-copy", payload=payload)
@@ -63,9 +64,8 @@ def test_only_the_owned_exactly_sealed_snapshot_is_exempt_from_execution_closure
                 payload["__planning_context__"].pop("trust")
             else:
                 payload["__planning_context__"]["sourceRunId"] = "another-run"
-            with store._connection:
-                store._connection.execute("UPDATE execution_values SET payload_json=? WHERE reference=?",
-                    (json.dumps(payload), entry.context_ref))
+            # Preserve storage integrity so this exercises the snapshot seal.
+            replace_tool_payload(store, run.run_id, key, payload)
     with pytest.raises(ValueError, match="admitted model or tool work"):
         prove_empty_session(run, node, store, tools)
 
@@ -123,7 +123,6 @@ def test_guidance_cannot_hide_unowned_unsealed_or_external_activity(empty_sessio
     else:
         if damage == "hash": payload["guidanceHash"] = "b" * 64
         else: payload["request"] = {"invocationId": node.operation_id + ":tools:0:call:0"}
-        with store._connection:
-            store._connection.execute("UPDATE execution_values SET payload_json=? WHERE reference=?", (json.dumps(payload), ref))
+        replace_tool_payload(store, run.run_id, key, payload)
     with pytest.raises(ValueError):
         prove_empty_session(run, node, store, tools)
