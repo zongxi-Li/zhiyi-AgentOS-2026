@@ -2,7 +2,7 @@
   <section class="docking-workbench" aria-label="Mission 停靠工作区" @scroll.capture="scrollbars.onScroll">
     <Teleport :to="topbarTarget || 'body'" :disabled="!topbarTarget">
     <nav ref="layoutMenu" class="docking-workbench__toolbar" aria-label="工作区布局">
-      <button class="docking-workbench__menu-trigger" type="button" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">布局</button>
+      <button class="docking-workbench__menu-trigger" :class="{ 'is-open': menuOpen }" type="button" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">布局</button>
       <div v-if="menuOpen" class="docking-workbench__menu" role="menu" aria-label="布局选项">
       <button type="button" role="menuitemcheckbox" :aria-checked="arranging" @click="arranging = !arranging">{{ arranging ? '完成布局调整' : '调整布局' }}</button>
       <button v-for="id in DOCK_PANELS" :key="id" type="button" role="menuitemcheckbox" :aria-checked="!hidden.includes(id)"
@@ -193,9 +193,10 @@ defineExpose({ restoreLeftPane, toggleRightPane, setBottomPanelCollapsed, resetL
 .docking-workbench__panel { height: 100%; width: 100%; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .docking-workbench__panel--sidebar { background: var(--wb-surface-1); }
 .docking-workbench__toolbar { position: relative; flex: 0 0 auto; color: var(--text-secondary); font: 500 14px var(--font-sans); -webkit-app-region: no-drag; }
-.docking-workbench__toolbar button { border: 0; border-radius: 4px; padding: 5px 8px; color: inherit; background: transparent; cursor: pointer; font: inherit; -webkit-app-region: no-drag; }
-.docking-workbench__toolbar .docking-workbench__menu-trigger { height: 28px; padding: 0 8px; color: var(--app-topbar-muted); font: 520 13px var(--font-serif); white-space: nowrap; }
-.docking-workbench__toolbar button:hover:not(:disabled) { color: var(--text-primary); background: var(--wb-hover); }
+.docking-workbench__toolbar button { border: 0; border-radius: 6px; padding: 5px 8px; color: inherit; background: transparent; cursor: pointer; font: inherit; -webkit-app-region: no-drag; }
+.docking-workbench__toolbar .docking-workbench__menu-trigger { height: 26px; padding: 0 8px; color: var(--app-topbar-muted); font: inherit; font-family: var(--font-serif); font-size: 13px; font-weight: 520; line-height: 1.6; letter-spacing: 0; white-space: nowrap; }
+.docking-workbench__toolbar button:hover:not(:disabled),
+.docking-workbench__toolbar .docking-workbench__menu-trigger.is-open { color: var(--app-topbar-text); background: var(--app-topbar-hover); }
 .docking-workbench__menu { position: absolute; top: 100%; left: 0; z-index: 1000; min-width: 180px; padding: 5px; border: 1px solid var(--wb-border); border-radius: 7px; background: var(--bg-card); color: var(--text-primary); box-shadow: 0 8px 24px rgb(0 0 0 / 20%); }
 .docking-workbench__menu button { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; white-space: nowrap; font-size: 12px; }
 .docking-workbench__menu button:last-child { border-top: 1px solid var(--wb-border-soft); margin-top: 4px; border-radius: 0; }

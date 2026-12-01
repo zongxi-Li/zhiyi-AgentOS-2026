@@ -41,6 +41,9 @@ const changes = computed(() => {
         <option v-for="entry in [...versions.entries.value].reverse()" :key="graphVersionKey(entry)" :value="graphVersionKey(entry)">{{ graphVersionPair(entry) }}{{ entry.current ? ' · 当前' : ' · 历史' }}</option>
       </select></label>
       <button class="version-toolbar__follow" :class="{ 'is-active': versions.following.value }" type="button" :aria-pressed="versions.following.value" @click="versions.follow()"><span aria-hidden="true" class="follow-dot" />{{ versions.following.value ? '跟随当前' : '返回当前' }}</button>
+      <div v-if="!versions.following.value && versions.selected.value && !versions.selected.value.current" class="version-history-notice" role="status">
+        正在查看 {{ graphVersionPair(versions.selected.value) }}<template v-if="versions.current.value"> · 当前 {{ graphVersionPair(versions.current.value) }}</template>
+      </div>
       <span class="version-toolbar__spacer" />
       <button type="button" class="version-toolbar__compare" :disabled="!versions.previous.value" :aria-pressed="versions.comparing.value"
         @click="versions.comparing.value = !versions.comparing.value">{{ versions.comparing.value ? '退出对比' : mode === 'plan' ? '对比上一规划' : '对比上一版' }}</button>
@@ -48,11 +51,6 @@ const changes = computed(() => {
       </template>
     </div>
     <div class="version-toolbar__meta">
-    <template v-if="versions">
-    <div v-if="!versions.following.value && versions.selected.value && !versions.selected.value.current" class="version-history-notice" role="status">
-      <span>正在查看 {{ graphVersionPair(versions.selected.value) }}<template v-if="versions.current.value"> · 当前 {{ graphVersionPair(versions.current.value) }}</template></span>
-    </div>
-    </template>
     <slot name="status" />
     </div>
     <template v-if="versions">
@@ -91,7 +89,7 @@ const changes = computed(() => {
 .follow-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .version-toolbar .version-toolbar__compare[aria-pressed="true"] { color: var(--wb-accent); border-color: color-mix(in srgb, var(--wb-accent) 40%, var(--wb-border-soft)); background: color-mix(in srgb, var(--wb-accent) 8%, var(--wb-surface-section)); }
 .version-toolbar .version-toolbar__refresh { width: 28px; padding: 0; background: transparent; border-color: transparent; }
-.version-history-notice { display: flex; min-width: 0; color: var(--wb-accent); font-size: 10px; line-height: 22px; }
+.version-history-notice { min-width: 0; padding-left: 8px; border-left: 1px solid var(--wb-border-soft); color: var(--wb-accent); font-size: 10px; line-height: 18px; }
 .version-summary { display: flex; flex: 0 1 auto; min-width: 0; align-items: center; flex-wrap: wrap; gap: 2px 6px; }
 .version-summary p { max-width: 220px; min-width: 0; margin: 0; line-height: 22px; color: var(--wb-text-secondary); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .version-summary__facts { display: flex; flex-wrap: wrap; gap: 5px; color: var(--wb-text-muted); font-size: 10px; }

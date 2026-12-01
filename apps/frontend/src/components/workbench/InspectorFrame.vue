@@ -44,7 +44,7 @@ const emit = defineEmits<{
 .inspector-frame__meta { display: flex; flex: 1 1 100%; align-items: center; justify-content: flex-start; gap: 8px; min-width: 0; }
 .inspector-frame__actions { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; }
 .inspector-frame__header strong { display: block; overflow-wrap: anywhere; font-size: 14px; font-weight: 600; line-height: 1.6; }
-.inspector-frame__badge { align-self: flex-start; padding: 3px 6px; border: 1px solid var(--wb-border); border-radius: var(--wb-radius-sm); color: var(--wb-warning); font: 10px var(--font-mono, monospace); }
+.inspector-frame__badge { flex: 0 0 auto; padding: 3px 6px; border: 1px solid var(--wb-border); border-radius: var(--wb-radius-sm); color: var(--wb-warning); font: 10px var(--font-mono, monospace); }
 .inspector-frame__body { container-type: inline-size; min-width: 0; min-height: 0; overflow: auto; padding: 0 18px 24px; background: var(--wb-surface-1); scrollbar-gutter: stable; }
 .inspector-frame__body :deep(.inspector-section) { margin-bottom: 10px; }
 .inspector-frame__body :deep(.inspector-section:last-child) { margin-bottom: 0; }
