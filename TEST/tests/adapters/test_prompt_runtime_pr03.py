@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from TEST.tests._paths import REPO_ROOT, AGENTOS_ROOT, TEST_ROOT
+from TEST.tests._paths import REPO_ROOT
 
 import json
-from pathlib import Path
 
 from adapters.model.native_prompt import NativeCapabilityPromptBuilder
 from adapters.model.protocols import StructuredGenerationResult
@@ -22,7 +21,7 @@ from support.packs.native_capabilities import build_default_capability_catalog
 
 
 def test_behavioral_eval_manifest_is_valid_and_contains_chinese_injection() -> None:
-    manifest_path = REPO_ROOT / "evals" / "prompt_runtime_pr03_cases.json"
+    manifest_path = REPO_ROOT / "TEST" / "fixtures" / "prompt_runtime_pr03_cases.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     chinese_case = next(
         case for case in manifest["injectionCases"] if case["id"] == "plugin-zh-01"
