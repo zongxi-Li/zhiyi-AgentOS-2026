@@ -18,10 +18,26 @@ jobs:
       - run: python ops/scripts/infra/check_repository_hygiene.py
 
   python:
-    name: Python kernel, application and native launcher
+    name: Python - ${{ matrix.suite }}
     needs: hygiene
     runs-on: windows-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The foundation shard owns the whole tree except the two explicitly
+          # partitioned subtrees, so new test directories remain covered.
+          - suite: kernel-foundation
+            pytest-args: TEST/tests --ignore=TEST/tests/components --ignore=TEST/tests/runtime -n 4 --dist loadscope
+          - suite: kernel-components
+            pytest-args: TEST/tests/components -n 4 --dist loadscope
+          - suite: kernel-runtime
+            pytest-args: TEST/tests/runtime -n 4 --dist loadscope
+          - suite: agent
+            pytest-args: apps/agent/tests -n 4 --dist loadscope
+          - suite: native-launcher
+            pytest-args: ops/scripts/infra/tests
     env:
       PYTHONUTF8: '1'
     steps:
@@ -43,14 +59,15 @@ jobs:
         working-directory: apps/agentOS/src/components/environment/hands
       - run: npm ci
         working-directory: apps/agentOS/src/components/environment/compact
-      - name: AgentOS kernel
-        run: python -m pytest --rootdir=. -c apps/agentOS/pytest.ini TEST/tests -n 4 --dist loadscope -q
-      - name: Agent application
-        if: ${{ !cancelled() }}
-        run: python -m pytest --rootdir=. -c apps/agentOS/pytest.ini apps/agent/tests -n 4 --dist loadscope -q
-      - name: Native launcher and repository regression tests
-        if: ${{ !cancelled() }}
-        run: python -m pytest --rootdir=. -c apps/agentOS/pytest.ini ops/scripts/infra/tests -q
+      - name: Run ${{ matrix.suite }} tests
+        run: python -m pytest --rootdir=. -c apps/agentOS/pytest.ini ${{ matrix.pytest-args }} -q --durations=25 -o faulthandler_timeout=120 --junitxml=test-results/${{ matrix.suite }}.xml
+      - name: Python test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-test-results-${{ matrix.suite }}
+          path: test-results/*.xml
+          if-no-files-found: ignore
 
   frontend:
     needs: hygiene
