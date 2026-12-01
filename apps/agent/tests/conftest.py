@@ -102,7 +102,7 @@ class _ContractReviewTestProvider:
         from app.llm.schemas import compact_schema_name
 
         required = set(schema.get("required") or [])
-        if {"observationId", "action", "reason"} <= required:
+        if {"observationId", "action"} <= required:
             request = json.loads(prompt)
             observation = request["observation"]
             return {
@@ -290,6 +290,19 @@ class _ReadOnlyToolTestRuntime:
             sources=[source],
             toolExecutions=[record],
         )
+
+
+@pytest.fixture(autouse=True)
+def _isolate_default_runtime_databases(monkeypatch, tmp_path):
+    # Explicit environment maps may omit optional stores; those omissions must
+    # not send parallel tests to the application's shared data/*.sqlite3 files.
+    # A test's runtime restarts deliberately reuse the same isolated defaults.
+    from app.execution import wiring
+
+    monkeypatch.setattr(wiring, "_DEFAULT_DATABASES", {
+        key: str(tmp_path / Path(value).name)
+        for key, value in wiring._DEFAULT_DATABASES.items()
+    })
 
 
 @pytest.fixture(autouse=True)

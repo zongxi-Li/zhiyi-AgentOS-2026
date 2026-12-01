@@ -117,7 +117,7 @@ class _StreamingProviderHandler(BaseHTTPRequestHandler):
             .get("schema", {})
         )
         required = set(schema.get("required") or [])
-        if {'observationId', 'action', 'reason'} <= required:
+        if {'observationId', 'action'} <= required:
             request = json.loads(payload['messages'][-1]['content'])
             observation = request['observation']
             value = {
