@@ -109,7 +109,9 @@ def test_planner_bridge_rejects_nested_execution_identity(foundation) -> None:
             key="risk",
             title="分析风险",
             objective="判断风险",
-            metadata={"routing": {"agentId": "legal-agent"}},
+            # Use an allowed metadata namespace so the test reaches the nested
+            # identity guard instead of failing the namespace allowlist first.
+            metadata={"source": {"agentId": "legal-agent"}},
         )])
 
 

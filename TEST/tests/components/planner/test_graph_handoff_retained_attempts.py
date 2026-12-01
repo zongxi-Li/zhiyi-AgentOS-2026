@@ -1,4 +1,4 @@
-"""Keep genuine failed-operation identities across successive graph handoffs."""
+"""Preserve admitted history and reject legacy reads without source policy evidence."""
 import asyncio
 import json
 
@@ -9,12 +9,13 @@ from contracts.execution import NodeExecutionPhase, NodeExecutionRecord
 from contracts.workflow import WorkflowStatus
 from domain.identity_graph.bindings import ExecutionBinding
 from domain.models import Attempt, StepExecution
+from runtime.orchestration.permit_recovery import assert_replay_safe_operations
 from TEST.tests.components.planner.test_execution_permit import ready_handoff as ready_handoff
 from TEST.tests.components.planner.test_graph_handoff_generation import activate_next_graph, next_activation
 
 
-def cancelled_native_history(tmp_path):
-    """A real completed prefix plus a cancelled native read awaiting retry."""
+def legacy_native_history_without_policy(tmp_path):
+    """A completed prefix plus a legacy read with no journaled admission policy."""
     from adapters.agent.native import NativeGeneralAgent
     from contracts.acg.planning import CommunicationSpec
     from components.mission.semantic_service import MissionSemanticService
@@ -119,30 +120,30 @@ def cancelled_native_history(tmp_path):
     ledger, _ = attach_handoff(rt, workflow)
     SQLiteExecutionPermitStore.upgrade_schema(workflow.db_path)
     rt.enable_execution_permit(SQLiteExecutionPermitStore(workflow.db_path))
-    from runtime.orchestration.permit_recovery import assert_replay_safe_operations
     assert_replay_safe_operations(rt, workflow.get_run(run.run_id))
     return rt, workflow, agent, run.run_id, node, ledger
 
 
-def test_cancelled_native_read_history_survives_successive_handoffs_without_relabeling(tmp_path):
-    rt, workflow, agent, run_id, node, ledger = cancelled_native_history(tmp_path)
+def test_legacy_native_read_without_admitted_policy_cannot_enter_graph_handoff(tmp_path):
+    rt, workflow, agent, run_id, node, ledger = legacy_native_history_without_policy(tmp_path)
     receipts = rt.execution_value_store.list_node_commits(run_id=run_id)
-    for version, added, predecessor in ((2, "D", "C"), (3, "E", "D")):
-        before = workflow.get_run(run_id)
-        activation = activate_next_graph(rt, before, key="native-history-" + str(version), node=added, predecessor=predecessor)
-        result = rt.prepare_graph_handoff(activation, idempotency_key="native-history-handoff-" + str(version))
-        assert result.status == "STATE_PREPARED", result
-        record = ledger.get_handoff(result.handoff_id)
-        assert record.graph_version == version and record.candidate.state["completedStepIds"] == ["A"]
-        assert record.identity_link.retained_attempt_ids == (node.attempt_id,)
-        issued = rt.issue_execution_permit(result.handoff_id, idempotency_key="native-history-permit-" + str(version))
-        assert issued.status == "ISSUED", issued
+    activation = activate_next_graph(rt, workflow.get_run(run_id), key="native-history-2", node="D", predecessor="C")
+    before = workflow.get_run(run_id)
+    # This legacy Attempt has no issued generation or journaled source memory
+    # policy. A graph revision cannot manufacture that missing admission proof.
+    # This rejection test does not establish support for migrating such reads;
+    # successful migration requires a separate, trustworthy source-policy chain.
+    with pytest.raises(ValueError, match="historical retry lacks its admitted graph and memory policy"):
+        assert_replay_safe_operations(rt, before)
+    for _ in range(2):
+        result = rt.prepare_graph_handoff(activation, idempotency_key="native-history-handoff-2")
+        assert result.status == "REJECTED" and result.code == "INVALID_PROPOSAL", result
+        assert ledger.handoff_for(activation) is None
+        assert workflow.get_run(run_id) == before
         assert rt.execution_value_store.list_node_commits(run_id=run_id) == receipts
         assert retained_node(rt, run_id, node.operation_id) == node
         assert rt.identity_lifecycle.repositories.attempts.get(node.attempt_id).status.value == "cancelled"
         assert agent.calls == ["A"]
-        if version == 2:
-            assert asyncio.run(rt.execute_prepared_run(run_id)).status == WorkflowStatus.WAITING_REVIEW
 
 
 def retain_noninvoked_failure(rt, workflow, agent, run_id, permit, *, step_id="C"):

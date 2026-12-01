@@ -1,6 +1,6 @@
 """Real business input -> v2 native execution -> canonical artifact and HTTP."""
 
-from TEST.tests._paths import REPO_ROOT, AGENTOS_ROOT, TEST_ROOT
+from TEST.tests._paths import REPO_ROOT
 import asyncio
 import hashlib
 import json
@@ -138,8 +138,13 @@ def test_invalid_contract_and_cancel_never_claim_final_success(tmp_path):
     rt.mission_semantic_service.commit(OWNER, MissionSemanticRequest(missionId=mission.mission_id,
         operationId="basis", expectedMissionRevision=0, objective="review", constraints=[], sourceRefs=["input:contractText"]))
     _, run = rt.prepare_run(mission.mission_id)
-    failed = asyncio.run(rt.execute_prepared_run(run.run_id))
-    assert failed.status != WorkflowStatus.COMPLETED and not result_projection(rt, run.run_id)["artifacts"]
+    from components.executor.graph import ACGSuperstepError
+    with pytest.raises(ACGSuperstepError) as failure:
+        asyncio.run(rt.execute_prepared_run(run.run_id))
+    assert isinstance(failure.value.cause, ValueError)
+    assert "contract requires amount" in str(failure.value.cause)
+    failed = rt.workflow_store.get_run(run.run_id)
+    assert failed.status == WorkflowStatus.FAILED and not result_projection(rt, run.run_id)["artifacts"]
     assert not any(r["stage"] == "committed" for r in rt.execution_value_store.list_node_commits(run_id=run.run_id))
     rt2, agent2, rid = asyncio.run(prepare_revision(tmp_path / "cancel"))
     rt2.cancel(rid)
