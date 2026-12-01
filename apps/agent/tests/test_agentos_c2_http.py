@@ -169,10 +169,23 @@ def test_real_http_initial_chain_idempotency_and_restart(tmp_path):
         assert not agent.calls
         assert not runtime.execution_value_store.list_node_commits(run_id=created["runId"])
         assert not before["graph_handoffs"] and not before["graph_execution_permits"]
-        public = str([created, mat, response.json(), run_response])
-        for secret in (TOKEN, "initialSourceFingerprint", "sourceProvenance", "idempotencyKey", "packageChecksum",
-                       "authenticatedUserId", "signature", "contractText"):
-            assert secret not in public
+        def walk(value):
+            yield value
+            if isinstance(value, dict):
+                children = value.values()
+            elif isinstance(value, list):
+                children = value
+            else:
+                return
+            for child in children:
+                yield from walk(child)
+        public_values = list(walk([created, mat, response.json(), run_response]))
+        private_keys = {"initialSourceFingerprint", "sourceProvenance", "idempotencyKey", "packageChecksum",
+                        "authenticatedUserId", "signature", "contractText"}
+        assert all(not private_keys.intersection(value) for value in public_values if isinstance(value, dict))
+        # input:contractText is public provenance; the actual input body is private.
+        assert all(TOKEN not in value and CONTRACT not in value
+                   for value in public_values if isinstance(value, str))
     with server(tmp_path) as (client, runtime, agent):
         restored = client.get(PREFIX + "/runs/" + created["runId"])
         assert restored.status_code == 200, restored.text
