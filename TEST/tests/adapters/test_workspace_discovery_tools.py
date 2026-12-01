@@ -84,7 +84,10 @@ async def test_discovery_can_read_source_after_listing_without_batch_submission_
         assert 'A scope suggestion is a proposal for ACG' in instructions
         assert 'one complete directory listing or one bounded batch' not in instructions
         if native_request:
-            assert {tool['function']['name'] for tool in payload['tools']} == {'fs__list', 'fs__read'}
+            advertised = {tool['function']['name'] for tool in payload['tools']}
+            assert {'fs__list', 'fs__read'} <= advertised
+            assert advertised <= {'fs__list', 'fs__read', 'context__list_sources',
+                                  'context__read', 'context__read_page'}
         return [('fs.list', {'path': '.'})]
 
     def read_source(payload):

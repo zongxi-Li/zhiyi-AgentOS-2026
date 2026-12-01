@@ -16,9 +16,11 @@ class Repository:
     files: dict[str, str]
     listings: dict[str, list[dict[str, str]]]
     configuration_marker: str
+    cache_directory: str = ".cache"
 
 
-def repository(*, source_files: int = 19, git_fanout: int = 80, cache_fanout: int = 12) -> Repository:
+def repository(*, source_files: int = 19, git_fanout: int = 80, cache_fanout: int = 12,
+               cache_directory: str = ".cache") -> Repository:
     """Make metadata trees large without touching the host filesystem."""
     marker = "discovery-config-actual-project-7f41"
     files = {
@@ -26,15 +28,15 @@ def repository(*, source_files: int = 19, git_fanout: int = 80, cache_fanout: in
         "package.json": json.dumps({"name": marker, "scripts": {"test": "vitest run"},
             "dependencies": {"vue": "3.5.0"}, "devDependencies": {"vitest": "3.2.0"}}, sort_keys=True),
         "pyproject.toml": '[project]\nname = "' + marker + '"\nrequires-python = ">=3.11"\n',
-        ".gitignore": ".cache/\nnode_modules/\n",
+        ".gitignore": f"{cache_directory}/\nnode_modules/\n",
         ".git/config": "[core]\nrepositoryformatversion = 0\nbare = false\n",
-        ".cache/state.json": '{"cache": "generated state"}',
+        f"{cache_directory}/state.json": '{"cache": "generated state"}',
     }
     files.update({f"src/module_{index:02d}.py": f"def value_{index:02d}():\n    return {index}\n"
                   for index in range(source_files)})
     files.update({f".git/objects/{index:02x}/object.txt": f"object fixture {index}"
                   for index in range(git_fanout)})
-    files.update({f".cache/generated_{index:02d}.json": json.dumps({"generated": index})
+    files.update({f"{cache_directory}/generated_{index:02d}.json": json.dumps({"generated": index})
                   for index in range(cache_fanout)})
     entries: dict[str, dict[str, str]] = {".": {}}
     for path in files:
@@ -48,7 +50,7 @@ def repository(*, source_files: int = 19, git_fanout: int = 80, cache_fanout: in
                 entries.setdefault(directory, {})
     listings = {path: [{"name": name, "type": children[name]} for name in sorted(children)]
                 for path, children in entries.items()}
-    return Repository(files=files, listings=listings, configuration_marker=marker)
+    return Repository(files=files, listings=listings, configuration_marker=marker, cache_directory=cache_directory)
 
 
 @dataclass

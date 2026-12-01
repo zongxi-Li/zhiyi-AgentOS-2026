@@ -8,6 +8,7 @@ import pytest
 
 from adapters.tool.audited_runtime import ToolAuthorizationError
 from components.memory import MemoryService
+from components.planner.workspace_defaults import inferred_exclusions
 from contracts import stable_checksum
 from contracts.execution_evidence import workspace_observation_progress
 from contracts.mission_semantic import MissionSemanticRequest
@@ -134,15 +135,16 @@ class DiscoveryPlannerModel:
                                      "path": ["content", 4]}}
                 ignore = feedback[-1]["result"]["data"]["observations"]
                 assert ignore["path"] == ".gitignore"
-                assert ".cache/" in ignore["output"]["text"]
+                assert self.repo.cache_directory + "/" in ignore["output"]["text"]
                 self.scope_revision = {"taskPlan": deepcopy(payload["taskPlan"]),
                                        "observation": deepcopy(observation)}
                 return {"observationId": payload["observationId"], "action": "revise",
                     "reason": "The inspected ignore configuration identifies the generated cache subtree",
                     "taskPlanPatch": {"missionId": observation["missionId"], "basePlanVersion": 2,
                         "planVersion": 3, "metadata": {"workspaceScope": {"version": 1,
-                            "requirements": [{**FULL_SCOPE, "excludePaths": [".git", ".cache"]}],
-                            "rationale": "The committed .gitignore identifies .cache as generated project state; "
+                            "requirements": [{**FULL_SCOPE, "excludePaths": [
+                                *inferred_exclusions("."), self.repo.cache_directory]}],
+                            "rationale": f"The committed .gitignore identifies {self.repo.cache_directory} as generated project state; "
                                 "retain source, configuration and all unread relevant work.",
                             "sourceRefs": [ignore["receiptRef"], acquired[0]["outputRef"]]}}}}
             return {"observationId": payload["observationId"], "action": "continue",
@@ -231,9 +233,12 @@ def _admit(initial_context, transport):
     ids=["inferred-source-scope", "explicit-full-scope", "review-refines-inferred-scope"])
 async def test_native_discovery_is_admitted_before_reading_then_plans_and_completes_same_run(
         initial_run, hands_stack, monkeypatch, explicit_scope, revise_scope):
-    repo = repository(git_fanout=0 if explicit_scope else 80, cache_fanout=0 if explicit_scope else 12)
+    # .cache is already excluded by default; use a project-specific directory
+    # so evidence-based scope refinement still exercises a real scope change.
+    repo = repository(git_fanout=0 if explicit_scope else 80, cache_fanout=0 if explicit_scope else 12,
+                      cache_directory=".project-cache" if revise_scope else ".cache")
     transport = install_repository(hands_stack, monkeypatch, repo,
-        forbidden_prefixes=() if explicit_scope else (".git", ".cache"))
+        forbidden_prefixes=() if explicit_scope else (".git", repo.cache_directory))
     model = DiscoveryPlannerModel(repo, revise_scope=revise_scope)
     initial_context = _native_run(initial_run, model, explicit_scope=explicit_scope)
     runtime, workflow, agent, run, _ = initial_context
@@ -272,7 +277,8 @@ async def test_native_discovery_is_admitted_before_reading_then_plans_and_comple
             formal_plans.append(plan)
             assert plan.metadata["workspaceDiscovery"]["phase"] == "formal"
             if revise_scope:
-                assert set(effective_workspace_requirements(context.run)[0].exclude_paths) == {".git"}
+                assert set(effective_workspace_requirements(context.run)[0].exclude_paths) == set(inferred_exclusions("."))
+                assert repo.cache_directory not in effective_workspace_requirements(context.run)[0].exclude_paths
         if capability == "task_understanding":
             return AgentOutput(output={"task_summary": "Review the actual source, configuration and unresolved scope",
                                        "constraints": []})
@@ -338,8 +344,11 @@ async def test_native_discovery_is_admitted_before_reading_then_plans_and_comple
     assert all("coverageInvalidation" not in item for item in review_progress)
     requirements = effective_workspace_requirements(result)
     assert len(requirements) == 1
-    assert set(requirements[0].exclude_paths) == (set() if explicit_scope else {".git", ".cache"})
-    expected_files = {path for path in repo.files if explicit_scope or not path.startswith((".git/", ".cache/"))}
+    expected_exclusions = set() if explicit_scope else set(inferred_exclusions("."))
+    if revise_scope:
+        expected_exclusions.add(repo.cache_directory)
+    assert set(requirements[0].exclude_paths) == expected_exclusions
+    expected_files = {path for path in repo.files if explicit_scope or not path.startswith((".git/", repo.cache_directory + "/"))}
     assert set(transport.paths("fs.read")) == expected_files
     assert all(count == 1 for count in transport.paths("fs.read").values())
     final_progress = workspace_observation_progress(result, runtime.execution_value_store)[0]

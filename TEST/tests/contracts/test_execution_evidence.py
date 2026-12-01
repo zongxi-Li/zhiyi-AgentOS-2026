@@ -11,6 +11,7 @@ import pytest
 from adapters.tool.hands_http import receipt_checksum
 from components.executor.value_store import SQLiteExecutionValueStore
 from components.planner.intent_analyzer import IntentParser, _PROFILE_SCHEMA
+from components.planner.workspace_defaults import inferred_exclusions
 from contracts.execution_evidence import (
     WorkspaceObservationRequirement,
     _is_scoped_observation,
@@ -1105,7 +1106,7 @@ def test_initial_source_read_promotion_preserves_model_exclusions():
     profile = IntentParser(llm=Model()).parse(intent="Review the source repository")
     requirement = profile.workspace_observations[0]
     assert requirement.operation == "read" and requirement.recursive
-    assert requirement.exclude_paths == (".git", "build")
+    assert set(requirement.exclude_paths) == {".git", "build", *inferred_exclusions(".")}
 
 
 def test_explicit_full_scope_cannot_be_shrunk_by_model_exclusions():
@@ -1131,7 +1132,8 @@ def test_repository_review_with_bound_workspace_has_initial_read_scope_even_if_m
     binding = {"workspaceId": "workspace", "grantId": "grant"}
     profile = IntentParser(llm=Model()).parse(intent="审查整个仓库", task_input={"workspaceBinding": binding})
     assert profile.workspace_observations == [WorkspaceObservationRequirement(
-        kind="directory", path=".", operation="read", recursive=True)]
+        kind="directory", path=".", operation="read", recursive=True,
+        excludePaths=inferred_exclusions("."))]
 
 
 def test_explicit_names_only_scope_is_not_promoted_to_source_reading():
