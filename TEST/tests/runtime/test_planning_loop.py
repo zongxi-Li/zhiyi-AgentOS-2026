@@ -603,15 +603,23 @@ def test_cancel_while_planner_decides_cannot_commit_stale_decision(tmp_path):
     entered, release = threading.Event(), threading.Event()
     def choose(o, p):
         entered.set()
-        release.wait(5)
+        assert release.wait(30), "test did not release the blocked Planner"
         return RuntimePlanningDecision(observationId=o.fingerprint(), action="complete", reason="late response")
     attach(runtime, Planner(choose))
     async def scenario():
         execution = asyncio.create_task(runtime.execute_prepared_run(run.run_id))
-        assert await asyncio.to_thread(entered.wait, 5)
-        runtime.cancel(run.run_id)
-        release.set()
-        await execution
+        try:
+            # Full CI includes process/SQLite contention before this boundary.
+            # This is synchronization, not a five-second performance contract.
+            assert await asyncio.to_thread(entered.wait, 30), "Planner boundary was not reached"
+            runtime.cancel(run.run_id)
+            release.set()
+            await execution
+        finally:
+            release.set()
+            if not execution.done():
+                execution.cancel()
+            await asyncio.gather(execution, return_exceptions=True)
     asyncio.run(scenario())
     assert runtime.get_status(run.run_id).status == WorkflowStatus.CANCELLED
 

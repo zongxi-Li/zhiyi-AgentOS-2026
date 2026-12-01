@@ -2688,7 +2688,8 @@ class RuntimeApplication(CollaboratorAccess):
                     self._transition_step(step, StepStatus.CANCELLED)
                     step.error = "Cancelled while waiting for execution resources"
             run.active_step_ids = [step_id for step_id in run.active_step_ids if step_id not in waiting]
-            run.execution_state["activeStepIds"] = list(run.active_step_ids)
+            if waiting:
+                run.execution_state["activeStepIds"] = list(run.active_step_ids)
             self.trace_store.append(
                 run=run,
                 event_type=TraceEventType.RUN_CANCELLED,

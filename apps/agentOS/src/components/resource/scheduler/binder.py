@@ -66,12 +66,18 @@ class LeaseKeepAlive:
             loop = asyncio.get_running_loop()
             done = loop.create_future()
 
+            def finish(failure: Exception | None) -> None:
+                # Cancellation can cancel the observer before its worker exits.
+                # Inspect the Future on the event loop, not on the worker thread.
+                if not done.done():
+                    done.set_result(failure)
+
             def renew() -> None:
                 try:
                     failure = self._renew_until_stopped()
                 except Exception as exc:
                     failure = exc
-                loop.call_soon_threadsafe(done.set_result, failure)
+                loop.call_soon_threadsafe(finish, failure)
 
             # Binding persistence and Identity projection can block the loop.
             # The worker owns renewal from allocation until stop joins it.

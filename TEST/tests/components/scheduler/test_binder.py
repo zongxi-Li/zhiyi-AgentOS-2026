@@ -735,6 +735,38 @@ def test_lease_ttl_expires_and_capacity_recovers() -> None:
     assert second.status == "allocated"
 
 
+def test_cancelled_lease_observer_does_not_complete_a_cancelled_future() -> None:
+    async def scenario():
+        plane = _plane()
+        _register(plane, "runtime:edge-exec-1", capacity=1)
+        binder = ResourceBinder(plane)
+        allocated = binder.bind_ready(run_id="run-1", step_id="step-1",
+            attempt_id="attempt-1", requirement=_requirement())
+        keeper = LeaseKeepAlive(binder.coordinator, allocated.lease)
+        errors = []
+        loop = asyncio.get_running_loop()
+        previous_handler = loop.get_exception_handler()
+        loop.set_exception_handler(lambda _, context: errors.append(context))
+        try:
+            keeper.start()
+            worker = next(t for t in threading.enumerate()
+                if t.name == f"lease-renewal:{allocated.lease.lease_id}")
+            await asyncio.sleep(0)  # Observer now awaits its completion Future.
+            keeper._task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await keeper._task
+            keeper._stopped.set()
+            await asyncio.to_thread(worker.join, 5)
+            assert not worker.is_alive()
+            await asyncio.sleep(0)  # Deliver the worker completion callback.
+            assert errors == []
+        finally:
+            keeper._stopped.set()
+            loop.set_exception_handler(previous_handler)
+
+    asyncio.run(scenario())
+
+
 def test_lease_keep_alive_renews_the_current_lease_version() -> None:
     async def scenario() -> None:
         plane = _plane()
