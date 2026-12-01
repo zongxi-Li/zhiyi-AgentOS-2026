@@ -50,6 +50,7 @@ _TEST_CHROMA_DIR.mkdir(parents=True)
 os.environ["AGENT_CHROMA_PATH"] = str(_TEST_CHROMA_DIR)
 _TEST_WORKFLOW_DIR = TEST_TEMP_ROOT / f"kinlin-agent-workflow-tests-{uuid.uuid4().hex}"
 _TEST_WORKFLOW_DIR.mkdir(parents=True)
+os.environ["AGENTOS_LLM_PROFILES_FILE"] = str(_TEST_WORKFLOW_DIR / "llm_profiles.json")
 os.environ["AGENTOS_WORKFLOW_DB_PATH"] = str(
     _TEST_WORKFLOW_DIR / "workflows.sqlite3"
 )
@@ -306,7 +307,21 @@ def _isolate_default_runtime_databases(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def _force_mock_llm(monkeypatch):
+def _isolate_llm_profiles(monkeypatch, tmp_path):
+    from app.llm.profiles import PROFILES_FILE_OVERRIDE_ENV, set_profile_store_for_tests
+
+    # Keep bootstrap state separate from stores explicitly created by a test;
+    # profile bootstrap tests change the environment before their first load.
+    monkeypatch.setenv(PROFILES_FILE_OVERRIDE_ENV, str(tmp_path / "mock-gateway" / "llm_profiles.json"))
+    set_profile_store_for_tests(None)
+    try:
+        yield
+    finally:
+        set_profile_store_for_tests(None)
+
+
+@pytest.fixture(autouse=True)
+def _force_mock_llm(monkeypatch, _isolate_llm_profiles):
     """默认让所有测试走 mock LLM，保证稳定、零成本、零网络。
 
     生产环境通过 .env 的 DEEPSEEK_*/DASHSCOPE_* 自动接通真实模型；
