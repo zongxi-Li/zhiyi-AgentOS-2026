@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/brand/show2.png" width="640" alt="知弈 AgentOS">
+  <img src="docs/assets/brand/荒原.png" width="640" alt="知弈 AgentOS">
 </p>
 
 <p align="center">
@@ -112,11 +112,11 @@
 </table>
 
 <p align="center">
-  <img src="docs/架构设计/架构图/知弈AgentOS-ACG架构图.png" alt="ACG 动态群体智能引擎架构" width="100%" />
+  <video src="docs/assets/videos/show_video-20261121.mp4" controls preload="metadata" width="100%" aria-label="知弈 AgentOS 演示视频"></video>
 </p>
 
 <p align="center">
-  <sub>ACG 引擎全景：端到端闭环、三层解耦、规划与编译、计算图模型、就绪集并行执行、低熵通信与自愈闭环</sub>
+  <a href="docs/assets/videos/show_video-20261121.mp4">▶ 观看知弈 AgentOS 演示视频（MP4）</a>
 </p>
 
 ---
