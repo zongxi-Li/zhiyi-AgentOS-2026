@@ -80,14 +80,16 @@ def edit(client, mission, revision=1, operation="edit-one", objective="changed g
         "expectedMissionRevision": revision, "objective": objective, "constraints": [], "sourceRefs": []})
 
 
-def finished(runtime, run_id):
-    until = time.monotonic() + 5
+def finished(runtime, run_id, *, expected_status="completed"):
+    # This exercises real multi-store persistence, not a five-second latency SLA.
+    # Leave headroom for concurrent Windows CI workers without delaying fast runs.
+    until = time.monotonic() + 30
     while time.monotonic() < until:
         run = runtime.workflow_store.get_run(run_id)
-        if run.status.value in {"completed", "failed"}:
-            assert run.status.value == "completed", run.execution_state
+        if run.status.value in {"completed", "failed", "cancelled", "superseded"}:
+            assert run.status.value == expected_status, run.model_dump_json(by_alias=True)
             return run
-        time.sleep(.01)
+        time.sleep(.05)
     pytest.fail("isolated execution did not finish: " + run.model_dump_json(by_alias=True))
 
 

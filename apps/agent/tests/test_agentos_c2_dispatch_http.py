@@ -415,7 +415,8 @@ def test_shutdown_leaves_no_tasks_and_uncertain_invocation_is_blocked(tmp_path):
         created, request = permitted(client)
         trusted_call(client, ready_resource, runtime, created["runId"])
         assert client.post(endpoint(created), json=request).status_code == 202
-        assert agent.entered.wait(5)
+        # Real admission/persistence can exceed five seconds on concurrent CI.
+        assert agent.entered.wait(30), runtime.get_status(created["runId"]).model_dump_json(by_alias=True)
     assert not runtime._active_execution_slots and not runtime._test_coordinator._tasks
     assert runtime._test_coordinator._wake_task.done()
     with server(tmp_path, dispatch=True) as (client, reopened, agent):

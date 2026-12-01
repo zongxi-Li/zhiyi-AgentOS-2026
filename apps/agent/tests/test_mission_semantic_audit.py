@@ -1,5 +1,4 @@
 """Closing audit: existing public rerun recovery and schema capability boundary."""
-import time
 from apps.agent.tests.test_mission_semantic_commands import api, create, finished, edit
 
 
@@ -59,13 +58,7 @@ def test_failed_step_successor_retries_submission_preserving_old_basis(api, monk
         action='abort' if o.wake_reason == 'failure' else 'complete' if not o.remaining_step_ids else 'continue',
         reason='explicitly abort the failed execution')))
     root = create(client)
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline:
-        source = runtime.workflow_store.get_run(root['runId'])
-        if source.status.value == 'failed':
-            break
-        time.sleep(.01)
-    assert source.status.value == 'failed'
+    source = finished(runtime, root['runId'], expected_status="failed")
     assert edit(client, root['missionId']).status_code == 200
     original_submit = coordinator.submit
     async def unavailable(_):
