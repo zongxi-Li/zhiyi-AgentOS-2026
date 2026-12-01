@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/brand/show.png" width="640" alt="知弈 AgentOS">
+  <img src="docs/assets/brand/show2.png" width="640" alt="知弈 AgentOS">
 </p>
 
 <p align="center">
