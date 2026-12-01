@@ -125,11 +125,26 @@ describe('C/D2 OS-level workspace-write confinement (restricted token + ACL)', (
       `exit 0`,
     ].join('\n'))
     const { exec } = await makeAclHands(ws)
-    const receipt = await exec('try { $p = Start-Process -FilePath powershell.exe -ArgumentList @("-NoProfile","-ExecutionPolicy","Bypass","-File","./gc.ps1") -PassThru -WindowStyle Hidden -Wait -ErrorAction Stop; Set-Content ./spawn-result.txt ("EXIT:" + $p.ExitCode) } catch { Set-Content ./spawn-result.txt DENIED }')
-    expect(receipt.status).toBe('completed')
+    const receipt = await exec([
+      "$ErrorActionPreference = 'Stop'",
+      "Set-Content -LiteralPath ./spawn-result.txt -Value ATTEMPTING",
+      '$start = New-Object System.Diagnostics.ProcessStartInfo',
+      "$start.FileName = Join-Path $PSHOME 'powershell.exe'",
+      `$start.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${join(ws, 'gc.ps1').replaceAll("'", "''")}"'`,
+      `$start.WorkingDirectory = '${ws.replaceAll("'", "''")}'`,
+      '$start.UseShellExecute = $false',
+      '$start.CreateNoWindow = $true',
+      '$p = $null',
+      "try { $p = [System.Diagnostics.Process]::Start($start); $p.WaitForExit(); Set-Content -LiteralPath ./spawn-result.txt -Value ('EXIT:' + $p.ExitCode) } catch { Set-Content -LiteralPath ./spawn-result.txt -Value DENIED } finally { if ($null -ne $p) { $p.Dispose() } }",
+    ].join('; '))
+    const diagnostic = JSON.stringify(receipt)
+    expect(receipt.status, diagnostic).toBe('completed')
+    expect((receipt.output as { exitCode: number }).exitCode, diagnostic).toBe(0)
     // Windows versions can deny creation, deny child initialization, or run
     // the child with the inherited token. Capture an on-disk parent result:
-    // Start-Process -WindowStyle Hidden can disrupt console output capture.
+    // Use a fixed working directory and direct hidden process creation. The
+    // pre-launch marker and receipt diagnostics expose an interrupted parent.
+    expect(existsSync(join(ws, 'spawn-result.txt')), diagnostic).toBe(true)
     const result = readFileSync(join(ws, 'spawn-result.txt'), 'utf8').trim()
     expect(result).toMatch(/^(DENIED|EXIT:-?\d+)$/)
     expect(existsSync(outside)).toBe(false)
