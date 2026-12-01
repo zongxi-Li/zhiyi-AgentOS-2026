@@ -57,10 +57,13 @@ def _store_operation(kind, path):
 def test_store_created_on_main_thread_can_write_from_parallel_workers_and_close_all(tmp_path, kind):
     store, write_read = _store_operation(kind, tmp_path / f"{kind}.sqlite3")
     main_connection = store._connection
+    assert main_connection.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+    assert main_connection.execute("PRAGMA synchronous").fetchone() == (2,)
     barrier = Barrier(2)
 
     def worker(index):
         connection = store._connection
+        assert connection.execute("PRAGMA synchronous").fetchone() == (2,)
         barrier.wait(timeout=5)
         assert write_read(f"run-{index}", f"worker-{index}") == f"worker-{index}"
         assert store._connection is connection
@@ -161,6 +164,32 @@ def test_parallel_checkpoint_head_cas_allows_exactly_one_worker(tmp_path, promot
         assert store.load(run_id="run", checkpoint_id="source") == {"source": True}
     finally:
         store.close()
+
+
+def test_reader_snapshot_does_not_block_durable_worker_commit(tmp_path):
+    connections = ThreadLocalSQLiteConnections(tmp_path / "reader.sqlite3")
+    reader = connections.connection()
+    reader.execute("CREATE TABLE events (value TEXT)")
+    reader.commit()
+    reader.execute("BEGIN")
+    assert reader.execute("SELECT * FROM events").fetchall() == []
+
+    def write():
+        writer = connections.connection()
+        writer.execute("PRAGMA busy_timeout=100")
+        writer.execute("INSERT INTO events VALUES ('committed')")
+        writer.commit()
+
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pool.submit(write).result(timeout=5)
+        # The reader retains its own snapshot, not an uncommitted writer view.
+        assert reader.execute("SELECT * FROM events").fetchall() == []
+        reader.rollback()
+        assert reader.execute("SELECT * FROM events").fetchall() == [("committed",)]
+    finally:
+        reader.rollback()
+        connections.close()
 
 
 def test_new_worker_connection_cannot_recreate_a_missing_database(tmp_path):

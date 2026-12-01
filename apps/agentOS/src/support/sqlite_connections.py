@@ -23,6 +23,18 @@ class ThreadLocalSQLiteConnections:
         self._lock = RLock()
         self._closed = False
         connection = sqlite3.connect(self._path, check_same_thread=False)
+        try:
+            # These ledgers commit at each execution boundary. WAL avoids
+            # rewriting/deleting the rollback journal and lets readers keep
+            # their snapshots while a worker commits. FULL retains durable
+            # acknowledgements; NORMAL/OFF would weaken recovery guarantees.
+            mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+            if mode.lower() != "wal":
+                raise sqlite3.OperationalError("runtime stores require WAL journaling")
+            connection.execute("PRAGMA synchronous=FULL")
+        except BaseException:
+            connection.close()
+            raise
         self._local.connection = connection
         self._connections = [connection]
 
@@ -40,6 +52,13 @@ class ThreadLocalSQLiteConnections:
             connection = sqlite3.connect(
                 self._path.as_uri() + "?mode=rw", uri=True, check_same_thread=False
             )
+            try:
+                # Journal mode persists in the database; synchronous is local
+                # to each connection, including newly opened worker handles.
+                connection.execute("PRAGMA synchronous=FULL")
+            except BaseException:
+                connection.close()
+                raise
             self._local.connection = connection
             self._connections.append(connection)
             return connection

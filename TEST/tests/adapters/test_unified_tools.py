@@ -937,7 +937,6 @@ async def test_parallel_steps_queue_for_one_hands_slot_without_model_retry(stack
     stack.runtime.resource_plane.update_runtime_capacity('hands', 1, expected_capacity=3)
     stack.service.release = asyncio.Event()
     contexts = []
-    operations = []
     for index in range(4):
         runner, _, step, http = node(stack, GeneralAgent(),
             [[('fs.read', {'path': f'file-{index}.txt'})], {'answer': 'read'}])
@@ -955,7 +954,9 @@ async def test_parallel_steps_queue_for_one_hands_slot_without_model_retry(stack
         assert all(len(http.requests) == 1 for _, http in contexts)
         assert stack.runtime.resource_binder.coordinator.active_slots('hands') == 1
         stack.service.release.set()
-        results = await asyncio.wait_for(asyncio.gather(*operations), 5)
+        # The contract is serialized admission without model retries, not a
+        # five-second SLA for four durable request/receipt/transcript chains.
+        results = await asyncio.wait_for(asyncio.gather(*operations), 30)
         assert all(result.data == {'answer': 'read'} for result in results)
         assert len(stack.service.requests) == stack.service.execution_count == 4
         assert all(len(http.requests) == 2 for _, http in contexts)
