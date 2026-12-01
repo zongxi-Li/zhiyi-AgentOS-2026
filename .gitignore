@@ -96,7 +96,7 @@ docs/99-归档/generated-browser-profiles/
 
 # Media and model artifacts (often very large)
 *.mp4
-!docs/assets/videos/show_video-20261121.mp4
+!docs/assets/videos/show_video-20261121-under10mb.mp4
 *.mov
 *.avi
 *.mkv
