@@ -111,9 +111,7 @@
   </tr>
 </table>
 
-<p align="center">
-  <video src="docs/assets/videos/show_video-20261121-under10mb.mp4" controls preload="metadata" width="100%" aria-label="知弈 AgentOS 演示视频"></video>
-</p>
+https://github.com/user-attachments/assets/bf8b4ce6-7716-49e8-9a69-28be89f147fc
 
 <p align="center">
   <a href="docs/assets/videos/show_video-20261121-under10mb.mp4">▶ 观看知弈 AgentOS 演示视频（MP4 · 约 47 秒 · 8.78 MB）</a>
