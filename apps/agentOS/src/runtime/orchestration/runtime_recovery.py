@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from contextlib import nullcontext
 from copy import deepcopy
+from dataclasses import dataclass
 import json
 import logging
 from typing import Any
@@ -46,6 +47,11 @@ from support.stores._policy import acg_review_subject
 
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class NodeRerunValidation:
+    invalidated_step_ids: frozenset[str]
 
 
 class ResourceNotFoundError(KeyError):
@@ -559,8 +565,10 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
         validate_only: bool = False,
         restart_from_step: bool = False,
         operator_recovery: dict | None = None,
-    ) -> RuntimeRunRecord:
+    ) -> RuntimeRunRecord | NodeRerunValidation:
         """Resume the unfinished ACG scope while retaining committed results.
+
+        Validation-only node reruns return the validated cut for preview.
 
         Formal recovery retains its Run and Permit. Every interrupted sibling
         starts a new Attempt; pending descendants run when their inputs are
@@ -746,7 +754,7 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
             ))
 
         if validate_only:
-            return source
+            return NodeRerunValidation(frozenset(invalidated)) if restart_from_step else source
 
         from runtime.orchestration.workspace_review import retire_stale_workspace_continuation
         retired_continuation = (retire_stale_workspace_continuation(source,
@@ -1254,4 +1262,4 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
         return ACGExecutionState.model_validate(payload) if payload is not None else None
 
 
-__all__ = ["RuntimeRecoveryCoordinator"]
+__all__ = ["NodeRerunValidation", "RuntimeRecoveryCoordinator"]

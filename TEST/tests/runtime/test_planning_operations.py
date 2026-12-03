@@ -33,14 +33,24 @@ def branching_workflow():
         steps=tuple(WorkflowStepDefinition(stepId=s, name=s, agentName="runner") for s in "ABCDE"))
 
 
-def test_node_rerun_invalidates_descendants_preserves_parallel_branch_and_restarts(tmp_path):
+def test_node_rerun_invalidates_descendants_preserves_parallel_branch_and_restarts(tmp_path, monkeypatch):
     runtime, agent, run = prepared(tmp_path, workflow=branching_workflow())
     planner = Planner()
     attach(runtime, planner)
     original = asyncio.run(runtime.execute_prepared_run(run.run_id))
     before = original.model_dump(mode="json")
     service = RuntimePlanningInteraction(runtime)
+    coordinator = runtime.runtime_recovery_coordinator
+    calculate_cut = coordinator.node_rerun_cut
+    cut_targets = []
+
+    def count_cut(graph, package, step_id):
+        cut_targets.append(step_id)
+        return calculate_cut(graph, package, step_id)
+
+    monkeypatch.setattr(coordinator, "node_rerun_cut", count_cut)
     proposal = preview(service, run.run_id, "rerun_node", step="B")
+    assert cut_targets == ["B"]
     assert proposal["action"]["executeStepIds"] == ["B", "C"]
     assert proposal["action"]["reusedStepIds"] == ["A", "D", "E"]
     receipt = apply(service, run.run_id, proposal)

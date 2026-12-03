@@ -219,6 +219,7 @@ class ACGExecutionService(CollaboratorAccess):
             ledger=ledger,
         )
         scheduled_runner = self._ready_node_runner(run=run, runner=runner)
+        stage_steps = self._steps_by_planning_stage(blueprint)
         run.execution_state["graphId"] = blueprint.graph_id
         run.execution_state["compiledPackageId"] = compiled_package.package_id
         run = self._set_run_lifecycle(
@@ -262,7 +263,7 @@ class ACGExecutionService(CollaboratorAccess):
                     and event.get("type") == "nodes_scheduled"
                 ):
                     break
-                self._project_event(run, execution_state, event)
+                self._project_event(run, execution_state, event, stage_steps=stage_steps)
                 if self._observe_boundary is not None and event.get("type") == "superstep_completed":
                     if await self._observe_boundary(run, execution_state, "progress") == "stop":
                         await stream.aclose()
@@ -291,7 +292,6 @@ class ACGExecutionService(CollaboratorAccess):
             )
             self.state_persistence.persist(run, execution_state)
             subject_type, subject_id = acg_review_subject(interrupt.payload)
-            blueprint = RuntimeBlueprintSpec.model_validate(run.acg_blueprint)
             subject_node = blueprint.get_node(subject_id)
             expected_node_type = "step" if subject_type == "step" else "control"
             if subject_node.node_type.value != expected_node_type:
@@ -1495,7 +1495,14 @@ class ACGExecutionService(CollaboratorAccess):
             runtime_event_publisher=runtime_event_broker,
         )
 
-    def _project_event(self, run: RuntimeRunRecord, state: ACGExecutionState, event: dict) -> None:
+    def _project_event(
+        self,
+        run: RuntimeRunRecord,
+        state: ACGExecutionState,
+        event: dict,
+        *,
+        stage_steps: dict[str, list[str]] | None = None,
+    ) -> None:
         """投影单个图事件与步骤状态；事件正文只含步骤标识、摘要或引用。"""
         projection_before = self._acg_projection_snapshot(run, state)
         event_type = event.get("type")
@@ -1556,7 +1563,7 @@ class ACGExecutionService(CollaboratorAccess):
                     payload={"runtimeEvent": str(runtime_event.get("eventType") or ""), **payload},
                 ))
         elif event_type == "superstep_completed":
-            self._project_completed_phase_capsules(run=run, state=state)
+            self._project_completed_phase_capsules(run=run, state=state, stage_steps=stage_steps)
             checkpoint_id = self.state_persistence.save_checkpoint(run, state)
             state.checkpoint_id = checkpoint_id
             run.execution_state["checkpointId"] = checkpoint_id
@@ -1767,20 +1774,26 @@ class ACGExecutionService(CollaboratorAccess):
             projection_changed=(self._acg_projection_snapshot(run, state) != projection_before),
         )
 
+    @staticmethod
+    def _steps_by_planning_stage(blueprint: RuntimeBlueprintSpec) -> dict[str, list[str]]:
+        stages: dict[str, list[str]] = {}
+        for node in blueprint.step_nodes():
+            stage = str(node.metadata.get("planningStage") or "execution")
+            stages.setdefault(stage, []).append(node.node_id)
+        return stages
+
     def _project_completed_phase_capsules(
         self,
         *,
         run: RuntimeRunRecord,
         state: ACGExecutionState,
+        stage_steps: dict[str, list[str]] | None,
     ) -> None:
         """Persist one deterministic capsule when every step in a planning stage completed."""
-        if not isinstance(run.acg_blueprint, dict):
-            return
-        blueprint = RuntimeBlueprintSpec.model_validate(run.acg_blueprint)
-        stages: dict[str, list[str]] = {}
-        for node in blueprint.step_nodes():
-            stage = str(node.metadata.get("planningStage") or "execution")
-            stages.setdefault(stage, []).append(node.node_id)
+        if stage_steps is None:
+            if not isinstance(run.acg_blueprint, dict):
+                return
+            stage_steps = self._steps_by_planning_stage(RuntimeBlueprintSpec.model_validate(run.acg_blueprint))
         completed = set(state.completed_step_ids)
         capsule_refs = run.execution_state.setdefault("phaseCapsuleRefs", {})
         if not isinstance(capsule_refs, dict):
@@ -1795,8 +1808,8 @@ class ACGExecutionService(CollaboratorAccess):
         raw_questions = task.input.get("openQuestions")
         open_questions = raw_questions if isinstance(raw_questions, list) else []
         service = MemoryService(store=self.memory_store)
-        for stage, step_ids in stages.items():
-            if not set(step_ids) <= completed:
+        for stage, step_ids in stage_steps.items():
+            if not completed.issuperset(step_ids):
                 continue
             source_refs = [
                 state.memory_refs[step_id]

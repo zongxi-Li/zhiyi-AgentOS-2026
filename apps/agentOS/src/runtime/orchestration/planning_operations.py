@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from contracts.runtime_planning import RuntimePlanningState, RuntimeUserInput, successor_planning_state
 from contracts.workflow import MissionRecordState, RunRecordState, WorkflowStatus, utc_now
 from runtime.orchestration.review import ReviewConflictError
+from runtime.orchestration.runtime_recovery import NodeRerunValidation
 from runtime.composition.dependencies import stable_revision
 from runtime.orchestration.state_persistence import acg_execution_state_from_run
 from support.run_execution_fence import acquire_run_fence
@@ -181,24 +182,21 @@ class RuntimeTaskOperations:
                     raise ValueError("请明确选择一个失败或中断节点")
                 step_id = candidates[0]
             recovery_authorization = self.assert_current_run_recovery(run, step_id) if current_recovery else None
-            runtime.runtime_recovery_coordinator.prepare_single_step_retry(
+            rerun_node = intent.kind == "rerun_node"
+            validation = runtime.runtime_recovery_coordinator.prepare_single_step_retry(
                 run.run_id, step_id, validate_only=True,
                 reuse_source_run=current_recovery,
-                restart_from_step=intent.kind == "rerun_node",
+                restart_from_step=rerun_node,
+                expected_runtime_revision=run.runtime_revision if rerun_node else None,
                 **({"operator_recovery": recovery_authorization} if current_recovery else {}),
             )
             state = acg_execution_state_from_run(run)
             # Validate commit/audit lineage before reusing anything, including
             # outputs inherited from earlier successor Runs.
             observation = runtime.runtime_planning_coordinator.observe(run, state, "resume")
-            if intent.kind == "rerun_node":
-                from components.executor import ACGGraphCompiler
-                from contracts.compiled_acg import load_compiled_acg_package
-                from contracts.acg.schema import RuntimeBlueprintSpec
-                package = load_compiled_acg_package(run.execution_state["compiledACGPackage"])
-                graph = ACGGraphCompiler().compile(RuntimeBlueprintSpec.model_validate(run.acg_blueprint),
-                    run_id=run.run_id, package=package)
-                cut = runtime.runtime_recovery_coordinator.node_rerun_cut(graph, package, step_id)
+            if rerun_node:
+                assert isinstance(validation, NodeRerunValidation)
+                cut = validation.invalidated_step_ids
                 execute = [s.step_id for s in run.steps if s.step_id in cut or s.step_id not in state.completed_step_ids]
                 reuse = [s.step_id for s in run.steps if s.step_id in state.completed_step_ids and s.step_id not in cut]
             else:

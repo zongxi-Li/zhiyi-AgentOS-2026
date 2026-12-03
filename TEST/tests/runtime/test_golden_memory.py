@@ -9,6 +9,7 @@ from components.memory.store import SQLiteMemoryStore
 from components.mission.store import WorkflowRegistry
 from contracts.workflow import WorkflowDefinition, WorkflowDefinitionType, WorkflowStatus
 from contracts.planning import TaskImplementationBinding, TaskPlan, TaskPlanRelation, PlannedTask
+from runtime.orchestration.acg_execution import ACGExecutionService
 from runtime.workflow_runtime import ExecutionRuntime
 from adapters.agent import AgentRegistry
 from adapters.agent.base import AgentOutput, AgentProfile, BaseAgent
@@ -180,9 +181,18 @@ def test_runtime_memory_integration_builds_events_from_real_node_results(tmp_pat
     } for record in records)
 
 
-def test_phase_capsule_runtime_uses_completed_stage_memory(tmp_path) -> None:
+def test_phase_capsule_runtime_uses_completed_stage_memory(tmp_path, monkeypatch) -> None:
+    group_steps = ACGExecutionService._steps_by_planning_stage
+    grouped_graphs = []
+
+    def count_grouping(blueprint):
+        grouped_graphs.append(blueprint.graph_id)
+        return group_steps(blueprint)
+
+    monkeypatch.setattr(ACGExecutionService, "_steps_by_planning_stage", staticmethod(count_grouping))
     runtime, run = _run(tmp_path)
 
+    assert grouped_graphs == [run.acg_blueprint["graphId"]]
     refs = run.execution_state["phaseCapsuleRefs"]
     assert set(refs) == {"research", "synthesize"}
     research = runtime.memory_store.get(refs["research"])
