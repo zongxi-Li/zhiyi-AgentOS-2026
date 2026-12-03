@@ -370,6 +370,26 @@ def up(home, use_desktop):
         (home/'redis/settings.conf').write_text(config, encoding='utf-8')
         authconfig.write_text(config+'requirepass '+creds['redis']+'\n', encoding='utf-8')
         redis = start('redis', [info['memurai'], str(authconfig)])
+        front_env = {key:value for key,value in env.items() if key in {
+            'SYSTEMROOT','WINDIR','COMSPEC','PATH','PATHEXT','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMDATA',
+            'TEMP','TMP','NO_PROXY'}}
+        front_env.update(DEV_BACKEND_PROXY_TARGET=f"http://127.0.0.1:{ports(info)['backend']}", VITE_API_BASE_URL='')
+        # Vite and audited definition imports can overlap database readiness.
+        # Runtime assembly stays gated until schema, grants and Host are ready.
+        with progress.stage('Launch frontend'):
+            vite = start('frontend', [shutil.which('node'), str(ROOT/'apps/frontend/node_modules/vite/bin/vite.js'),
+                                      str(ROOT/'apps/frontend'), '--mode','electron','--host','127.0.0.1','--port',str(ports(info)['frontend'])], front_env)
+        # Preload only audited definitions. app.main (and therefore store/lock
+        # construction and recovery) remains behind the per-launch release file.
+        import psutil
+        owner = native.identity(psutil.Process(os.getpid()))
+        nonce = secrets.token_hex(16)
+        with progress.stage('Launch gated AI preload'):
+            ai = start('ai', [sys.executable, '-m', 'app.native_startup',
+                              '--release-file', str(release_file), '--nonce', nonce,
+                              '--owner-pid', str(owner['pid']), '--owner-created', str(owner['created']),
+                              '--port', str(ports(info)['ai'])])
+
         # Both database processes are now starting; readiness remains mandatory.
         with progress.stage('PostgreSQL readiness'):
             desktop.wait_until(postgres_ready, pg, 60)
@@ -393,27 +413,8 @@ def up(home, use_desktop):
             (home/'environment.next.json').replace(home/'environment.json')
         with progress.stage('Validate platform schema and LocalIdentity'):
             backend_env = prepare_platform(home, info, creds)
-        front_env = {key:value for key,value in env.items() if key in {
-            'SYSTEMROOT','WINDIR','COMSPEC','PATH','PATHEXT','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMDATA',
-            'TEMP','TMP','NO_PROXY'}}
-        front_env.update(DEV_BACKEND_PROXY_TARGET=f"http://127.0.0.1:{ports(info)['backend']}", VITE_API_BASE_URL='')
-        # Vite can prepare its module graph while schema/AI/Backend become ready.
-        # Its proxy readiness gate stays below all backend gates; Electron never
-        # opens early. A startup failure still cleans up every recorded child.
-        with progress.stage('Launch Node backend and frontend'):
+        with progress.stage('Launch Node backend'):
             backend = start('backend', [shutil.which('node'), str(backend_entry)], backend_env)
-            vite = start('frontend', [shutil.which('node'), str(ROOT/'apps/frontend/node_modules/vite/bin/vite.js'),
-                                      str(ROOT/'apps/frontend'), '--mode','electron','--host','127.0.0.1','--port',str(ports(info)['frontend'])], front_env)
-        # Preload only audited definitions. app.main (and therefore store/lock
-        # construction and recovery) remains behind the per-launch release file.
-        import psutil
-        owner = native.identity(psutil.Process(os.getpid()))
-        nonce = secrets.token_hex(16)
-        with progress.stage('Launch gated AI preload'):
-            ai = start('ai', [sys.executable, '-m', 'app.native_startup',
-                              '--release-file', str(release_file), '--nonce', nonce,
-                              '--owner-pid', str(owner['pid']), '--owner-created', str(owner['created']),
-                              '--port', str(ports(info)['ai'])])
 
         def inspect_schema():
             with progress.stage('Inspect persistent schemas'):
@@ -423,16 +424,20 @@ def up(home, use_desktop):
             with progress.stage('Prepare workspace grants'):
                 prepare_workspace_grants(home, info, env, backend)
 
-        # SQLite preparation and PostgreSQL/JSON grant projection use separate
-        # stores. Join both workers before release or cleanup; no worker writes
-        # runtime-state.json and none can outlive the preparation boundary.
+        # Workers use separate stores and never mutate process ownership state.
+        # Start dependent services on the launcher thread as soon as grants are
+        # ready, while SQLite inspection can continue. Join both workers before
+        # AI release or cleanup, including failures during Host startup.
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix='native-prepare') as preparation:
-            futures = [preparation.submit(inspect_schema), preparation.submit(prepare_grants)]
-            for future in as_completed(futures):
+            schema_future = preparation.submit(inspect_schema)
+            grants_future = preparation.submit(prepare_grants)
+            for future in as_completed([schema_future, grants_future]):
                 future.result()
-        with progress.stage('Terminal service readiness'):
-            terminal_service.start(home, info, creds, state)
-        start_hands(home,info,creds,state,env,start)
+                if future is grants_future:
+                    with progress.stage('Terminal service readiness'):
+                        terminal_service.start(home, info, creds, state)
+                    with progress.stage('Hands service readiness'):
+                        start_hands(home, info, creds, state, env, start)
         with progress.stage('AI service readiness'):
             release_next.write_text(nonce, encoding='utf-8')
             release_next.replace(release_file)

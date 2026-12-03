@@ -33,7 +33,11 @@ def configure_startup(monkeypatch, tmp_path, fail_at=None):
     monkeypatch.setattr(runtime.native, 'credentials', lambda home: {'redis': 'test-only'})
     monkeypatch.setattr(runtime, 'env_for', lambda *args: {'PATH': 'test', 'AI_INTERNAL_TOKEN': 'private'})
     monkeypatch.setattr(runtime, 'backend_environment', lambda *args: {})
-    monkeypatch.setattr(runtime, 'prepare_platform', lambda *args: {})
+    def platform(*args):
+        if fail_at == 'platform':
+            raise RuntimeError('test platform failure')
+        return {}
+    monkeypatch.setattr(runtime, 'prepare_platform', platform)
     monkeypatch.setattr(runtime.native, 'port_free', Mock())
     monkeypatch.setattr(runtime, 'save', Mock())
     monkeypatch.setattr(runtime, 'sql', lambda *args, **kwargs: '1')
@@ -91,6 +95,7 @@ def test_frontend_preparation_overlaps_backends_but_desktop_waits_for_all_gates(
     assert events.index(('spawn', 'frontend')) < events.index(('spawn', 'ai'))
     assert events.index(('spawn', 'redis')) < events.index(('ready', 'postgres'))
     assert events.index(('spawn', 'ai')) < events.index(('schema', 'inspect'))
+    assert events.index(('spawn', 'ai')) < events.index(('ready', 'postgres'))
     assert events.index(('grants', 'project')) < events.index(('ready', 'ai'))
     assert events.index(('ready', 'ai')) < events.index(('ready', 'frontend')) < events.index(('spawn', 'desktop'))
     assert state['commands']['ai'][2] == 'app.native_startup'
@@ -103,7 +108,7 @@ def test_frontend_preparation_overlaps_backends_but_desktop_waits_for_all_gates(
     assert all(stage['status'] == 'DONE' and stage['durationSeconds'] >= 0 for stage in timings['stages'])
 
 
-@pytest.mark.parametrize('failure', ['schema', 'grants', 'ai', 'backend', 'frontend'])
+@pytest.mark.parametrize('failure', ['postgres', 'redis', 'platform', 'schema', 'grants', 'ai', 'backend', 'frontend'])
 def test_failed_gate_cleans_up_early_frontend_and_never_opens_desktop(monkeypatch, tmp_path, failure):
     state, events, _, cleanup = configure_startup(monkeypatch, tmp_path, failure)
     with pytest.raises(RuntimeError, match='test .* failure'):
@@ -115,7 +120,7 @@ def test_failed_gate_cleans_up_early_frontend_and_never_opens_desktop(monkeypatc
     assert any(stage['status'] == 'FAILED' for stage in timings['stages'])
     assert 'ai' in state['processes']
     assert not list((tmp_path / 'temp').glob('ai-start-*'))
-    if failure in ('schema', 'grants'):
+    if failure in ('postgres', 'redis', 'platform', 'schema', 'grants'):
         assert state['cleanupGateOpen'] is False
 
 
@@ -131,6 +136,38 @@ def test_schema_and_grants_overlap_and_both_finish_before_ai_release(monkeypatch
     monkeypatch.setattr(runtime, 'schema', inspect)
     monkeypatch.setattr(runtime, 'prepare_workspace_grants', grants)
     assert runtime.up(tmp_path, True)['status'] == 'UP'
+
+
+@pytest.mark.parametrize('host_fails', [False, True])
+def test_host_preparation_overlaps_schema_and_failure_joins_workers(monkeypatch, tmp_path, host_fails):
+    _, events, _, cleanup = configure_startup(monkeypatch, tmp_path)
+    schema_started = threading.Event()
+    host_started = threading.Event()
+    schema_finished = threading.Event()
+
+    def inspect(*args):
+        schema_started.set()
+        assert host_started.wait(5), 'Host must start while schema inspection is in progress'
+        events.append(('schema', 'inspect'))
+        schema_finished.set()
+
+    def host(home, info, creds, state, env, start):
+        assert schema_started.wait(5)
+        host_started.set()
+        if host_fails:
+            raise RuntimeError('test Host failure')
+        start('host', ['node'], env)
+
+    monkeypatch.setattr(runtime, 'schema', inspect)
+    monkeypatch.setattr(runtime, 'start_hands', host)
+    if host_fails:
+        with pytest.raises(RuntimeError, match='test Host failure'):
+            runtime.up(tmp_path, True)
+        cleanup.assert_called_once()
+        assert ('spawn', 'desktop') not in events
+    else:
+        assert runtime.up(tmp_path, True)['status'] == 'UP'
+    assert schema_finished.is_set()
 
 
 @pytest.mark.parametrize('failed', ['postgres', 'redis', 'backend'])
