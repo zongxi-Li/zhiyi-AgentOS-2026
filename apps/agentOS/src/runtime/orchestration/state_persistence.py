@@ -1,4 +1,4 @@
-"""Read frozen ACG execution inputs and persist reference-only execution state."""
+"""Persist frozen ACG execution inputs and reference-only execution state."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from typing import Any
 from components.executor import ACGExecutionState
 from contracts.acg.schema import RuntimeBlueprintSpec
 from contracts.compiled_acg import CompiledACGPackage, load_compiled_acg_package
+from contracts.planning import TaskImplementationBinding, TaskPlan
 from contracts.workflow import RuntimeRunRecord, utc_now
 from runtime.composition.ports import CollaboratorAccess, RuntimeCollaborators
 
@@ -30,6 +31,33 @@ def load_acg_execution_inputs(run: RuntimeRunRecord) -> tuple[RuntimeBlueprintSp
     if not isinstance(package_data, dict):
         raise MissingACGExecutionInput("requires a persisted compiled ACG package")
     return blueprint, load_compiled_acg_package(package_data)
+
+
+def serialize_acg_execution_inputs(
+    blueprint: RuntimeBlueprintSpec,
+    package: CompiledACGPackage,
+    *,
+    task_plan: TaskPlan | None,
+    task_bindings: tuple[TaskImplementationBinding, ...],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Build the blueprint payload and the frozen input fields for a Run."""
+
+    fields = {
+        "graphId": blueprint.graph_id,
+        "sourceBlueprintVersion": blueprint.version,
+        "compiledACGPackage": package.model_dump(by_alias=True, mode="json"),
+        "compiledPackageId": package.package_id,
+        "compiledPackageChecksum": package.checksum,
+        "compiledPackageVersion": package.package_version,
+        "compiledPackageBlueprintHash": package.blueprint_hash,
+    }
+    if task_plan is not None:
+        fields.update({
+            "taskPlanVersion": task_plan.plan_version,
+            "taskPlan": task_plan.model_dump(by_alias=True, mode="json"),
+            "taskBindings": [binding.model_dump(by_alias=True, mode="json") for binding in task_bindings],
+        })
+    return blueprint.model_dump(by_alias=True, mode="json"), fields
 
 
 def acg_execution_state_from_run(run: RuntimeRunRecord) -> ACGExecutionState:
@@ -130,4 +158,5 @@ __all__ = [
     "MissingACGExecutionInput",
     "acg_execution_state_from_run",
     "load_acg_execution_inputs",
+    "serialize_acg_execution_inputs",
 ]

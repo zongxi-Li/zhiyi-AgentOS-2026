@@ -66,7 +66,19 @@ def test_initial_v1_paused_and_real_claim_denied(initial_run, monkeypatch):
     stale = workflow.get_run(run.run_id)
     receipt = activate(context, record)
     latest = workflow.get_run(run.run_id)
-    assert latest.acg_blueprint["version"] == 1
+    assert latest.acg_blueprint == record.initial_content.blueprint.model_dump(mode="json", by_alias=True)
+    assert latest.execution_state["graphVersion"] == 1
+    assert latest.execution_state["sourceBlueprintVersion"] == record.package.blueprint_version
+    assert latest.execution_state["compiledACGPackage"] == record.package.model_dump(mode="json", by_alias=True)
+    assert latest.execution_state["compiledPackageId"] == record.package.package_id
+    assert latest.execution_state["compiledPackageChecksum"] == record.package.checksum
+    assert latest.execution_state["compiledPackageVersion"] == record.package.package_version
+    assert latest.execution_state["compiledPackageBlueprintHash"] == record.package.blueprint_hash
+    assert latest.execution_state["taskPlan"] == record.initial_content.plan.model_dump(mode="json", by_alias=True)
+    assert latest.execution_state["taskPlanVersion"] == record.initial_content.plan.plan_version
+    assert latest.execution_state["taskBindings"] == [
+        binding.model_dump(mode="json", by_alias=True) for binding in record.initial_content.bindings
+    ]
     assert latest.execution_state["graphActivation"]["executionPermit"] is None
     assert not latest.execution_state["planningDeferred"]
     assert not latest.completed_step_ids and not latest.active_step_ids and not agent.calls

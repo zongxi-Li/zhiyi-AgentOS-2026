@@ -107,6 +107,7 @@ from runtime.orchestration.semantic_revision import SemanticRevisionService
 from runtime.orchestration.state_persistence import (
     ACGStatePersistenceService,
     acg_execution_state_from_run,
+    serialize_acg_execution_inputs,
 )
 from runtime.orchestration.planning_loop import RuntimePlanningCoordinator
 from runtime.orchestration.planning_application import RuntimePlanningApplication
@@ -955,36 +956,13 @@ class RuntimeApplication(CollaboratorAccess):
             scope=scope,
             binding_manifest=compiled_package.binding_manifest,
         )
-        run.acg_blueprint = blueprint.model_dump(by_alias=True, mode="json")
+        run.acg_blueprint, graph_fields = serialize_acg_execution_inputs(
+            blueprint, compiled_package, task_plan=task_plan, task_bindings=task_bindings,
+        )
         from contracts.execution_evidence import freeze_workspace_observations
         freeze_workspace_observations(run, run.input.get("workspaceObservations",
             blueprint.metadata.get("workspaceObservations", ())))
-        run.execution_state.update(
-            {
-                "workflowVersion": workflow.version,
-                "graphId": blueprint.graph_id,
-                "sourceBlueprintVersion": blueprint.version,
-                "compiledACGPackage": compiled_package.model_dump(
-                    by_alias=True, mode="json"
-                ),
-                "compiledPackageId": compiled_package.package_id,
-                "compiledPackageChecksum": compiled_package.checksum,
-                "compiledPackageVersion": compiled_package.package_version,
-                "compiledPackageBlueprintHash": compiled_package.blueprint_hash,
-                **(
-                    {
-                        "taskPlanVersion": task_plan.plan_version,
-                        "taskPlan": task_plan.model_dump(by_alias=True, mode="json"),
-                        "taskBindings": [
-                            item.model_dump(by_alias=True, mode="json")
-                            for item in task_bindings
-                        ],
-                    }
-                    if task_plan is not None
-                    else {}
-                ),
-            }
-        )
+        run.execution_state.update({"workflowVersion": workflow.version, **graph_fields})
         if self.identity_lifecycle is not None and task_plan is None:
             raise ValueError("identity-enabled ACG execution requires Planner output")
         if run.execution_state.get("taskAcceptance") is not None and task_plan is None:

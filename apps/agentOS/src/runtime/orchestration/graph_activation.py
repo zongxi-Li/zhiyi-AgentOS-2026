@@ -32,6 +32,7 @@ from runtime.orchestration.graph_revision import GraphRevisionError
 from runtime.orchestration.permit_recovery import assert_replay_safe_operations
 from runtime.projections.graph_steps import project_frozen_graph_steps
 from runtime.orchestration.semantic_revision import SemanticRevisionService
+from runtime.orchestration.state_persistence import serialize_acg_execution_inputs
 from support.stores.sqlite_workflow_store import SQLiteWorkflowStore
 from support.stores.planning_commit_store import content_fingerprint
 from support.run_execution_fence import acquire_run_fence, RunFenceBusy
@@ -304,19 +305,12 @@ class GraphActivationAuthority:
         plan = content.plan if initial else proposal.next_plan
         bindings = content.bindings if initial else proposal.next_bindings
         activated = run.model_copy(deep=True)
-        activated.acg_blueprint = blueprint.model_dump(by_alias=True, mode="json")
+        activated.acg_blueprint, graph_fields = serialize_acg_execution_inputs(
+            blueprint, materialization.package, task_plan=plan, task_bindings=bindings,
+        )
         activated.execution_state.update({
-            "graphId": blueprint.graph_id,
+            **graph_fields,
             "graphVersion": blueprint.version,
-            "sourceBlueprintVersion": blueprint.version,
-            "taskPlan": plan.model_dump(by_alias=True, mode="json"),
-            "taskPlanVersion": plan.plan_version,
-            "taskBindings": [item.model_dump(by_alias=True, mode="json") for item in bindings],
-            "compiledACGPackage": materialization.package.model_dump(by_alias=True, mode="json"),
-            "compiledPackageId": materialization.package.package_id,
-            "compiledPackageChecksum": materialization.package.checksum,
-            "compiledPackageVersion": materialization.package.package_version,
-            "compiledPackageBlueprintHash": materialization.package.blueprint_hash,
             "graphDiff": None if initial else proposal.graph_patch.model_dump(by_alias=True, mode="json"),
             "checkpointId": None,
             "graphActivation": activation_projection(

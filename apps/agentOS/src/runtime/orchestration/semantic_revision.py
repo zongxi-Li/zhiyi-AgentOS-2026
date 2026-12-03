@@ -34,6 +34,7 @@ from contracts.workflow import (
 )
 from contracts.acg.schema import RuntimeBlueprintSpec
 from runtime.composition.ports import CollaboratorAccess, RuntimeCollaborators
+from runtime.orchestration.state_persistence import serialize_acg_execution_inputs
 
 from components.planner.semantic_patch import SemanticGraphPatchService, derive_graph_patch
 
@@ -308,19 +309,14 @@ class SemanticRevisionService(CollaboratorAccess):
         compiled_package = ACGGraphCompiler().compile_package(
             outcome_blueprint, run_id=new_run.run_id,
         )
-        new_run.acg_blueprint = outcome_blueprint.model_dump(by_alias=True, mode="json")
+        new_run.acg_blueprint, graph_fields = serialize_acg_execution_inputs(
+            outcome_blueprint, compiled_package, task_plan=next_plan, task_bindings=next_bindings,
+        )
         new_run.execution_state.update({
+            **graph_fields,
             "workflowVersion": prepared.workflow.version,
-            "graphId": outcome_blueprint.graph_id,
-            "sourceBlueprintVersion": outcome_blueprint.version,
             "graphVersion": outcome_blueprint.version,
             "graphDiff": graph_patch.model_dump(by_alias=True, mode="json"),
-            "taskPlanVersion": next_plan.plan_version,
-            "taskPlan": next_plan.model_dump(by_alias=True, mode="json"),
-            "taskBindings": [
-                item.model_dump(by_alias=True, mode="json")
-                for item in next_bindings
-            ],
             "parentRunId": run.run_id,
             "supersedesRunId": run.run_id,
             "sourcePatchId": request.patch_id,
@@ -329,13 +325,6 @@ class SemanticRevisionService(CollaboratorAccess):
                 if prepared.topology_audits else {}
             ),
             "graphPatchRefs": [patch_uri],
-            "compiledACGPackage": compiled_package.model_dump(
-                by_alias=True, mode="json"
-            ),
-            "compiledPackageId": compiled_package.package_id,
-            "compiledPackageChecksum": compiled_package.checksum,
-            "compiledPackageVersion": compiled_package.package_version,
-            "compiledPackageBlueprintHash": compiled_package.blueprint_hash,
         })
         run.status = WorkflowStatus.SUPERSEDED
         run.execution_state["supersededByRunId"] = new_run.run_id
