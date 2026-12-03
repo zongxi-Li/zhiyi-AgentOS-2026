@@ -9,6 +9,7 @@ from contracts.compiled_acg import (
     CommunicationManifestSpec,
     CommunicationMode,
     CommunicationRuleSpec,
+    COMPILED_ACG_PACKAGE_VERSION,
     CompiledACGPackage,
     CompiledEdge,
     CompiledNodeKind,
@@ -55,7 +56,7 @@ class IncompleteACGCompilationError(ValueError):
 class ACGPackageCompiler:
     """The unique blueprint-to-immutable-package compilation rules."""
 
-    package_version = 4
+    package_version = COMPILED_ACG_PACKAGE_VERSION
     supported_communication_modes = {mode.value for mode in CommunicationMode}
 
     def compile_package(
@@ -405,7 +406,9 @@ class ACGPackageCompiler:
                     )
             rules.append(ControlRule(
                 controlId=control.node_id, controlType=control.control_type.value,
-                condition=condition, loop=loop, parallel=parallel, consensus=consensus,
+                condition=condition,
+                joinNodeId=control.join_node_id if control.control_type is ControlType.IF else None,
+                loop=loop, parallel=parallel, consensus=consensus,
             ))
         return ControlManifest(entryNodeIds=entry_ids, exitNodeIds=exit_ids, rules=tuple(rules))
 

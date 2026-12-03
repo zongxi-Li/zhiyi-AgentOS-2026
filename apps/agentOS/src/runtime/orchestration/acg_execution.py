@@ -1,7 +1,7 @@
 """已物化 canonical ACG Run 的执行边界：图推进、READY 调度、事件投影与执行态收敛。
 
 本服务从 ``WorkflowRuntime`` 机械迁移而来（PR-8C.2）。它只负责"怎么继续跑"：
-执行或恢复一个已经 materialized 的 V4 Compiled ACG Run；"是否应该开始"、"是否
+执行或恢复一个已经 materialized 的 Compiled ACG Run；"是否应该开始"、"是否
 允许并发启动另一个 Run"、"Mission lifecycle 是否允许执行"仍由 facade 裁决。
 依赖全部显式注入，禁止引用 WorkflowRuntime、ExecutionRuntime 或 Planner 语义。
 """

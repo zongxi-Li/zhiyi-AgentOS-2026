@@ -1,4 +1,4 @@
-"""Canonical V4 Compiled ACG package contract and fail-closed version tests."""
+"""Canonical V5 Compiled ACG package contract and fail-closed version tests."""
 
 from copy import deepcopy
 
@@ -209,16 +209,16 @@ def test_canonical_package_serialization_round_trip_is_stable() -> None:
     restored = CompiledACGPackage.model_validate(payload)
 
     assert restored.model_dump(by_alias=True, mode="json") == payload
-    assert restored.package_version == 4
+    assert restored.package_version == 5
 
 
-@pytest.mark.parametrize("version", [3, 99])
+@pytest.mark.parametrize("version", [3, 4, 99])
 def test_loader_rejects_noncanonical_package_versions(version: int) -> None:
     payload = _package().model_dump(by_alias=True, mode="json")
     payload["packageVersion"] = version
 
     with pytest.raises(
         UnsupportedCompiledACGPackageVersion,
-        match=rf"unsupported CompiledACGPackage version: {version}; canonical version is 4",
+        match=rf"unsupported CompiledACGPackage version: {version}; canonical version is 5",
     ):
         load_compiled_acg_package(payload)

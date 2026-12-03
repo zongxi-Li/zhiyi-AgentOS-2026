@@ -147,19 +147,19 @@ def test_runtime_executes_prepared_acg_with_reference_state() -> None:
         assert metrics["totalMs"] >= metrics["executionMs"]
 
 
-def test_runtime_rejects_persisted_v3_package() -> None:
+def test_runtime_rejects_persisted_v4_package() -> None:
     runtime = _runtime()
-    task = runtime.create_mission("v3 persisted package", workflow_id="acg-run")
+    task = runtime.create_mission("v4 persisted package", workflow_id="acg-run")
     _, run = runtime.prepare_run(task.mission_id)
     persisted = runtime.workflow_store.get_run(run.run_id)
     package = persisted.execution_state["compiledACGPackage"]
-    package["packageVersion"] = 3
-    persisted.execution_state["compiledPackageVersion"] = 3
+    package["packageVersion"] = 4
+    persisted.execution_state["compiledPackageVersion"] = 4
     runtime.workflow_store.save_run(persisted)
 
     with pytest.raises(
         UnsupportedCompiledACGPackageVersion,
-        match="unsupported CompiledACGPackage version: 3; canonical version is 4",
+        match="unsupported CompiledACGPackage version: 4; canonical version is 5",
     ):
         asyncio.run(runtime.execute_prepared_run(run.run_id))
 
@@ -387,7 +387,7 @@ def test_runtime_resumes_review_checkpoint_after_recreation(tmp_path) -> None:
 
     assert paused.status is WorkflowStatus.WAITING_REVIEW
     assert paused.execution_state["checkpointId"].startswith("acgckpt_")
-    assert paused.execution_state["compiledACGPackage"]["packageVersion"] == 4
+    assert paused.execution_state["compiledACGPackage"]["packageVersion"] == 5
     package_id = paused.execution_state["compiledPackageId"]
     package_checksum = paused.execution_state["compiledPackageChecksum"]
     recreated = ExecutionRuntime(
@@ -408,7 +408,7 @@ def test_runtime_resumes_review_checkpoint_after_recreation(tmp_path) -> None:
 
     assert result.status is WorkflowStatus.COMPLETED
     assert result.completed_step_ids == ["review", "deliver"]
-    assert result.execution_state["compiledACGPackage"]["packageVersion"] == 4
+    assert result.execution_state["compiledACGPackage"]["packageVersion"] == 5
     assert result.execution_state["compiledPackageId"] == package_id
     assert result.execution_state["compiledPackageChecksum"] == package_checksum
 

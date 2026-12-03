@@ -46,7 +46,7 @@ def test_shared_control_contract_fixtures_are_canonical() -> None:
 def test_control_response_rejects_internal_runtime_fields_and_enum_drift() -> None:
     payload = _fixture("run-response.json")
     with pytest.raises(ValidationError):
-        RunResponse.model_validate({**payload, "compiledACGPackage": {"packageVersion": 4}})
+        RunResponse.model_validate({**payload, "compiledACGPackage": {"packageVersion": 5}})
     with pytest.raises(ValidationError):
         RunResponse.model_validate({**payload, "executionBindings": {}})
     with pytest.raises(ValidationError):

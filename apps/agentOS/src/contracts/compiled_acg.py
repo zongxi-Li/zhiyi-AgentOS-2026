@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, model_serializer, model_validator
 
+from . import stable_checksum
 from .authority import LogicalAgentId, RuntimeResourceId
 from .resource import ModelDemand
 
@@ -201,6 +202,9 @@ class ControlRule(FrozenContract):
     control_id: StrictStr = Field(alias="controlId", min_length=1)
     control_type: StrictStr = Field(alias="controlType", min_length=1)
     condition: ConditionalControlSpec | None = None
+    join_node_id: StrictStr | None = Field(
+        default=None, alias="joinNodeId", min_length=1, exclude_if=lambda value: value is None,
+    )
     loop: LoopControlSpec | None = None
     parallel: ParallelControlSpec | None = None
     consensus: ConsensusControlSpec | None = None
@@ -212,8 +216,12 @@ class ControlManifest(FrozenContract):
     rules: tuple[ControlRule, ...] = ()
 
 
+_CompiledPackageVersion = Literal[5]
+COMPILED_ACG_PACKAGE_VERSION: _CompiledPackageVersion = 5
+
+
 class CompiledACGPackage(FrozenContract):
-    package_version: Literal[4] = Field(default=4, alias="packageVersion")
+    package_version: _CompiledPackageVersion = Field(default=COMPILED_ACG_PACKAGE_VERSION, alias="packageVersion")
     package_id: StrictStr = Field(alias="packageId", min_length=1)
     run_id: StrictStr | None = Field(default=None, alias="runId")
     blueprint_id: StrictStr = Field(alias="blueprintId", min_length=1)
@@ -228,6 +236,15 @@ class CompiledACGPackage(FrozenContract):
     evidence_manifest: EvidenceManifest = Field(alias="evidenceManifest")
     communication_manifest: CommunicationManifestSpec = Field(alias="communicationManifest")
     checksum: StrictStr = Field(min_length=64, max_length=64)
+
+    def calculate_checksum(self) -> str:
+        # Match the compiler's input mapping and keep the nested contracts typed.
+        body = {
+            field.alias or name: getattr(self, name)
+            for name, field in type(self).model_fields.items()
+            if name not in {"package_id", "checksum"}
+        }
+        return stable_checksum(body)
 
     @model_validator(mode="after")
     def validate_canonical_structure(self) -> "CompiledACGPackage":
@@ -291,18 +308,24 @@ class CompiledACGPackage(FrozenContract):
             if unknown:
                 raise ValueError(f"{label} references unknown executable node: {unknown}")
 
-        control_id_list = [rule.control_id for rule in self.control_manifest.rules]
-        if len(control_id_list) != len(set(control_id_list)):
+        control_rules = {rule.control_id: rule for rule in self.control_manifest.rules}
+        if len(control_rules) != len(self.control_manifest.rules):
             raise ValueError("control manifest contains duplicate controlId")
-        if set(control_id_list) != set(control_nodes):
-            missing = sorted(set(control_nodes) - set(control_id_list))
-            extra = sorted(set(control_id_list) - set(control_nodes))
+        if control_rules.keys() != control_nodes.keys():
+            missing = sorted(control_nodes.keys() - control_rules.keys())
+            extra = sorted(control_rules.keys() - control_nodes.keys())
             raise ValueError(f"control manifest coverage mismatch: missing={missing}, extra={extra}")
         for rule in self.control_manifest.rules:
             control_node = control_nodes[rule.control_id]
             if control_node.control_type != rule.control_type:
                 raise ValueError(f"control type mismatch for {rule.control_id}")
             self._validate_condition(rule.condition, step_ids, node_ids, rule.control_id)
+            if rule.join_node_id is not None:
+                if rule.control_type != "if" or rule.condition is None:
+                    raise ValueError(f"joinNodeId requires an IF condition: {rule.control_id}")
+                join = control_rules.get(rule.join_node_id)
+                if join is None or join.condition is not None or join.control_type in {"if", "loop"}:
+                    raise ValueError(f"IF join must reference an unconditional Control: {rule.join_node_id}")
             if rule.loop is not None:
                 self._require_refs(
                     (rule.loop.body_entry_id, rule.loop.body_exit_id),
@@ -361,21 +384,22 @@ class UnsupportedCompiledACGPackageVersion(ValueError):
 def load_compiled_acg_package(
     value: CompiledACGPackage | Mapping[str, Any],
 ) -> CompiledACGPackage:
-    """Load the canonical V4 runtime contract and reject every other version."""
+    """Load the canonical runtime contract and reject every other version."""
     if isinstance(value, CompiledACGPackage):
         return value
     payload = dict(value)
     version = payload.get("packageVersion", payload.get("package_version"))
-    if version != 4:
+    if version != COMPILED_ACG_PACKAGE_VERSION:
         raise UnsupportedCompiledACGPackageVersion(
-            f"unsupported CompiledACGPackage version: {version}; canonical version is 4"
+            f"unsupported CompiledACGPackage version: {version}; "
+            f"canonical version is {COMPILED_ACG_PACKAGE_VERSION}"
         )
     return CompiledACGPackage.model_validate(payload)
 
 
 __all__ = [
     "BindingManifest", "BindingRule", "CommunicationManifestSpec", "CommunicationMode",
-    "CommunicationRuleSpec", "CompiledACGPackage", "CompiledEdge", "CompiledNodeKind",
+    "CommunicationRuleSpec", "COMPILED_ACG_PACKAGE_VERSION", "CompiledACGPackage", "CompiledEdge", "CompiledNodeKind",
     "CompiledNodeSpec", "ConditionalControlSpec", "ConsensusControlSpec", "ControlManifest",
     "ControlRule", "EvidenceManifest", "EvidenceRule", "LoopControlSpec", "MemoryManifest",
     "MemoryRule", "ParallelControlSpec", "SkillManifest", "SkillRule",

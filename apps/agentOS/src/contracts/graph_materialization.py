@@ -51,12 +51,7 @@ class GraphMaterializationRecord(GraphContract):
         elif (self.initial_content is not None or self.source_graph_version is None
               or self.candidate_graph_version != self.source_graph_version + 1):
             raise ValueError("revision materialization must advance its source by one")
-        # Match the existing compiler's input mapping, whose nested contracts
-        # are normalized by stable_checksum with their defaults excluded.
-        package_body = {field.alias or name: getattr(self.package, name)
-                        for name, field in type(self.package).model_fields.items()
-                        if name not in {"package_id", "checksum"}}
-        if (self.package_checksum != self.package.checksum or stable_checksum(package_body) != self.package_checksum
+        if (self.package_checksum != self.package.checksum or self.package.calculate_checksum() != self.package_checksum
                 or self.package.run_id != self.source_run_id or self.package.blueprint_id != self.graph_id
                 or self.package.blueprint_version != self.candidate_graph_version
                 or self.sources.mission_id != self.mission_id

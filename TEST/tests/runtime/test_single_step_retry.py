@@ -208,7 +208,7 @@ def test_single_step_retry_reuses_committed_upstream_and_runs_only_final(
         assert retry.execution_state["graphVersion"] == failed.execution_state["graphVersion"]
         assert retry.execution_state["taskPlan"] == failed.execution_state["taskPlan"]
         assert retry.acg_blueprint == failed.acg_blueprint
-        assert retry.execution_state["compiledACGPackage"]["packageVersion"] == 4
+        assert retry.execution_state["compiledACGPackage"]["packageVersion"] == 5
         assert retry.current_step_id == "final"
         assert retry.completed_step_ids == ["source"]
         assert retry.get_step("source").status is StepStatus.COMPLETED
@@ -240,7 +240,7 @@ def test_single_step_retry_reuses_committed_upstream_and_runs_only_final(
 
         result = asyncio.run(runtime.execute_prepared_run(retry.run_id))
         assert result.status is WorkflowStatus.COMPLETED
-        assert result.execution_state["compiledACGPackage"]["packageVersion"] == 4
+        assert result.execution_state["compiledACGPackage"]["packageVersion"] == 5
         assert result.completed_step_ids == ["source", "final"]
         assert agent.source_calls == 1
         assert agent.final_calls == 2

@@ -22,13 +22,20 @@ class ACGGraphCompiler(ACGPackageCompiler):
         run_id: str | None = None,
         package: CompiledACGPackage | None = None,
     ) -> ACGExecutionGraph:
-        """Build the runtime graph view exclusively from a compiled package."""
+        """Verify the package against its source blueprint and build its execution graph."""
         compiled = package or self.compile_package(blueprint, run_id=run_id)
         if compiled.blueprint_id != blueprint.graph_id or compiled.blueprint_version != blueprint.version:
             raise IncompleteACGCompilationError("compiled package does not belong to blueprint")
         expected_hash = stable_checksum(blueprint.model_dump(by_alias=True, mode="json"))
         if compiled.blueprint_hash != expected_hash:
             raise IncompleteACGCompilationError("compiled package blueprint hash mismatch")
+        return self.build_execution_graph(compiled)
+
+    def build_execution_graph(self, compiled: CompiledACGPackage) -> ACGExecutionGraph:
+        """Build the scheduler graph from a validated package."""
+
+        if compiled.calculate_checksum() != compiled.checksum:
+            raise IncompleteACGCompilationError("compiled package checksum mismatch")
 
         controls = {rule.control_id: rule for rule in compiled.control_manifest.rules}
         node_specs: dict[str, ACGNodeSpec] = {}
@@ -42,10 +49,7 @@ class ACGGraphCompiler(ACGPackageCompiler):
                     operator=control.condition.operator,
                     targets_by_case=dict(control.condition.targets_by_case),
                     default_target=control.condition.default_target,
-                    # The package's blueprint hash above authenticates this
-                    # existing declaration. Keep it as local scheduling metadata;
-                    # no persisted package/schema migration is introduced.
-                    join_node_id=blueprint.get_node(node.node_id).join_node_id,
+                    join_node_id=control.join_node_id,
                 )
             node_specs[node.node_id] = ACGNodeSpec(
                 node_id=node.node_id,

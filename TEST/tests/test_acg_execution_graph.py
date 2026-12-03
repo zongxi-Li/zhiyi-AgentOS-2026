@@ -13,11 +13,11 @@ from components.executor.state_graph import ACGStateGraph
 from components.executor.node_runner import ACGNodeRunner, NodeEvidenceReferenceError
 from components.executor.value_store import InMemoryExecutionValueStore
 from adapters.model.protocols import StructuredGenerationError
-from components.recovery.checkpoint import ExecutionInterrupt, ExecutionResumeCommand
+from components.recovery.checkpoint import ACGCheckpointStore, ExecutionInterrupt, ExecutionResumeCommand
 from components.auditor import InMemoryDecisionStore
 from components.auditor.governance.trace import TraceStore
 from contracts.memory import MemoryQuery, MemoryRecord, MemoryType
-from contracts.compiled_acg import EvidenceManifest, EvidenceRule
+from contracts.compiled_acg import EvidenceManifest, EvidenceRule, load_compiled_acg_package
 from contracts.execution import NodeExecutionPhase
 from contracts.workflow import RuntimeMissionRecord, WorkflowDefinition, RuntimeRunRecord, WorkflowStep
 from components.communicator import CommunicatorService
@@ -1319,13 +1319,16 @@ def test_selected_branch_can_join_without_running_unselected_descendants():
     assert set(result.skipped_step_ids) == {"unselected", "join", "dormant"}
 
 
-def _compiled_branch_graph(*, shared=False):
+def _compiled_branch_graph(*, shared=False, independent_join_input=False):
     pairs = [("root", "if"), ("if", "selected"), ("if", "skipped"),
              ("selected", "join"), ("skipped", "dormant"), ("dormant", "join"), ("join", "after")]
+    steps = ("root", "selected", "skipped", "dormant", "after")
     if shared:
         pairs.append(("root", "dormant"))
+    if independent_join_input:
+        pairs.append(("required", "join"))
+        steps += ("required",)
     edges = [ACGEdge(edgeId=f"{a}:{b}", sourceId=a, targetId=b, edgeType=EdgeType.DEPENDENCY) for a,b in pairs]
-    steps = ("root", "selected", "skipped", "dormant", "after")
     blueprint = ACGBlueprint(graphId="r2-branch", nodes=[
         *(StepNode(nodeId=name) for name in steps),
         ControlNode(nodeId="if", controlType=ControlType.IF,
@@ -1336,7 +1339,34 @@ def _compiled_branch_graph(*, shared=False):
             consensusSpec=ConsensusSpec(participantStepIds=["selected", "dormant"], quorum=1, strategy="auditor")),
     ], edges=edges, resourcePlan=ACGResourcePlan(bindings=tuple(
         AgentBindingSpec(stepId=name, plannedAgentId="agent") for name in steps)))
-    return ACGGraphCompiler().compile(blueprint)
+    compiler = ACGGraphCompiler()
+    payload = compiler.compile_package(blueprint).model_dump(by_alias=True, mode="json")
+    package = load_compiled_acg_package(payload)
+    conditional_rule = next(rule for rule in payload["controlManifest"]["rules"] if rule["controlId"] == "if")
+    assert conditional_rule["joinNodeId"] == "join"
+    return compiler.build_execution_graph(package)
+
+
+@pytest.mark.parametrize("join_id", ["missing", "selected", "if"])
+def test_compiled_package_rejects_invalid_conditional_join(join_id):
+    graph = _compiled_branch_graph()
+    payload = graph.compiled_package.model_dump(by_alias=True, mode="json")
+    rule = next(rule for rule in payload["controlManifest"]["rules"] if rule["controlId"] == "if")
+    rule["joinNodeId"] = join_id
+
+    with pytest.raises(ValueError, match="IF join must reference an unconditional Control"):
+        load_compiled_acg_package(payload)
+
+
+def test_execution_graph_rejects_a_compiled_package_with_join_removed():
+    graph = _compiled_branch_graph()
+    payload = graph.compiled_package.model_dump(by_alias=True, mode="json")
+    conditional_rule = next(rule for rule in payload["controlManifest"]["rules"] if rule["controlId"] == "if")
+    del conditional_rule["joinNodeId"]
+    package = load_compiled_acg_package(payload)
+
+    with pytest.raises(ValueError, match="compiled package checksum mismatch"):
+        ACGGraphCompiler().build_execution_graph(package)
 
 
 @pytest.mark.parametrize("shared", [False, True])
@@ -1408,12 +1438,39 @@ def test_multiple_alternatives_join_only_after_selected_path(chosen):
     assert len(state.completed_step_ids) + len(state.skipped_step_ids) == len(graph.nodes)
 
 
-def test_declared_join_waits_for_selected_branch_and_resumes_checkpoint():
+def test_compiled_join_still_waits_for_an_independent_required_predecessor():
+    graph = _compiled_branch_graph(independent_join_input=True)
+    state = ACGExecutionState(runId="independent-input", completedStepIds=["root", "if", "selected"],
+                              skippedStepIds=["skipped", "dormant"])
+    calls = []
+
+    async def execute(step_id, state):
+        calls.append(step_id)
+        if step_id == "required":
+            assert "join" not in state.completed_step_ids
+        return {}
+
+    result = asyncio.run(graph.run(state, execute))
+    assert calls == ["required", "after"]
+    assert "join" in result.completed_step_ids
+
+
+def test_declared_join_waits_for_selected_branch_and_resumes_checkpoint(tmp_path):
     graph = _compiled_branch_graph()
+    # A persisted branch choice is sufficient; route values need not survive.
+    checkpoint = ACGExecutionState(runId="resume", checkpointId="branch-selected",
+                                  completedStepIds=["root", "if"], skippedStepIds=["skipped"])
+    store = ACGCheckpointStore(db_path=tmp_path / "checkpoints.db")
+    try:
+        store.save(run_id=checkpoint.run_id, checkpoint_id=checkpoint.checkpoint_id,
+                   state=checkpoint.model_dump(by_alias=True, mode="json"))
+        payload = store.load(run_id=checkpoint.run_id, checkpoint_id=checkpoint.checkpoint_id)
+        state = ACGExecutionState.model_validate(payload)
+    finally:
+        store.close()
+
     async def scenario():
         entered, release = asyncio.Event(), asyncio.Event()
-        # A persisted branch choice is sufficient; route values need not survive.
-        state = ACGExecutionState(runId="resume", completedStepIds=["root", "if"], skippedStepIds=["skipped"])
         calls = []
         async def execute(step_id, _state):
             calls.append(step_id)
