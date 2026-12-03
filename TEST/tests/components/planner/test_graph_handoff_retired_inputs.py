@@ -2,6 +2,7 @@
 
 import pytest
 
+from components.executor import ACGGraphCompiler
 from contracts.planning import TaskPlanPatch, TaskPlanRelation
 from contracts.runtime_planning import RuntimePlanningRound, RuntimePlanningState
 from domain.repository.errors import IdentityConflictError
@@ -77,7 +78,9 @@ def test_identity_retirement_requires_exact_authorization_and_unattempted_work(r
     from types import SimpleNamespace
 
     rt, workflow, agent, run_id, activation, ledger, _, _ = retired_predecessor_activation(ready_handoff)
-    proposal = rt.planning_commit_authority.store.get(ledger.get_activation(activation).source_commit_id).proposal_payload
+    activation_record = ledger.get_activation(activation)
+    package = ledger.get_materialization(activation_record.materialization_id).package
+    proposal = rt.planning_commit_authority.store.get(activation_record.source_commit_id).proposal_payload
     candidate = proposal.candidate_graph.model_copy(deep=True)
     retired = ()
     lifecycle = rt.identity_lifecycle
@@ -94,7 +97,7 @@ def test_identity_retirement_requires_exact_authorization_and_unattempted_work(r
         lifecycle.on_execution_permit_blueprint_promoted(
             SimpleNamespace(run_id=run_id, mission_id=before.mission_id), candidate,
             proposal.next_plan, proposal.next_bindings, "unauthorized-retirement",
-            retired_node_ids=retired)
+            package=package, retired_node_ids=retired)
     assert lifecycle.repositories.runs.get(run_id) == before
     assert lifecycle.repositories.task_plans.latest(before.mission_id) == before_plan
     assert agent.calls == ["A"]
@@ -123,9 +126,15 @@ def test_retirement_projection_journal_replays_across_permit_restart(ready_hando
     event_id = "execution.permit.identity:" + pending.permit_id
     event = lifecycle.repositories.projection_events.get(event_id)
     assert set(event.payload["retiredNodeIds"]) == {"B", "C"}
+    assert event.payload["compiledPackage"]["checksum"] == pending.package_checksum
     definition = rt._workflow_for_run(workflow.get_run(run_id)).model_dump(mode="json", by_alias=True)
     restored, restored_workflow, restored_agent = _open(workflow.db_path.parent, definition)
     restored_agent.calls.extend(agent.calls)
+
+    def reject_recompile(*args, **kwargs):
+        pytest.fail("Identity recovery must reuse the materialized package identity")
+
+    monkeypatch.setattr(ACGGraphCompiler, "compile_package", reject_recompile)
     replay = restored.identity_lifecycle.replay_unapplied()
     assert replay["failed"] == 0 and replay["applied"] >= 1
     issued = restored.issue_execution_permit(result.handoff_id, idempotency_key="retirement-replay-permit")

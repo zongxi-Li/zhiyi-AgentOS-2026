@@ -11,6 +11,8 @@ from types import SimpleNamespace
 from typing import Any
 
 from components.executor import ACGGraphCompiler
+from contracts import stable_checksum
+from contracts.compiled_acg import CompiledACGPackage
 from contracts.content import ContentKind
 from contracts.identity import (
     AttemptId,
@@ -426,6 +428,7 @@ class IdentityProjectionBridge:
         task_bindings: Sequence[TaskImplementationBinding],
         permit_id: str,
         *,
+        package: CompiledACGPackage,
         retired_node_ids: Sequence[str] = (),
     ) -> None:
         """Promote the existing Identity Run only under the durable permit saga.
@@ -434,8 +437,18 @@ class IdentityProjectionBridge:
         permit authority first records PREPARING and retries this idempotent
         event if a process exits between Identity and Workflow commits.
         """
+        if (package.run_id != run.run_id or package.blueprint_id != blueprint.graph_id
+                or package.blueprint_version != blueprint.version):
+            raise IdentityConflictError("execution permit package does not belong to the candidate graph")
+        package_identity = {
+            "packageId": package.package_id,
+            "packageVersion": package.package_version,
+            "checksum": package.checksum,
+            "blueprintHash": package.blueprint_hash,
+        }
         payload = {
             "permitId": permit_id,
+            "compiledPackage": package_identity,
             "missionId": run.mission_id,
             "runId": run.run_id,
             "blueprint": blueprint.model_dump(by_alias=True, mode="json"),
@@ -451,7 +464,7 @@ class IdentityProjectionBridge:
             payload,
         ):
             self._promote_execution_permit_identity(run, blueprint, task_plan, task_bindings,
-                retired_node_ids=retired_node_ids)
+                package_identity=package_identity, retired_node_ids=retired_node_ids)
 
     def _promote_execution_permit_identity(
         self,
@@ -460,6 +473,7 @@ class IdentityProjectionBridge:
         task_plan: TaskPlan,
         task_bindings: Sequence[TaskImplementationBinding],
         *,
+        package_identity: dict[str, Any],
         retired_node_ids: Sequence[str] = (),
     ) -> None:
         domain_run = self._run(run.run_id)
@@ -468,17 +482,21 @@ class IdentityProjectionBridge:
         prior = self.repositories.blueprints.get(domain_run.blueprint_id)
         if prior is None:
             raise EntityNotFoundError("source Identity Blueprint is missing")
-        package = ACGGraphCompiler().compile_package(blueprint, run_id=run.run_id)
+        blueprint_payload = blueprint.model_dump(by_alias=True, mode="json")
+        checksum = package_identity["checksum"]
+        if (package_identity["blueprintHash"] != stable_checksum(blueprint_payload)
+                or package_identity["packageId"] != f"acgpkg:{blueprint.graph_id}:{blueprint.version}:{checksum[:16]}"):
+            raise IdentityConflictError("execution permit package identity differs from the candidate graph")
         planning_metadata = {
             "runtimeGraphId": blueprint.graph_id,
             "taskPlanVersion": task_plan.plan_version,
-            "compiledPackageId": package.package_id,
-            "compiledPackageChecksum": package.checksum,
-            "compiledPackageVersion": package.package_version,
-            "compiledPackageBlueprintHash": package.blueprint_hash,
+            "compiledPackageId": package_identity["packageId"],
+            "compiledPackageChecksum": checksum,
+            "compiledPackageVersion": package_identity["packageVersion"],
+            "compiledPackageBlueprintHash": package_identity["blueprintHash"],
         }
         current_plan = self.repositories.task_plans.latest(run.mission_id)
-        if (prior.graph == blueprint.model_dump(by_alias=True, mode="json")
+        if (prior.graph == blueprint_payload
                 and current_plan == task_plan and domain_run.graph_version == prior.version):
             self.repositories.runs.update_blueprint(run.run_id, prior.blueprint_id, prior.version,
                                                    planning_metadata=planning_metadata)
@@ -1589,6 +1607,7 @@ class IdentityProjectionBridge:
                 RuntimeBlueprintSpec.model_validate(payload["blueprint"]),
                 TaskPlan.model_validate(payload["taskPlan"]),
                 tuple(TaskImplementationBinding.model_validate(item) for item in payload["taskBindings"]),
+                package_identity=payload["compiledPackage"],
                 retired_node_ids=tuple(payload.get("retiredNodeIds", ())),
             )
             return

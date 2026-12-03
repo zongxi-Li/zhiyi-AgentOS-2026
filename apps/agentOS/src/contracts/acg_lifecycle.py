@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any, Protocol
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any, Protocol
+
+if TYPE_CHECKING:
+    from contracts.compiled_acg import CompiledACGPackage
 
 
 class AcgIdentityLifecyclePort(Protocol):
@@ -43,6 +47,9 @@ class AcgIdentityLifecyclePort(Protocol):
         task_plan: Any,
         task_bindings: Any,
         permit_id: str,
+        *,
+        package: CompiledACGPackage,
+        retired_node_ids: Sequence[str] = (),
     ) -> None: ...
     def ensure_attempt(self, run: Any, step_id: str, attempt_number: int) -> str: ...
     def on_resource_bound(

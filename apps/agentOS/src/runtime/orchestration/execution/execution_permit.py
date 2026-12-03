@@ -276,10 +276,14 @@ class ExecutionPermitAuthority:
         retired = tuple(proposal.graph_patch.removed_node_ids)
         if set(retired) & set(proposal.safe_cut.protected_node_ids):
             raise ExecutionPermitError(Code.INVALID_PROPOSAL, "retired nodes overlap the protected execution prefix")
+        activation = self.store.get_activation(record.activation_id)
+        materialization = self.store.get_materialization(activation.materialization_id) if activation else None
+        if materialization is None or materialization.package_checksum != record.package_checksum:
+            raise ExecutionPermitError(Code.STALE_GRAPH, "permitted materialization package changed")
         self.runtime.identity_lifecycle.on_execution_permit_blueprint_promoted(
             SimpleNamespace(run_id=record.run_id, mission_id=record.mission_id),
             proposal.candidate_graph, proposal.next_plan, proposal.next_bindings, record.permit_id,
-            **({"retired_node_ids": retired} if retired else {}))
+            package=materialization.package, retired_node_ids=retired)
         if not self._identity_matches_candidate(record, handoff):
             raise ExecutionPermitError(Code.INVALID_PROPOSAL, "Identity projection did not match the accepted candidate")
 
