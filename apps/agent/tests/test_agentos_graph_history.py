@@ -164,6 +164,11 @@ def test_historical_snapshot_has_no_current_runtime_status_or_resource_overlay(h
     history.run.execution_state["resourceBindings"] = {"extra-2": "live-resource"}
     history.runtime.workflow_store.save_run(history.run)
 
+    current = history.client.get(f"/agentos/v2/runs/{history.run.run_id}/graph")
+    assert current.status_code == 200, current.text
+    assert current.json()["completedStepIds"] == ["extra-2"]
+    assert current.json()["resourceBindings"] == {"extra-2": "live-resource"}
+
     response = history.client.get(f"/agentos/v2/runs/{history.run.run_id}/graph",
         params={"blueprintId": history.first.blueprint_id})
 
@@ -213,6 +218,8 @@ def test_paused_activation_does_not_invent_an_identity_snapshot_or_creation_time
     assert current["current"] and current["status"] == "active"
     assert current["blueprintId"] is current["createdAt"] is None
     assert graph.json()["blueprintId"] is None
+    assert "taskBindings" not in graph.json()
+    assert "extra-2" in {node["nodeId"] for node in graph.json()["nodes"]}
 
 
 def test_activation_before_handoff_retains_its_proven_source_graph(history):

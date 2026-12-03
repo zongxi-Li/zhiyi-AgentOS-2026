@@ -736,21 +736,37 @@ def project_run(run: RuntimeRunRecord, *, title: str | None = None) -> dict[str,
     }
 
 
-def project_graph(run: RuntimeRunRecord) -> dict[str, Any]:
-    blueprint = dict(run.acg_blueprint or {})
-    state = _state(run)
-    return with_workspace_review({
+def _current_graph_payload(
+    run: RuntimeRunRecord,
+    blueprint: dict[str, Any],
+    *,
+    graph_id: str | None,
+    graph_version: int | None,
+) -> dict[str, Any]:
+    state = run.execution_state
+    return {
         "runId": run.run_id,
-        "graphId": blueprint.get("graphId") or state.get("graphId"),
-        "graphVersion": blueprint.get("version") or state.get("graphVersion"),
+        "graphId": graph_id,
+        "graphVersion": graph_version,
         "nodes": list(blueprint.get("nodes") or []),
         "edges": list(blueprint.get("edges") or []),
         "completedStepIds": list(run.completed_step_ids),
         "activeStepIds": list(run.active_step_ids),
-        "skippedStepIds": list(run.execution_state.get("skippedStepIds") or []),
+        "skippedStepIds": list(state.get("skippedStepIds") or []),
         "graphPatchRefs": list(state.get("graphPatchRefs") or []),
         "resourceBindings": dict(state.get("resourceBindings") or {}),
-    }, run)
+    }
+
+
+def project_graph(run: RuntimeRunRecord) -> dict[str, Any]:
+    blueprint = run.acg_blueprint or {}
+    payload = _current_graph_payload(
+        run,
+        blueprint,
+        graph_id=blueprint.get("graphId") or run.execution_state.get("graphId"),
+        graph_version=blueprint.get("version") or run.execution_state.get("graphVersion"),
+    )
+    return with_workspace_review(payload, run)
 
 
 def _idempotency(request: MissionCreateRequest | MissionRunCreateRequest) -> tuple[str | None, str | None]:
@@ -3404,14 +3420,14 @@ def create_router(
         graph = tree.blueprint.graph
         if runtime_run.acg_blueprint and runtime_run.acg_blueprint != graph:
             return {**project_graph(runtime_run), "blueprintId": None, "source": "agentos-v2"}
-        state = _state(runtime_run)
         return {
-            "runId": run_id,
+            **_current_graph_payload(
+                runtime_run,
+                graph,
+                graph_id=tree.blueprint.graph_id,
+                graph_version=graph.get("version") or tree.run.graph_version,
+            ),
             "blueprintId": tree.blueprint.blueprint_id,
-            "graphId": tree.blueprint.graph_id,
-            "graphVersion": graph.get("version") or tree.run.graph_version,
-            "nodes": list(graph.get("nodes") or []),
-            "edges": list(graph.get("edges") or []),
             "taskBindings": [
                 {
                     "nodeId": node.task.task_id,
@@ -3420,11 +3436,6 @@ def create_router(
                 for node in tree.nodes
                 if node.acg_node_id is not None
             ],
-            "completedStepIds": list(runtime_run.completed_step_ids),
-            "activeStepIds": list(runtime_run.active_step_ids),
-            "skippedStepIds": list(runtime_run.execution_state.get("skippedStepIds") or []),
-            "graphPatchRefs": list(state.get("graphPatchRefs") or []),
-            "resourceBindings": dict(state.get("resourceBindings") or {}),
             "source": "agentos-v2",
         }
 
