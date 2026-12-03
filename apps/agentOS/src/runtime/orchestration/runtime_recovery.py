@@ -37,8 +37,11 @@ from contracts.workflow import (
     utc_now,
 )
 from runtime.composition.ports import CollaboratorAccess, RuntimeCollaborators
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
-from contracts.acg.schema import RuntimeBlueprintSpec
+from runtime.orchestration.state_persistence import (
+    MissingACGExecutionInput,
+    acg_execution_state_from_run,
+    load_acg_execution_inputs,
+)
 from support.stores._policy import acg_review_subject
 
 
@@ -617,16 +620,10 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
             raise ValueError("single-step retry is only available for ACG Runs")
         # A partial replay inherits committed results; never rebase its environment.
         self._load_workflow(source)
-        blueprint_data = source.acg_blueprint
-        if not isinstance(blueprint_data, dict):
-            raise ValueError("single-step retry requires a persisted ACG Blueprint")
-        blueprint = RuntimeBlueprintSpec.model_validate(blueprint_data)
-        raw_package = source.execution_state.get("compiledACGPackage")
-        if not isinstance(raw_package, dict):
-            raise ValueError("single-step retry requires a persisted compiled ACG package")
-        from contracts.compiled_acg import load_compiled_acg_package
-
-        package = load_compiled_acg_package(raw_package)
+        try:
+            blueprint, package = load_acg_execution_inputs(source)
+        except MissingACGExecutionInput as exc:
+            raise ValueError(f"single-step retry {exc}") from exc
         graph = ACGGraphCompiler().compile(
             blueprint,
             run_id=source.run_id,
@@ -686,10 +683,11 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
                     or any(r.mode.value != "STRICT_CONTRACT" for r in package.communication_manifest.rules)):
                 raise ValueError("node rerun requires strict dependencies and settled bounded loops")
             invalidated = self.node_rerun_cut(graph, package, step_id)
-            checkpoint = self.checkpoint_store.load(run_id=source.run_id, checkpoint_id=source_state.checkpoint_id) if source_state.checkpoint_id else None
-            if checkpoint is None:
+            persisted = self._load_checkpoint_state(
+                run_id=source.run_id, checkpoint_id=source_state.checkpoint_id,
+            )
+            if persisted is None:
                 raise ValueError("node rerun requires a persisted checkpoint")
-            persisted = ACGExecutionState.model_validate(checkpoint)
             if (persisted.run_id != source.run_id or persisted.graph_id != source_state.graph_id
                     or persisted.graph_version != source_state.graph_version
                     or persisted.output_refs != source_state.output_refs
@@ -1222,15 +1220,38 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
         run_id: str,
         checkpoint_id: str,
     ) -> tuple[RuntimeRunRecord, ACGExecutionState]:
-        """加载并校验同版本检查点，产出 resume 输入；执行仍走 ACGExecutionService。"""
+        """Load an explicitly selected checkpoint. Execution validates its graph identity."""
         initial_run = self.workflow_store.get_run(run_id)
         if _normalize_runtime_engine(initial_run.runtime_engine) != "acg":
             raise ValueError("Checkpoint resume is only available for the ACG execution engine")
-        checkpoint_data = self.checkpoint_store.load(run_id=run_id, checkpoint_id=checkpoint_id)
-        if checkpoint_data is None:
+        state = self._load_checkpoint_state(run_id=run_id, checkpoint_id=checkpoint_id)
+        if state is None:
             raise ValueError("checkpoint does not exist for this run")
-        state = ACGExecutionState.model_validate(checkpoint_data)
         return initial_run, state
+
+    def load_permitted_checkpoint(self, run: RuntimeRunRecord) -> ACGExecutionState:
+        """Read the Run's acknowledged checkpoint within its issued generation."""
+
+        checkpoint_id = run.execution_state.get("checkpointId")
+        if not isinstance(checkpoint_id, str):
+            raise ValueError("permitted Run has no explicit recovery checkpoint")
+        # The initial permit checkpoint anchors the generation. Execution may
+        # already have advanced the Run to a later checkpoint in that generation.
+        state = self._load_checkpoint_state(run_id=run.run_id, checkpoint_id=checkpoint_id)
+        if state is None:
+            raise ValueError("permitted Run checkpoint is missing")
+        if (
+            state.execution_permit_id != run.execution_state.get("executionPermitId")
+            or state.execution_generation != run.execution_state.get("executionGeneration")
+        ):
+            raise ValueError("permitted Run checkpoint belongs to another execution generation")
+        return state
+
+    def _load_checkpoint_state(self, *, run_id: str, checkpoint_id: str | None) -> ACGExecutionState | None:
+        if checkpoint_id is None:
+            return None
+        payload = self.checkpoint_store.load(run_id=run_id, checkpoint_id=checkpoint_id)
+        return ACGExecutionState.model_validate(payload) if payload is not None else None
 
 
 __all__ = ["RuntimeRecoveryCoordinator"]

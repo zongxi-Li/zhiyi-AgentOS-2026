@@ -1,4 +1,4 @@
-"""Persistence boundary for reference-only ACG execution state."""
+"""Read frozen ACG execution inputs and persist reference-only execution state."""
 
 from __future__ import annotations
 
@@ -9,8 +9,27 @@ import json
 from typing import Any
 
 from components.executor import ACGExecutionState
+from contracts.acg.schema import RuntimeBlueprintSpec
+from contracts.compiled_acg import CompiledACGPackage, load_compiled_acg_package
 from contracts.workflow import RuntimeRunRecord, utc_now
 from runtime.composition.ports import CollaboratorAccess, RuntimeCollaborators
+
+
+class MissingACGExecutionInput(ValueError):
+    """The Run does not carry a persisted blueprint or compiled package."""
+
+
+def load_acg_execution_inputs(run: RuntimeRunRecord) -> tuple[RuntimeBlueprintSpec, CompiledACGPackage]:
+    """Load the frozen topology and package from the same Run snapshot."""
+
+    blueprint_data = run.acg_blueprint
+    if not isinstance(blueprint_data, dict):
+        raise MissingACGExecutionInput("requires a persisted ACG Blueprint")
+    blueprint = RuntimeBlueprintSpec.model_validate(blueprint_data)
+    package_data = run.execution_state.get("compiledACGPackage")
+    if not isinstance(package_data, dict):
+        raise MissingACGExecutionInput("requires a persisted compiled ACG package")
+    return blueprint, load_compiled_acg_package(package_data)
 
 
 def acg_execution_state_from_run(run: RuntimeRunRecord) -> ACGExecutionState:
@@ -106,4 +125,9 @@ class ACGStatePersistenceService(CollaboratorAccess):
         run.updated_at = now
 
 
-__all__ = ["ACGStatePersistenceService", "acg_execution_state_from_run"]
+__all__ = [
+    "ACGStatePersistenceService",
+    "MissingACGExecutionInput",
+    "acg_execution_state_from_run",
+    "load_acg_execution_inputs",
+]

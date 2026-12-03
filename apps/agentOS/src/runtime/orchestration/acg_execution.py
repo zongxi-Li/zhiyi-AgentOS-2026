@@ -78,7 +78,11 @@ from runtime.compatibility.execution_migration import ExecutionEngineMigratingEr
 from runtime.composition.ports import CollaboratorAccess, RuntimeCollaborators
 from runtime.orchestration.binding import RuntimeBindingService, execution_requirements_for, requirements_match_manifest, queued_step_attempts
 from components.resource.model_quota import ModelCallQuota
-from runtime.orchestration.state_persistence import ACGStatePersistenceService
+from runtime.orchestration.state_persistence import (
+    ACGStatePersistenceService,
+    MissingACGExecutionInput,
+    load_acg_execution_inputs,
+)
 from support.async_tasks import await_settled, cancel_and_wait
 from contracts.runtime_events import TRANSIENT_RUNTIME_EVENT_TYPES
 
@@ -182,16 +186,10 @@ class ACGExecutionService(CollaboratorAccess):
         )
         task = self._load_mission(run.mission_id)
         workflow = self._load_workflow(run)
-        blueprint_data = run.acg_blueprint
-        if not isinstance(blueprint_data, dict):
-            raise ExecutionEngineMigratingError(run.run_id)
-        blueprint = RuntimeBlueprintSpec.model_validate(blueprint_data)
-        raw_package = run.execution_state.get("compiledACGPackage")
-        if not isinstance(raw_package, dict):
-            raise ExecutionEngineMigratingError(run.run_id)
-        from contracts.compiled_acg import load_compiled_acg_package
-
-        compiled_package = load_compiled_acg_package(raw_package)
+        try:
+            blueprint, compiled_package = load_acg_execution_inputs(run)
+        except MissingACGExecutionInput as exc:
+            raise ExecutionEngineMigratingError(run.run_id) from exc
         graph = ACGGraphCompiler().compile(
             blueprint,
             run_id=run.run_id,
@@ -610,11 +608,9 @@ class ACGExecutionService(CollaboratorAccess):
             # The activated package, not a mutable Run dictionary, is the
             # source of execution eligibility. Require the persisted projection
             # to match it exactly so ordinary Run writes cannot lower policy.
-            from contracts.compiled_acg import load_compiled_acg_package
-            raw_package = run.execution_state.get("compiledACGPackage")
-            if not isinstance(raw_package, dict):
+            package = runner.compiled_package
+            if package is None:
                 raise ValueError("activated Run has no compiled binding package")
-            package = load_compiled_acg_package(raw_package)
             workflow = self._load_workflow(run)
             expected = execution_requirements_for(
                 package.binding_manifest, (step.step_id for step in run.steps),

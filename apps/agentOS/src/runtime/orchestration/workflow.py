@@ -1064,32 +1064,16 @@ class RuntimeApplication(CollaboratorAccess):
                     return latest
                 if run.execution_state.get("planningDeferred"):
                     return run  # accepted planning fact; no graph has been materialized
-            retry_state = (
-                acg_execution_state_from_run(run)
-                if (
-                    isinstance(run.execution_state.get("singleStepRetry"), dict)
-                    or isinstance(run.execution_state.get("checkpointResume"), dict)
-                    or isinstance(run.execution_state.get("inPlaceRetry"), dict)
-                    or isinstance(run.execution_state.get("planningLoop"), dict)
-                )
-                else None
-            )
             permit_projection = (run.execution_state.get("graphActivation") or {}).get("executionPermit")
             if isinstance(permit_projection, dict):
-                checkpoint_id = run.execution_state.get("checkpointId")
-                if not isinstance(checkpoint_id, str) or checkpoint_id != permit_projection.get("checkpointId"):
-                    # Once execution has advanced, the Run may reference a later
-                    # checkpoint; the immutable permit remains bound to the
-                    # promoted initial checkpoint and generation in every state.
-                    if not isinstance(checkpoint_id, str):
-                        raise ValueError("permitted Run has no explicit recovery checkpoint")
-                payload = self.checkpoint_store.load(run_id=run.run_id, checkpoint_id=checkpoint_id)
-                if payload is None:
-                    raise ValueError("permitted Run checkpoint is missing")
-                retry_state = ACGExecutionState.model_validate(payload)
-                if (retry_state.execution_permit_id != run.execution_state.get("executionPermitId")
-                        or retry_state.execution_generation != run.execution_state.get("executionGeneration")):
-                    raise ValueError("permitted Run checkpoint belongs to another execution generation")
+                retry_state = self.runtime_recovery_coordinator.load_permitted_checkpoint(run)
+            elif any(
+                isinstance(run.execution_state.get(key), dict)
+                for key in ("singleStepRetry", "checkpointResume", "inPlaceRetry", "planningLoop")
+            ):
+                retry_state = acg_execution_state_from_run(run)
+            else:
+                retry_state = None
             return await self._execute_acg(run, state=retry_state)
         if run.status in _TERMINAL_RUN_STATUSES:
             return run

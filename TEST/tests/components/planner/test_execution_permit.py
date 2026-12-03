@@ -80,7 +80,8 @@ def test_permit_issues_only_after_checkpoint_and_identity_promotion(ready_handof
 
 
 @pytest.mark.freeze_gate
-def test_issued_permit_is_the_only_path_to_native_scheduler_dispatch(ready_handoff):
+@pytest.mark.parametrize("advance_checkpoint", [False, True])
+def test_issued_permit_is_the_only_path_to_native_scheduler_dispatch(ready_handoff, advance_checkpoint):
     rt, workflow, agent, run_id, _, _, _, permits, handoff_id = ready_handoff
     before = workflow.get_run(run_id)
     assert before.execution_state["graphActivation"]["executionPermit"] is None
@@ -91,6 +92,16 @@ def test_issued_permit_is_the_only_path_to_native_scheduler_dispatch(ready_hando
     assert agent.calls == ["A"]
     permit_result = rt.issue_execution_permit(handoff_id, idempotency_key="dispatch-key")
     assert permit_result.status == "ISSUED", permit_result.model_dump()
+    if advance_checkpoint:
+        from components.executor import ACGExecutionState
+
+        run = workflow.get_run(run_id)
+        initial_id, payload = rt.checkpoint_store.load_latest(run_id=run_id)
+        state = ACGExecutionState.model_validate(payload)
+        next_id = rt.acg_state_persistence.save_checkpoint(run, state)
+        assert next_id != initial_id
+        rt.acg_state_persistence.persist(run, state)
+
     class ContinuePlanner:
         def decide_runtime(self, *, observation, task_plan):
             return RuntimePlanningDecision(observationId=observation.fingerprint(), action="continue",
