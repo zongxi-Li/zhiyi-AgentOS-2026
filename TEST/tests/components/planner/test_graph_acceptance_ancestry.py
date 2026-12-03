@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from runtime.orchestration.graph_materialization import validate_acceptance_ancestry
+from runtime.orchestration.graph.graph_materialization import validate_acceptance_ancestry
 
 
 def chain(count):

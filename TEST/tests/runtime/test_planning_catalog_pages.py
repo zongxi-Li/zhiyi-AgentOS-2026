@@ -5,7 +5,7 @@ from components.executor.value_store import SQLiteExecutionValueStore
 from contracts import stable_checksum
 from contracts.planning_results import PlanningResultRead, planning_observation_view, planning_result_operation_id
 from contracts.runtime_planning import PlanningContextIndexEntry, PlanningResultField, RuntimePlanningObservation
-from runtime.orchestration.planning_results import read_planning_result_page
+from runtime.orchestration.planning.planning_results import read_planning_result_page
 from types import SimpleNamespace
 
 

@@ -13,9 +13,9 @@ from components.planner.complexity import call_planning_model, PLANNING_MODEL_TI
 from contracts.runtime_planning import RuntimeHumanAnswer, RuntimePlanningState
 from contracts.task_operator_policy import TaskOperatorPolicy, task_operator_policy_projection
 from contracts.workflow import TraceEventType, WorkflowStatus, utc_now
-from runtime.orchestration.review import ReviewConflictError
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
-from runtime.orchestration.planning_operations import RuntimeTaskOperations, TaskOperationIntent
+from runtime.orchestration.review.service import ReviewConflictError
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.planning.planning_operations import RuntimeTaskOperations, TaskOperationIntent
 from runtime.projections.copilot_projection import initial_plan_summary, planning_progress, review_summary
 from runtime.projections.workspace_review import workspace_review_projection, workspace_transition_failure
 

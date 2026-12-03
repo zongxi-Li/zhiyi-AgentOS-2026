@@ -4,10 +4,10 @@ from components.executor import ACGExecutionState
 from contracts.execution import WorkflowProgressPhase
 from contracts.runtime_planning import RuntimeConditionWake, RuntimePlanningState, requirement_fingerprint
 from contracts.workflow import WorkflowStatus, TraceEventType, utc_now
-from runtime.orchestration.binding import assess_run_requirement, effective_recovery_requirement
+from runtime.orchestration.execution.binding import assess_run_requirement, effective_recovery_requirement
 from runtime.composition.ports import CollaboratorAccess
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
-from runtime.orchestration.workspace_review import automatic_workspace_review, retire_stale_workspace_continuation
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.review.workspace_review import automatic_workspace_review, retire_stale_workspace_continuation
 from support.stores._policy import validate_run_state
 
 

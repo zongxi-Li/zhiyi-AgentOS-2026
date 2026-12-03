@@ -12,7 +12,7 @@ from contracts.planning_commit import PlanningCommitRequest, PlanningCommitRejec
 from contracts.runtime_planning import RuntimePlanningDecision, RuntimePlanningObservation, RuntimePlanningState
 from contracts.workflow import StepStatus, WorkflowStatus, utc_now
 from contracts.mission_semantic import run_intent_basis
-from runtime.orchestration.planning_commit import RuntimePlanningCommitProvider
+from runtime.orchestration.planning.planning_commit import RuntimePlanningCommitProvider
 from support.stores.planning_commit_store import SQLitePlanningCommitStore, content_fingerprint
 from TEST.tests.components.planner.test_planning_commit import TrustedProvider, sources, request
 from TEST.tests.components.planner.test_horizon import ready_boundary, runtime_boundary
@@ -464,7 +464,7 @@ def test_rejection_feedback_does_not_clear_an_unrelated_execution_barrier(ready_
 
 @pytest.mark.parametrize("proof", ["components.safe", "unproven", "policy", "model_budget"])
 def test_native_readonly_proof_projects_recovery_option_without_retrying_work(ready_boundary, monkeypatch, proof):
-    import runtime.orchestration.permit_recovery as module
+    import runtime.orchestration.execution.permit_recovery as module
     runtime, store, agent, run_id, state = ready_boundary
     run = store.get_run(run_id)
     run.steps[0].status = StepStatus.FAILED
@@ -498,8 +498,8 @@ def test_unconfigured_runtime_preserves_existing_execution(runtime_boundary):
 
 def test_copilot_rerun_prepares_a_new_plan_from_current_mission_intent(ready_boundary):
     from contracts.mission_semantic import MissionSemanticRequest
-    from runtime.orchestration.planning_interaction import RuntimePlanningInteraction
-    from runtime.orchestration.planning_operations import TaskOperationApplyRequest, TaskOperationPreviewRequest
+    from runtime.orchestration.planning.planning_interaction import RuntimePlanningInteraction
+    from runtime.orchestration.planning.planning_operations import TaskOperationApplyRequest, TaskOperationPreviewRequest
 
     runtime, store, agent, run_id, _ = ready_boundary
     source = asyncio.run(runtime.execute_prepared_run(run_id))

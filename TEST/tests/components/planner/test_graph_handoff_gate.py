@@ -21,7 +21,7 @@ from contracts.mission_semantic import MissionSemanticRequest, SemanticPrincipal
 from contracts.planning import PlannedTask, TaskPlanPatch, TaskPlanRelation
 from contracts.runtime_planning import RuntimePlanningDecision
 from contracts.workflow import WorkflowDefinition, WorkflowStepDefinition, WorkflowStatus
-from runtime.orchestration.semantic_revision import SemanticRevisionService
+from runtime.orchestration.graph.semantic_revision import SemanticRevisionService
 from contracts.acg.planning import CommunicationSpec
 from support.stores.graph_activation_store import SQLiteGraphActivationStore
 from support.stores.graph_materialization_store import SQLiteGraphMaterializationStore
@@ -195,7 +195,7 @@ def observe_cost(rt, ledger, staged, *, on_begin=None, before_validate=None):
     Source Identity plan-map validation is earlier, included in validation_ms.
     SELECT counts are statements, not pages, objects or returned rows.
     """
-    import runtime.orchestration.graph_handoff as handoff
+    import runtime.orchestration.graph.graph_handoff as handoff
     from components.executor import ACGGraphCompiler
     metrics = dict(transactions=[], validation_ms=[], compiler_ms=[], safe_cut_ms=[],
         prefix_evidence_span_ms=[], stage_ms=[], selects=Counter())

@@ -7,7 +7,7 @@ import pytest
 from components.executor.value_store import SQLiteExecutionValueStore
 from contracts import stable_checksum
 from contracts.runtime_planning import RuntimePlanningObservation
-from runtime.orchestration.workspace_planning_context import (
+from runtime.orchestration.planning.workspace_planning_context import (
     load_workspace_discovery_materials, validate_workspace_scope_sources, workspace_discovery_snapshot,
 )
 from TEST.tests.contracts.test_execution_evidence import EvidenceRun

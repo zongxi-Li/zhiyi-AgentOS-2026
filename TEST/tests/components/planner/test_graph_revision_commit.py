@@ -41,7 +41,7 @@ def test_graph_acceptance_is_read_only_deterministic_and_restartable(ready_bound
     assert record.materialization_status == "COMMITTED_NOT_MATERIALIZED"
     restored = SQLitePlanningCommitStore(store.db_path)
     runtime.enable_planning_commit(restored)
-    from runtime.orchestration import graph_revision
+    from runtime.orchestration.graph import graph_revision
     monkeypatch.setattr(graph_revision.SemanticGraphPatchService, "apply", lambda *a, **kw: pytest.fail("replay lowered again"))
     replay = runtime.planning_commit_authority.accept_graph_revision(run_id, source, idempotency_key="graph")
     assert replay.status == "IDEMPOTENT_REPLAY" and replay.commit_id == receipt.commit_id
@@ -191,7 +191,7 @@ def test_runtime_wait_transition_preserves_source_origin(ready_boundary, monkeyp
 @pytest.mark.parametrize("same_key", [True, False])
 def test_cross_connection_graph_acceptance_is_unique(ready_boundary, same_key, monkeypatch):
     runtime, store, ledger, run_id, source, _ = accepted_source(ready_boundary)
-    from runtime.orchestration.planning_commit import RuntimePlanningCommitAuthority
+    from runtime.orchestration.planning.planning_commit import RuntimePlanningCommitAuthority
     from components.planner.planning_commit import PlanningCommitService
     captured = []
     original = PlanningCommitService.accept
@@ -217,7 +217,7 @@ def test_cross_connection_graph_acceptance_is_unique(ready_boundary, same_key, m
     ("authority", Code.AUTHORITY_DENIED), ("input", Code.STALE_STRATEGY)])
 def test_changes_during_unlocked_lowering_cannot_publish(ready_boundary, monkeypatch, change, code):
     runtime, store, ledger, run_id, source, _ = accepted_source(ready_boundary)
-    from runtime.orchestration import graph_revision
+    from runtime.orchestration.graph import graph_revision
     original = graph_revision.SemanticGraphPatchService.apply
     def derive_then_change(service, **kwargs):
         assert getattr(ledger._local, "connection", None) is None
@@ -318,7 +318,7 @@ def test_no_client_constructed_graph_provider_can_accept_without_derivation_cert
     with ledger.connection() as conn, conn:
         conn.execute("DELETE FROM planning_commit_outbox WHERE commit_id=?", (original.commit_id,))
         conn.execute("DELETE FROM planning_commit_records WHERE commit_id=?", (original.commit_id,))
-    from runtime.orchestration.graph_revision import GraphProvider
+    from runtime.orchestration.graph.graph_revision import GraphProvider
     from contracts.planning_commit import PlanningCommitRequest
     from components.planner.planning_commit import PlanningCommitService
     provider = GraphProvider(runtime.planning_commit_authority, run_id, candidate, ledger.get(source_id), runtime.semantic_principal_provider())
@@ -333,7 +333,7 @@ def test_no_client_constructed_graph_provider_can_accept_without_derivation_cert
 def test_checkpoint_identity_and_control_evidence_are_required(ready_boundary, damage):
     runtime, store, ledger, run_id, source, _ = accepted_source(ready_boundary)
     run = store.get_run(run_id)
-    from runtime.orchestration.state_persistence import acg_execution_state_from_run
+    from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
     state = acg_execution_state_from_run(run)
     if damage == "version": state.graph_version += 1
     else: state.control_frames = [{"controlId": "unproved", "controlType": "loop"}]

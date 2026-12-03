@@ -619,7 +619,7 @@ async def test_frozen_skill_manifest_cannot_hide_hands(stack):
 
 @pytest.mark.asyncio
 async def test_revoked_execution_permit_stops_conversation_before_hands(stack):
-    from runtime.orchestration.acg_execution import ExecutionRunCancelled
+    from runtime.orchestration.execution.acg_execution import ExecutionRunCancelled
     runner, state, step, http = node(stack, GeneralAgent(), [[('fs.read', {'path': 'n'})], {'answer': 'never'}])
     checks = []
     def guard(*args):

@@ -9,7 +9,7 @@ from contracts.execution import NodeExecutionPhase, NodeExecutionRecord
 from contracts.workflow import WorkflowStatus
 from domain.identity_graph.bindings import ExecutionBinding
 from domain.models import Attempt, StepExecution
-from runtime.orchestration.permit_recovery import assert_replay_safe_operations
+from runtime.orchestration.execution.permit_recovery import assert_replay_safe_operations
 from TEST.tests.components.planner.test_execution_permit import ready_handoff as ready_handoff
 from TEST.tests.components.planner.test_graph_handoff_generation import activate_next_graph, next_activation
 

@@ -7,7 +7,7 @@ from adapters.model.protocols import StructuredGenerationError
 from components.planner.runtime_decision import decide_runtime
 from contracts.planning import PlannedTask, TaskPlan
 from contracts.runtime_planning import RuntimePlanningDecision, RuntimePlanningObservation
-from runtime.orchestration.planning_loop import RuntimePlanningCoordinator
+from runtime.orchestration.planning.planning_loop import RuntimePlanningCoordinator
 from TEST.tests.components.planner.test_runtime_decision_correction import CandidateModel
 from TEST.tests.components.planner.test_react_loop import (ReActFakeLLM, decide_payload, make_loop, persisted_facts,
                              waiting_boundary)

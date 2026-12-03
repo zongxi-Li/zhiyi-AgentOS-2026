@@ -5,9 +5,9 @@ import pytest
 
 from contracts.runtime_planning import RuntimePlanningDecision, RuntimeUserInput
 from contracts.workflow import WorkflowStatus, utc_now
-from runtime.orchestration.planning_interaction import PlannerAnswerRequest, RuntimePlanningInteraction
-from runtime.orchestration.planning_operations import TaskOperationPreviewRequest
-from runtime.orchestration.review import ReviewConflictError
+from runtime.orchestration.planning.planning_interaction import PlannerAnswerRequest, RuntimePlanningInteraction
+from runtime.orchestration.planning.planning_operations import TaskOperationPreviewRequest
+from runtime.orchestration.review.service import ReviewConflictError
 from support.stores.memory_workflow_store import MemoryWorkflowStore
 from TEST.tests.runtime.test_planning_loop import Planner, attach, prepared
 

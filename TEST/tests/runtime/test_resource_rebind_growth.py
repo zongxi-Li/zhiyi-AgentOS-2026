@@ -6,8 +6,8 @@ import pytest
 
 from contracts.resource import ExecutionRequirement
 from contracts.workflow import ReviewDecision, ReviewDecisionType
-from runtime.orchestration.binding import requirements_match_manifest
-from runtime.orchestration.runtime_recovery import ResourceNotFoundError
+from runtime.orchestration.execution.binding import requirements_match_manifest
+from runtime.orchestration.execution.runtime_recovery import ResourceNotFoundError
 from adapters.agent import AgentRegistry
 from TEST.tests.runtime.test_graph_patch import _Agent, _runtime
 

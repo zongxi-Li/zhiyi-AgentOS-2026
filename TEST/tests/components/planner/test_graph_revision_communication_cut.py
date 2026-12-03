@@ -5,7 +5,7 @@ import pytest
 
 from contracts.planning import PlannedTask, TaskImplementationBinding, TaskPlan
 from contracts.workflow import RuntimeRunRecord, StepStatus, WorkflowStep
-from runtime.orchestration.graph_revision import GraphRevisionError, safe_cut
+from runtime.orchestration.graph.graph_revision import GraphRevisionError, safe_cut
 from components.planner.semantic_patch import derive_graph_patch
 from contracts.acg.planning import ACGResourcePlan, CommunicationSpec, EvidenceSpec
 from contracts.acg.schema import ACGEdge, RuntimeBlueprintSpec, StepNode

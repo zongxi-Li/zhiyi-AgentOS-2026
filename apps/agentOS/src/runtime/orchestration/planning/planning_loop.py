@@ -22,7 +22,7 @@ from contracts.runtime_planning import (
 )
 from contracts.workflow import RuntimeRunRecord, StepStatus, TraceEventType
 from runtime.composition.ports import CollaboratorAccess, RuntimeCollaborators
-from runtime.orchestration.planning_observation import RuntimePlanningObservationBuilder
+from runtime.orchestration.planning.planning_observation import RuntimePlanningObservationBuilder
 
 
 REPAIRABLE_PLANNING_REJECTIONS = frozenset({"INVALID_PROPOSAL", "DEPENDENCY_NOT_CLOSED"})
@@ -191,7 +191,7 @@ class RuntimePlanningCoordinator(CollaboratorAccess):
         if state.active_step_ids or state.review_payload:
             raise ValueError("runtime planning requires a quiescent, resolved execution barrier")
         if reason in {"resume", "restart"}:
-            from runtime.orchestration.runtime_recovery import pending_retry_dispatch
+            from runtime.orchestration.execution.runtime_recovery import pending_retry_dispatch
             if pending_retry_dispatch(run, state):
                 # The retry authority already chose to execute this pending
                 # frontier. Review its new results at the normal superstep
@@ -282,7 +282,7 @@ class RuntimePlanningCoordinator(CollaboratorAccess):
                     observation="Runtime Planner decision failed", payload=diagnostic)
                 decision = RuntimePlanningDecision(observationId=observation_id, action="wait", reason=reason)
             if self.decision_gate is not None:
-                from runtime.orchestration.workspace_review import record_workspace_review
+                from runtime.orchestration.review.workspace_review import record_workspace_review
                 record_workspace_review(run, observation, decision, loop)
                 decision = await self.decision_gate(run, observation, decision)
             current = current.model_copy(update={"decision": decision, "status": "decided"})
@@ -327,7 +327,7 @@ class RuntimePlanningCoordinator(CollaboratorAccess):
         if problem := observation.decision_error(decision):
             raise ValueError(problem[1])
         if decision.action == "recover":
-            from runtime.orchestration.binding import recovery_requires_resource_readiness
+            from runtime.orchestration.execution.binding import recovery_requires_resource_readiness
             if recovery_requires_resource_readiness(observation):
                 fact = next((r for r in observation.resource_requirements
                     if r.step_id == observation.failed_step_ids[0]), None)

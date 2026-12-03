@@ -167,7 +167,7 @@ class PlanningResultReader:
         if catalog is not None:
             if context_ref is not None or output_ref is not None:
                 raise ValueError("catalog cannot be combined with a context or output reference")
-            from runtime.orchestration.planning_catalog_reader import read_planning_catalog_page
+            from runtime.orchestration.planning.planning_catalog_reader import read_planning_catalog_page
             return await read_planning_catalog_page(self, catalog=catalog, step_id=step_id,
                 context_kind=context_kind, fields=fields, cursor=cursor, page_tokens=page_tokens,
                 path=path, describe=describe, operation_id=operation_id)

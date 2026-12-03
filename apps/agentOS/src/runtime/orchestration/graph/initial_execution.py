@@ -6,10 +6,10 @@ from contracts.initial_planning import InitialPlanningSourceProvenance
 from contracts.graph_handoff import GraphHandoffRecord, GraphVersionIdentityLink, StagedGraphCheckpoint
 from contracts.workflow import GraphRef, WorkflowStatus
 from components.executor import ACGExecutionState
-from runtime.orchestration.initial_planning_sources import capture_initial_sources
+from runtime.orchestration.planning.initial_planning_sources import capture_initial_sources
 from components.planner.initial_graph_compilation import initial_recipe_fingerprint, INITIAL_MATERIALIZATION_POLICY
-from runtime.orchestration.planning_commit import fingerprint
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.planning.planning_commit import fingerprint
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
 from support.stores.planning_commit_store import content_fingerprint
 
 

@@ -162,7 +162,7 @@ def test_failure_convergence_closes_task_but_preserves_unsettled_tool_wal(tmp_pa
 @pytest.mark.parametrize("queued_status", [StepStatus.PENDING, StepStatus.RETRYING])
 @pytest.mark.parametrize("remote", [False, True])
 def test_restart_cancels_only_resource_waits_before_settling_executed_siblings(tmp_path, queued_status, remote):
-    from runtime.orchestration.permit_recovery import interrupted_step_ids
+    from runtime.orchestration.execution.permit_recovery import interrupted_step_ids
 
     runtime, identity, _, run, attempt, execution = _interrupted_native(tmp_path, remote=remote)
     try:
@@ -198,7 +198,7 @@ def test_restart_cancels_only_resource_waits_before_settling_executed_siblings(t
 
 
 def test_restart_of_queue_only_run_preserves_non_execution_and_can_enter_recovery_scope(tmp_path):
-    from runtime.orchestration.permit_recovery import interrupted_step_ids
+    from runtime.orchestration.execution.permit_recovery import interrupted_step_ids
 
     runtime, identity, _, mission = _runtime(workflow_store=SQLiteWorkflowStore(tmp_path / "workflows.sqlite3"))
     try:

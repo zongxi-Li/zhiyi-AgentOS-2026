@@ -9,8 +9,8 @@ from components.planner.runtime_decision import decide_runtime
 from contracts.planning import PlannedTask, TaskPlan, TaskPlanPatch, TaskPlanRelation
 from contracts.runtime_planning import RuntimePlanningDecision, RuntimePlanningObservation, RuntimeToolOutcome
 from contracts.workflow import WorkflowDefinition, WorkflowStepDefinition, WorkflowStatus
-from runtime.orchestration.planning_observation import RuntimePlanningObservationBuilder
-from runtime.orchestration.planning_loop import RuntimePlanningCoordinator
+from runtime.orchestration.planning.planning_observation import RuntimePlanningObservationBuilder
+from runtime.orchestration.planning.planning_loop import RuntimePlanningCoordinator
 from adapters.agent.base import AgentOutput
 from TEST.tests.runtime.test_planning_loop import Agent, ArtifactAgent, Planner, artifact_workflow, attach, prepared
 

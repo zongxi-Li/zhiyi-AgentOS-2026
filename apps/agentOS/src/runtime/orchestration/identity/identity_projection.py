@@ -53,7 +53,7 @@ from components.planner.acg_validation import validate_blueprint
 from components.planner.service import apply_task_plan_patch
 
 from runtime.composition.context import ExecutionContext
-from runtime.orchestration.planner_bridge import PlannerIdentityBridge
+from runtime.orchestration.identity.planner_bridge import PlannerIdentityBridge
 from components.mission.identity_lifecycle import AcgIdentityLifecycleService
 
 logger = logging.getLogger(__name__)

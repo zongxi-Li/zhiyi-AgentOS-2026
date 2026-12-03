@@ -7,7 +7,7 @@ import pytest
 from adapters.tool.context_read import ContextReadTools
 from components.executor.value_store import SQLiteExecutionValueStore
 from contracts.context_read import context_read_parameters
-from runtime.orchestration.permit_recovery import assert_native_readonly_retry_safe
+from runtime.orchestration.execution.permit_recovery import assert_native_readonly_retry_safe
 from TEST.fixtures.execution_values import replace_tool_payload
 from TEST.tests.runtime.test_permit_readonly_recovery import _native_attempt
 
@@ -80,7 +80,7 @@ def test_live_tool_definitions_use_the_same_parameter_schema_as_recovery(version
 def test_historical_recovery_uses_the_attempts_frozen_protocol_instead_of_the_current_step(
     context_attempt, monkeypatch, frozen_version,
 ):
-    import runtime.orchestration.permit_recovery as recovery
+    import runtime.orchestration.execution.permit_recovery as recovery
 
     services, run, node = append_context_call(context_attempt, version=1 if frozen_version is None else None,
         arguments={"producerStepId": "upstream", "fields": ["facts"], "path": [0]})

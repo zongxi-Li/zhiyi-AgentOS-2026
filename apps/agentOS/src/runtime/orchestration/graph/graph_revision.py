@@ -8,10 +8,10 @@ from contracts.recovery import SemanticPatchRequest
 from components.planner.planning_commit import PlanningCommitService
 from components.planner.topology import TOPOLOGY_COMPILER_VERSION
 from components.executor import ACGExecutionState
-from runtime.orchestration.planning_commit import (RuntimePlanningCommitProvider, fingerprint, freeze_capability_catalog,
+from runtime.orchestration.planning.planning_commit import (RuntimePlanningCommitProvider, fingerprint, freeze_capability_catalog,
     protected_execution_nodes, semantic_validation_rejection, with_semantic_ancestors)
 from adapters.agent import AgentRegistry
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
 from components.planner.semantic_patch import SemanticGraphPatchService, derive_graph_patch
 from contracts.acg.schema import RuntimeBlueprintSpec
 from domain.acg_graph import _has_dependency_path

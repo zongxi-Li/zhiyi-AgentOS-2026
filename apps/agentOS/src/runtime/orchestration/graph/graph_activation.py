@@ -28,11 +28,11 @@ from contracts.graph_revision import Ref
 from contracts.planning_commit import PlanningCommitRejectionCode as Code
 from contracts.workflow import RuntimeRunRecord, WorkflowStatus, utc_now
 from contracts.execution import WorkflowProgressPhase
-from runtime.orchestration.graph_revision import GraphRevisionError
-from runtime.orchestration.permit_recovery import assert_replay_safe_operations
+from runtime.orchestration.graph.graph_revision import GraphRevisionError
+from runtime.orchestration.execution.permit_recovery import assert_replay_safe_operations
 from runtime.projections.graph_steps import project_frozen_graph_steps
-from runtime.orchestration.semantic_revision import SemanticRevisionService
-from runtime.orchestration.state_persistence import serialize_acg_execution_inputs
+from runtime.orchestration.graph.semantic_revision import SemanticRevisionService
+from runtime.orchestration.execution.state_persistence import serialize_acg_execution_inputs
 from support.stores.sqlite_workflow_store import SQLiteWorkflowStore
 from support.stores.planning_commit_store import content_fingerprint
 from support.run_execution_fence import acquire_run_fence, RunFenceBusy
@@ -353,7 +353,7 @@ class GraphActivationAuthority:
         # must carry their compiled eligibility requirements before the
         # separate Permit allows the Scheduler to inspect the graph. This is
         # a pure projection: it neither reserves nor binds a Runtime.
-        from runtime.orchestration.binding import execution_requirements_for
+        from runtime.orchestration.execution.binding import execution_requirements_for
         workflow = graph.source_provenance.workflow if initial else self.runtime._workflow_for_run(run)
         activated.execution_state["bindingRequirements"] = execution_requirements_for(
             materialization.package.binding_manifest,

@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from components.planner.runtime_decision import decide_runtime
 from contracts.planning import PlannedTask, TaskPlan, TaskPlanPatch
 from contracts.runtime_planning import RuntimePlanningDecision
-from runtime.orchestration.planning_commit import semantic_validation_rejection
+from runtime.orchestration.planning.planning_commit import semantic_validation_rejection
 from TEST.tests.components.planner.test_decision_structure_correction import snapshot, revision
 
 

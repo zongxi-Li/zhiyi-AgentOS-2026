@@ -32,7 +32,7 @@ def compilation_policy():
     # Version labels plus implementation identities: a forgotten version bump
     # must not make changed compiler code equivalent to accepted input.
     from components.planner.topology.binding_solver import CapabilityBindingSolver
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[3]
     paths = {"topology": "components/planner/topology/compiler.py",
         "bindingSolver": "components/planner/topology/binding_solver.py",
         "lowerer": "components/planner/acg_lowerer.py",

@@ -11,7 +11,7 @@ from adapters.agent.base import AgentOutput, AgentProfile, BaseAgent
 from support.acg.models import ACGBlueprint, ACGEdge, EdgeType, StepNode
 from contracts.acg.planning import ACGResourcePlan, AgentBindingSpec
 from TEST.tests.runtime.test_single_step_retry import _retry_runtime
-from runtime.orchestration.runtime_recovery import pending_retry_dispatch
+from runtime.orchestration.execution.runtime_recovery import pending_retry_dispatch
 from components.executor import ACGExecutionState
 
 

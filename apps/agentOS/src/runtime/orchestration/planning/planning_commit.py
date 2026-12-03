@@ -25,7 +25,7 @@ from contracts.workflow import RuntimeRunRecord, RuntimeMissionRecord, MissionRe
 from contracts.acg.schema import RuntimeBlueprintSpec
 from support.capabilities import CapabilityCatalog
 from components.mission.planner_input import planner_input
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
 from support.stores.planning_commit_store import content_fingerprint
 from contracts.initial_planning import InitialPlanningSourceProvenance, initial_strategy_fingerprint
 
@@ -171,7 +171,7 @@ class RuntimePlanningCommitProvider:
         return sources
 
     def capture_initial_provenance(self, sources=None):
-        from runtime.orchestration.initial_planning_sources import capture_initial_sources
+        from runtime.orchestration.planning.initial_planning_sources import capture_initial_sources
         sources = sources or self._runtime_sources(self.run().mission_id)
         return capture_initial_sources(self, sources.strategy_fingerprint)
 
@@ -229,7 +229,7 @@ class RuntimePlanningCommitProvider:
             if self.initial_provenance is None:
                 raise ValueError("initial acceptance has no frozen source capture")
             return InitialPlanningSourceProvenance.model_validate_json(self.initial_provenance.model_dump_json(by_alias=True))
-        from runtime.orchestration.graph_revision import planning_inputs, source_provenance
+        from runtime.orchestration.graph.graph_revision import planning_inputs, source_provenance
         run = self.run()
         workflow, catalog, profiles = planning_inputs(self, run)
         return source_provenance(self, run=run, inputs=(workflow,
@@ -321,7 +321,7 @@ class RuntimePlanningCommitProvider:
             if (workspace_planning_phase(current) is not None
                     and workspace_planning_phase(next_plan) == "formal"
                     and next_plan.metadata.get("workspaceScope") != current.metadata.get("workspaceScope")):
-                from runtime.orchestration.workspace_planning_context import validate_workspace_scope_sources
+                from runtime.orchestration.planning.workspace_planning_context import validate_workspace_scope_sources
                 validate_workspace_scope_sources(run, self.runtime.execution_value_store,
                     next_plan.metadata["workspaceScope"])
             # The compiler may infer capability/terminal edges absent from the
@@ -406,7 +406,7 @@ class RuntimePlanningCommitAuthority:
         return RuntimePlanningCommitProvider(self, run_id, payload, initial, principal)
 
     def accept_graph_revision(self, run_id, source_commit_id, *, idempotency_key):
-        from runtime.orchestration.graph_revision import accept_graph_revision
+        from runtime.orchestration.graph.graph_revision import accept_graph_revision
         return accept_graph_revision(self, run_id, source_commit_id, idempotency_key)
 
     def _request(self, provider, payload, proposal_id, key, captured_sources=None, expected=None):

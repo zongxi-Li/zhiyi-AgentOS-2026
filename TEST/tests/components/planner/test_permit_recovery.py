@@ -147,7 +147,7 @@ def test_uncertain_or_damaged_recovery_has_no_execution_right(ready_handoff, mon
         rt.cancel(run_id)
         before = workflow.get_run(run_id)
     elif cut == "operator_input":
-        import runtime.orchestration.permit_recovery as recovery
+        import runtime.orchestration.execution.permit_recovery as recovery
         original = recovery._evidence
         def changed(*args, **kwargs):
             result = original(*args, **kwargs)

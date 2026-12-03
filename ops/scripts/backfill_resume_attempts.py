@@ -52,7 +52,7 @@ def main() -> int:
 
     from components.environment.content import SQLiteContentManifestStore
     from runtime import AcgIdentityLifecycleService, IdentityProjectionBridge
-    from runtime.orchestration.reconciliation import IdentityProjectionReconciler
+    from runtime.orchestration.identity.reconciliation import IdentityProjectionReconciler
     from runtime.projections.resume_projection import build_reused_step_projection_events
     from support.stores.sqlite_workflow_store import SQLiteWorkflowStore
 

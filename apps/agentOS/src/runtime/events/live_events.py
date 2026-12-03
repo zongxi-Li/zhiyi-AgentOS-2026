@@ -88,7 +88,7 @@ class RuntimeEventBroker:
         # Queue admission precedes both the Agent allocation and StepExecution.
         # Preserve only the exact current queue Attempt when rebasing a display;
         # old scheduling metadata cannot reactivate a previous Attempt.
-        from runtime.orchestration.binding import queued_step_attempts
+        from runtime.orchestration.execution.binding import queued_step_attempts
         current.update(queued_step_attempts(run))
         known: dict[str, set[str]] = defaultdict(set)
         for key, identity in state.get("attemptIds", {}).items():

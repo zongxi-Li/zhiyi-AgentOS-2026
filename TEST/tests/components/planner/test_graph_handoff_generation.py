@@ -87,7 +87,7 @@ def activate_next_graph(rt, run, *, key="generation-three", node="E", predecesso
 
 @pytest.mark.parametrize("advance_identity_allocation", [False, True])
 def test_handoff_accepts_verified_mixed_generation_prefix_without_reexecution(ready_handoff, monkeypatch, advance_identity_allocation):
-    from runtime.orchestration import graph_handoff
+    from runtime.orchestration.graph import graph_handoff
     rt, workflow, agent, run_id, activation_id, ledger, staged, permit = next_activation(
         ready_handoff, advance_identity_allocation=advance_identity_allocation)
     before = workflow.get_run(run_id)

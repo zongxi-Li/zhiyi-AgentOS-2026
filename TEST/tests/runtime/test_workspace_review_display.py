@@ -37,7 +37,7 @@ def test_transition_failure_only_displays_current_paused_boundary(stale):
 
 def test_copilot_view_reads_persisted_handoff_reason_without_turning_it_into_an_approval():
     from contracts.workflow import RuntimeRunRecord, WorkflowStatus
-    from runtime.orchestration.planning_interaction import RuntimePlanningInteraction
+    from runtime.orchestration.planning.planning_interaction import RuntimePlanningInteraction
 
     run = RuntimeRunRecord(runId="run", missionId="mission", workflowId="flow", domain="general",
         runtimeEngine="acg", status=WorkflowStatus.RETRYING,
@@ -117,7 +117,7 @@ def test_missing_review_does_not_change_legacy_projection():
 
 def test_copilot_reads_the_same_review_facts_and_keeps_existing_tool_activity():
     from contracts.workflow import WorkflowStatus
-    from runtime.orchestration.planning_interaction import RuntimePlanningInteraction
+    from runtime.orchestration.planning.planning_interaction import RuntimePlanningInteraction
 
     run = SimpleNamespace(run_id="run", mission_id="mission", status=WorkflowStatus.RUNNING,
                           runtime_revision=4, input={}, steps=[], execution_state={"workspaceReview": review_fact()})
@@ -141,7 +141,7 @@ def test_copilot_reads_the_same_review_facts_and_keeps_existing_tool_activity():
     ({"observationId": "observation:current", "sourceGraphVersion": 3}, "reviewing"),
 ])
 def test_wait_after_recovery_reports_only_its_own_revision_as_in_progress(pending, expected):
-    from runtime.orchestration.workspace_review import record_workspace_review
+    from runtime.orchestration.review.workspace_review import record_workspace_review
 
     run = SimpleNamespace(execution_state={"workspaceReviewContinuation": deepcopy(pending)})
     observation = SimpleNamespace(workspace_observations=[{}], graph_version=3, steps=[],

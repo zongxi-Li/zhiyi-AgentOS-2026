@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from components.planner.planning_commit import PlanningCommitService
 from contracts.planning import PlannedTask, TaskPlan, TaskPlanPatch
 from contracts.planning_commit import PlanningCommitRejectionCode as Code
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
 from support.stores.planning_commit_store import SQLitePlanningCommitStore, content_fingerprint
 from TEST.tests.components.planner.test_graph_revision_commit import accepted_source
 from TEST.tests.components.planner.test_horizon import ready_boundary, runtime_boundary
@@ -166,7 +166,8 @@ def test_semantic_acceptance_protects_all_declared_ancestors(ready_boundary):
 
 def test_all_declared_semantic_ancestors_of_started_work_are_protected(ready_boundary, monkeypatch):
     runtime, store, ledger, run, candidate = ancestor_boundary(ready_boundary)
-    from runtime.orchestration import planning_commit, graph_revision
+    from runtime.orchestration.planning import planning_commit
+    from runtime.orchestration.graph import graph_revision
     # Emulate the demonstrated old single-parent source guard to preserve the
     # historical accepted-source scenario. The real graph validator stays active.
     with monkeypatch.context() as legacy:
@@ -239,7 +240,7 @@ def test_conflicting_history_causes_atomic_schema_preparation_failure(ready_boun
 @pytest.mark.parametrize("change", ["attempt", "receipt", "scope", "plan", "graph", "observation", "checkpoint", "agent", "workflow_version", "workflow_domain"])
 def test_trusted_changes_after_derivation_are_fenced(ready_boundary, monkeypatch, change):
     runtime, store, ledger, run_id, source, _ = accepted_source(ready_boundary)
-    from runtime.orchestration import graph_revision
+    from runtime.orchestration.graph import graph_revision
     original = graph_revision.SemanticGraphPatchService.apply
     def derive_then_change(service, **kwargs):
         result = original(service, **kwargs)
@@ -440,7 +441,7 @@ print("CANDIDATE:"+runtime.planning_commit_authority.store.get(receipt.commit_id
 @pytest.mark.parametrize("kind", ["profile", "catalog"])
 def test_transient_profile_change_cannot_escape_frozen_derivation_inputs(ready_boundary, monkeypatch, kind):
     runtime, store, ledger, run_id, source, _ = accepted_source(ready_boundary)
-    from runtime.orchestration import graph_revision
+    from runtime.orchestration.graph import graph_revision
     baseline = []
     original_accept = PlanningCommitService.accept
     def capture(service, request):
@@ -476,7 +477,7 @@ def test_transient_profile_change_cannot_escape_frozen_derivation_inputs(ready_b
 @pytest.mark.parametrize("change", ["cancel", "revoke"])
 def test_provenance_capture_finishes_before_final_authority_fence(ready_boundary, monkeypatch, change):
     runtime, store, ledger, run_id, source, _ = accepted_source(ready_boundary)
-    from runtime.orchestration.graph_revision import GraphProvider
+    from runtime.orchestration.graph.graph_revision import GraphProvider
     original = GraphProvider.get_source_provenance
     def capture_then_change(provider, request):
         result = original(provider, request)

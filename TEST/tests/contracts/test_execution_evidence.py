@@ -534,7 +534,7 @@ def test_scope_normalization_deduplication_and_freeze(evidence):
 
 
 def test_semantic_replacement_deep_copies_scope_and_next_plan_cannot_erase_it(evidence):
-    from runtime.orchestration.semantic_revision import SemanticRevisionService
+    from runtime.orchestration.graph.semantic_revision import SemanticRevisionService
 
     evidence.require({"kind": "directory", "path": "src", "recursive": True})
     original = evidence.run.execution_state["workspaceObservations"]

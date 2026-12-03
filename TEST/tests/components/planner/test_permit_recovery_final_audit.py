@@ -10,7 +10,7 @@ import pytest
 
 from adapters.agent.invocation import AgentInvocationError
 from contracts.workflow import WorkflowStatus
-from runtime.orchestration.permit_recovery import assert_settled_operations
+from runtime.orchestration.execution.permit_recovery import assert_settled_operations
 from TEST.tests.components.planner.test_permit_recovery import ready_handoff, recovery_seed, _open, _dead_worker
 
 
@@ -134,7 +134,7 @@ def test_receipt_without_workflow_completion_is_an_explicit_barrier(ready_handof
 
 
 def _reconcile_worker(folder, definition, run_id, entered, release, committed, results, cut):
-    import runtime.orchestration.permit_recovery as recovery
+    import runtime.orchestration.execution.permit_recovery as recovery
     rt, workflow, _ = _open(folder, definition)
     original_evidence = recovery._evidence
     paused = False

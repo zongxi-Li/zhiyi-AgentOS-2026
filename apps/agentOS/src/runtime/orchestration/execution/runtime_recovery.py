@@ -38,7 +38,7 @@ from contracts.workflow import (
     utc_now,
 )
 from runtime.composition.ports import CollaboratorAccess, RuntimeCollaborators
-from runtime.orchestration.state_persistence import (
+from runtime.orchestration.execution.state_persistence import (
     MissingACGExecutionInput,
     acg_execution_state_from_run,
     load_acg_execution_inputs,
@@ -520,7 +520,7 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
         *,
         include_current_pending: bool = False,
     ) -> None:
-        from runtime.orchestration.binding import queued_step_attempts
+        from runtime.orchestration.execution.binding import queued_step_attempts
 
         active_statuses = {StepStatus.RUNNING, StepStatus.RETRYING}
         current_step_id = run.current_step_id if include_current_pending else None
@@ -589,7 +589,7 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
         if permit_mode:
             if not reuse_source_run:
                 raise ValueError("Permit retry must retain its formally activated Run")
-            from runtime.orchestration.permit_recovery import assert_replay_safe_operations
+            from runtime.orchestration.execution.permit_recovery import assert_replay_safe_operations
             assert_replay_safe_operations(self, source, readonly_proofs=readonly_retry_proofs,
                 operator_recovery=operator_recovery, settled_proofs=settled_retry_proofs)
         from contracts.task_acceptance import frozen_task_acceptance
@@ -614,7 +614,7 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
             WorkflowStatus.COMPLETED, WorkflowStatus.FAILED, WorkflowStatus.CANCELLED,
         }:
             raise ValueError("node rerun requires a terminal, nonsuperseded source Run")
-        from runtime.orchestration.permit_recovery import (
+        from runtime.orchestration.execution.permit_recovery import (
             interrupted_step_ids as recovery_interrupted_step_ids,
             is_failed_planner_recovery,
         )
@@ -702,7 +702,7 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
                     or persisted.completed_step_ids != source_state.completed_step_ids
                     or persisted.skipped_step_ids != source_state.skipped_step_ids):
                 raise ValueError("node rerun checkpoint does not match committed state")
-            from runtime.orchestration.planning_observation import RuntimePlanningObservationBuilder
+            from runtime.orchestration.planning.planning_observation import RuntimePlanningObservationBuilder
             inspector = RuntimePlanningObservationBuilder(collaborators=self.ports,
                 load_goal=lambda _: "", validate_references=lambda **_: None)
             for reusable_id in set(source_state.completed_step_ids) - invalidated:
@@ -756,7 +756,7 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
         if validate_only:
             return NodeRerunValidation(frozenset(invalidated)) if restart_from_step else source
 
-        from runtime.orchestration.workspace_review import retire_stale_workspace_continuation
+        from runtime.orchestration.review.workspace_review import retire_stale_workspace_continuation
         retired_continuation = (retire_stale_workspace_continuation(source,
             value_store=self.execution_value_store, step_id=step_id,
             operation_id=f"retry:{source.run_id}:{source.recovery_count + 1}") if reuse_source_run else None)
@@ -1024,7 +1024,7 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
         if permit_mode:
             # Same graph/Permit/generation; retry has a fresh Attempt and a
             # normal native checkpoint, never the old failed recovery state.
-            from runtime.orchestration.state_persistence import ACGStatePersistenceService
+            from runtime.orchestration.execution.state_persistence import ACGStatePersistenceService
             ACGStatePersistenceService(collaborators=self.ports).save_checkpoint(retry, state)
             retry.execution_state.update(state.model_dump(by_alias=True, mode="json"))
         if reuse_source_run and self.identity_lifecycle is not None:

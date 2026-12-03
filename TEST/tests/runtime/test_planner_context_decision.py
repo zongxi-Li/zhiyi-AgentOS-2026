@@ -10,8 +10,8 @@ from contracts.memory import MemoryRecord
 from contracts.planning import TaskPlan
 from contracts.runtime_planning import RuntimePlanningDecision
 from components.planner.runtime_decision import decide_runtime
-from runtime.orchestration.planning_results import read_planning_result_page
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.planning.planning_results import read_planning_result_page
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
 from TEST.tests.runtime.test_planning_loop import Agent, Planner, attach, prepared
 
 

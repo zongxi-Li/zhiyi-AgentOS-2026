@@ -10,7 +10,7 @@ from contracts.task_acceptance import frozen_task_acceptance
 from runtime.composition.ports import CollaboratorAccess
 from contracts.mission_semantic import run_intent_basis
 from contracts.artifacts import is_final_synthesis_role
-from runtime.orchestration.binding import assess_run_requirement, effective_recovery_requirement
+from runtime.orchestration.execution.binding import assess_run_requirement, effective_recovery_requirement
 
 
 class RuntimePlanningObservationBuilder(CollaboratorAccess):
@@ -21,7 +21,7 @@ class RuntimePlanningObservationBuilder(CollaboratorAccess):
 
     def _committed(self, run_id: str, step_id: str, output_ref: str, visited: frozenset[str] = frozenset()):
         """Follow the existing retry's copied-reference lineage back to its audit."""
-        from runtime.orchestration.planning_results import resolve_committed_result
+        from runtime.orchestration.planning.planning_results import resolve_committed_result
         return resolve_committed_result(self, run_id, step_id, output_ref, visited)
 
     def observe(self, run, state, reason) -> RuntimePlanningObservation:
@@ -94,7 +94,7 @@ class RuntimePlanningObservationBuilder(CollaboratorAccess):
                 data.update(outputRef=output_ref, commitId=commit["commitId"], auditRef=audit.decision_id,
                     auditOutcome=audit.outcome, verificationReport=report, artifactRefs=tuple(artifacts),
                     artifactEvidence=tuple(evidence), toolOutcomes=tuple(tool_outcomes))
-                from runtime.orchestration.planning_results import committed_result_index_entry
+                from runtime.orchestration.planning.planning_results import committed_result_index_entry
                 result_index.append(committed_result_index_entry(step=step, task_key=data["taskKey"], task=semantic,
                     output_ref=output_ref, payload=payload, commit=commit, audit=audit, source_run_id=owner_id,
                     review_resolved=review_resolved, artifact_refs=artifacts))
@@ -107,7 +107,7 @@ class RuntimePlanningObservationBuilder(CollaboratorAccess):
         from contracts.execution_evidence import (evaluate_run_workspace_observations,
                                                   workspace_observation_progress)
         workspace_progress = workspace_observation_progress(run, self.execution_value_store)
-        from runtime.orchestration.workspace_planning_context import workspace_discovery_snapshot
+        from runtime.orchestration.planning.workspace_planning_context import workspace_discovery_snapshot
         discovery = workspace_discovery_snapshot(run, self.execution_value_store)
         if discovery is not None and discovery["phase"] == "discovery" and not remaining:
             blockers.append("workspace_discovery_planning_pending")
@@ -132,7 +132,7 @@ class RuntimePlanningObservationBuilder(CollaboratorAccess):
             recovery_action = "replan"
         elif (failure and len(failed_steps) == 1 and recovery_action not in {"retry", "rebind"}
                 and failure.get("failureType") not in {"policy", "storage"}):
-            from runtime.orchestration.permit_recovery import run_step_readonly_retry_proof
+            from runtime.orchestration.execution.permit_recovery import run_step_readonly_retry_proof
             try:
                 readonly_recovery_proof = run_step_readonly_retry_proof(self, run, failed_steps[0])
             except ValueError:
@@ -178,11 +178,11 @@ class RuntimePlanningObservationBuilder(CollaboratorAccess):
         )
         protected = ()
         if plan is not None and run.execution_state.get("planningCommitRequired"):
-            from runtime.orchestration.planning_commit import protected_task_keys
+            from runtime.orchestration.planning.planning_commit import protected_task_keys
 
             receipts = self.execution_value_store.list_node_commits(run_id=run.run_id)
             protected = tuple(sorted(protected_task_keys(run, state, plan, receipts)))
-        from runtime.orchestration.planning_context_catalog import build_planning_context_catalog
+        from runtime.orchestration.planning.planning_context_catalog import build_planning_context_catalog
         context_catalog = build_planning_context_catalog(self, run, workspace_snapshot=discovery)
         return RuntimePlanningObservation(
             missionId=run.mission_id, runId=run.run_id, graphId=state.graph_id,

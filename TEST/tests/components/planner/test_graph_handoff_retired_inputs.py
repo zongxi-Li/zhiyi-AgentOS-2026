@@ -5,7 +5,7 @@ import pytest
 from contracts.planning import TaskPlanPatch, TaskPlanRelation
 from contracts.runtime_planning import RuntimePlanningRound, RuntimePlanningState
 from domain.repository.errors import IdentityConflictError
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
 from TEST.tests.components.planner.test_execution_permit import ready_handoff
 
 

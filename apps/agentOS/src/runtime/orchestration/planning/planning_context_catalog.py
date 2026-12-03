@@ -18,7 +18,7 @@ from contracts.runtime_planning import PlanningContextIndexEntry, PlanningResult
 from contracts.workflow import utc_now
 from contracts.tools import ToolResult
 from components.mission.planner_input import material_input
-from runtime.orchestration.planning_results import _encoded_size
+from runtime.orchestration.planning.planning_results import _encoded_size
 
 
 _IDENTITY = ("runId", "stepId", "attemptId", "commitId")
@@ -157,10 +157,10 @@ def build_planning_context_catalog(services, run, *, workspace_snapshot=None):
     if materials:
         add("task_materials", "Task supplied materials", materials, trust="caller_supplied")
     if workspace_snapshot is None:
-        from runtime.orchestration.workspace_planning_context import workspace_discovery_snapshot
+        from runtime.orchestration.planning.workspace_planning_context import workspace_discovery_snapshot
         workspace_snapshot = workspace_discovery_snapshot(run, store)
     if workspace_snapshot and workspace_snapshot.get("contextRef"):
-        from runtime.orchestration.workspace_planning_context import load_workspace_discovery_materials
+        from runtime.orchestration.planning.workspace_planning_context import load_workspace_discovery_materials
         from components.planner.workspace_discovery import workspace_planning_material
         from types import SimpleNamespace
         observation = SimpleNamespace(run_id=run.run_id, mission_id=run.mission_id,

@@ -34,7 +34,7 @@ from contracts.workflow import (
 )
 from contracts.acg.schema import RuntimeBlueprintSpec
 from runtime.composition.ports import CollaboratorAccess, RuntimeCollaborators
-from runtime.orchestration.state_persistence import serialize_acg_execution_inputs
+from runtime.orchestration.execution.state_persistence import serialize_acg_execution_inputs
 
 from components.planner.semantic_patch import SemanticGraphPatchService, derive_graph_patch
 

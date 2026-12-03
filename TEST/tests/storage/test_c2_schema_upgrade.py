@@ -585,11 +585,11 @@ def test_c2_assembly_fails_closed_when_schema_is_missing(paths, tmp_path, monkey
 def test_c2_assembly_attaches_authorities_and_close_runtime_is_repeatable(paths, tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "apps" / "agent"))
     from app.execution.wiring import build_default_runtime, close_runtime
-    from runtime.orchestration.planning_commit import RuntimePlanningCommitAuthority
-    from runtime.orchestration.graph_materialization import GraphMaterializationAuthority
-    from runtime.orchestration.graph_activation import GraphActivationAuthority
-    from runtime.orchestration.graph_handoff import GraphHandoffAuthority
-    from runtime.orchestration.execution_permit import ExecutionPermitAuthority
+    from runtime.orchestration.planning.planning_commit import RuntimePlanningCommitAuthority
+    from runtime.orchestration.graph.graph_materialization import GraphMaterializationAuthority
+    from runtime.orchestration.graph.graph_activation import GraphActivationAuthority
+    from runtime.orchestration.graph.graph_handoff import GraphHandoffAuthority
+    from runtime.orchestration.execution.execution_permit import ExecutionPermitAuthority
     base(paths)
     assert ops.upgrade_databases(**paths)["status"] == "READY"
     def denied(*args, **kwargs):

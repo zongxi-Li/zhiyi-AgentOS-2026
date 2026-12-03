@@ -20,6 +20,7 @@ COMPONENTS = {
     "memory", "auditor", "recovery", "attachments", "environment", "evolution", "safe",
 }
 RUNTIME_GROUPS = {"composition", "orchestration", "projections", "events", "compatibility"}
+ORCHESTRATION_GROUPS = {"planning", "graph", "execution", "identity", "review"}
 ADAPTER_GROUPS = {"model", "agent", "tool", "retrieval", "transport"}
 CACHE_DIRECTORIES = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
 
@@ -78,6 +79,7 @@ def test_components_have_exactly_the_thirteen_approved_owners():
     "name,groups,root_files",
     [
         ("runtime", RUNTIME_GROUPS, {"__init__.py", "workflow_runtime.py"}),
+        ("runtime/orchestration", ORCHESTRATION_GROUPS, {"__init__.py", "workflow.py"}),
         ("adapters", ADAPTER_GROUPS, {"__init__.py"}),
     ],
 )

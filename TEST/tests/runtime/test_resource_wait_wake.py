@@ -6,7 +6,7 @@ import pytest
 
 from contracts.runtime_planning import RuntimePlanningDecision
 from contracts.workflow import StepStatus, WorkflowStatus
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
 from TEST.tests.runtime.test_planning_loop import Planner, PowerLoss, attach, prepared, runtime_at
 from TEST.tests.runtime.test_resource_planning import ModelAdapter, endpoint, resource_plane
 

@@ -98,19 +98,19 @@ from components.planner.complexity import transport_error_code
 from components.planner.service import (
     normalize_capability_profile,
 )
-from runtime.orchestration.binding import RuntimeBindingService, queued_step_attempts
-from runtime.orchestration.acg_execution import ACGExecutionService, ExecutionRunCancelled, ExecutionStateChanged
+from runtime.orchestration.execution.binding import RuntimeBindingService, queued_step_attempts
+from runtime.orchestration.execution.acg_execution import ACGExecutionService, ExecutionRunCancelled, ExecutionStateChanged
 from runtime.composition.ports import CollaboratorAccess, RuntimeCollaborators
-from runtime.orchestration.review import ReviewConflictError, ReviewService
-from runtime.orchestration.runtime_recovery import RuntimeRecoveryCoordinator
-from runtime.orchestration.semantic_revision import SemanticRevisionService
-from runtime.orchestration.state_persistence import (
+from runtime.orchestration.review.service import ReviewConflictError, ReviewService
+from runtime.orchestration.execution.runtime_recovery import RuntimeRecoveryCoordinator
+from runtime.orchestration.graph.semantic_revision import SemanticRevisionService
+from runtime.orchestration.execution.state_persistence import (
     ACGStatePersistenceService,
     acg_execution_state_from_run,
     serialize_acg_execution_inputs,
 )
-from runtime.orchestration.planning_loop import RuntimePlanningCoordinator
-from runtime.orchestration.planning_application import RuntimePlanningApplication
+from runtime.orchestration.planning.planning_loop import RuntimePlanningCoordinator
+from runtime.orchestration.planning.planning_application import RuntimePlanningApplication
 from runtime.composition.dependencies import PluginScopeError, PluginScopeResolver
 from support.packs.registry import register_installed_packs
 from adapters.agent.native import register_native_runtime
@@ -439,7 +439,7 @@ class RuntimeApplication(CollaboratorAccess):
             semantic_revision=self.semantic_revision_service, mission_manager=self.mission_manager,
             set_lifecycle=self._set_run_lifecycle, flush_identity=self._flush_identity_outbox,
         )
-        from runtime.orchestration.planning_wait import RuntimePlanningWaitService
+        from runtime.orchestration.planning.planning_wait import RuntimePlanningWaitService
         self.runtime_planning_wait_service = RuntimePlanningWaitService(
             collaborators=self.ports, state_machine=self.state_machine,
             state_persistence=self.acg_state_persistence,
@@ -462,7 +462,7 @@ class RuntimeApplication(CollaboratorAccess):
         self.execution_permit_authority = None
         self.execution_dispatch_enabled = False
         self.execution_dispatch_store = None
-        from runtime.orchestration.workspace_review import WorkspaceReviewContinuation
+        from runtime.orchestration.review.workspace_review import WorkspaceReviewContinuation
         self.workspace_review_continuation = WorkspaceReviewContinuation(self)
         if planning_commit_store is not None:
             self.enable_planning_commit(planning_commit_store)
@@ -1171,7 +1171,7 @@ class RuntimeApplication(CollaboratorAccess):
                             dispatch.assert_admitted(conn, latest, principal)
                         # Covers every execution entry, including legacy
                         # checkpoint resume and Review, before claiming a slot.
-                        from runtime.orchestration.permit_recovery import assert_settled_operations
+                        from runtime.orchestration.execution.permit_recovery import assert_settled_operations
                         assert_settled_operations(self, latest)
                         supplied_permit = (run.execution_state.get("graphActivation") or {}).get("executionPermit")
                         current_permit = (latest.execution_state.get("graphActivation") or {}).get("executionPermit")
@@ -1198,54 +1198,54 @@ class RuntimeApplication(CollaboratorAccess):
 
     def enable_planning_commit(self, store) -> None:
         """Explicitly attach an already-upgraded ledger; never run schema DDL."""
-        from runtime.orchestration.planning_commit import RuntimePlanningCommitAuthority
+        from runtime.orchestration.planning.planning_commit import RuntimePlanningCommitAuthority
         self.planning_commit_authority = RuntimePlanningCommitAuthority(runtime=self, store=store)
 
     def enable_graph_materialization(self, store) -> None:
         """Explicit server assembly only; never initialize or migrate a database."""
-        from runtime.orchestration.graph_materialization import GraphMaterializationAuthority
+        from runtime.orchestration.graph.graph_materialization import GraphMaterializationAuthority
         self.graph_materialization_authority = GraphMaterializationAuthority(self, store)
 
     def enable_graph_activation(self, store) -> None:
         """Explicit server assembly only; never initialize or migrate a database."""
-        from runtime.orchestration.graph_activation import GraphActivationAuthority
+        from runtime.orchestration.graph.graph_activation import GraphActivationAuthority
         self.graph_activation_authority = GraphActivationAuthority(self, store)
 
     def enable_graph_handoff(self, store, staged_checkpoint_store) -> None:
         """Attach explicitly upgraded handoff stores; never issue a permit."""
-        from runtime.orchestration.graph_handoff import GraphHandoffAuthority
+        from runtime.orchestration.graph.graph_handoff import GraphHandoffAuthority
         self.graph_handoff_authority = GraphHandoffAuthority(self, store, staged_checkpoint_store)
 
     def reconcile_execution_checkpoint(self, run_id):
         """Acknowledge only a proven settled checkpoint; never execute here."""
         if self.execution_permit_authority is None:
             raise ValueError("execution Permit authority is required for reconciliation")
-        from runtime.orchestration.permit_recovery import reconcile_checkpoint
+        from runtime.orchestration.execution.permit_recovery import reconcile_checkpoint
         return reconcile_checkpoint(self.execution_permit_authority, run_id)
 
     def enable_execution_permit(self, store) -> None:
         """Attach an explicitly upgraded permit ledger; no DDL or auto-issuance."""
-        from runtime.orchestration.execution_permit import ExecutionPermitAuthority
+        from runtime.orchestration.execution.execution_permit import ExecutionPermitAuthority
         self.execution_permit_authority = ExecutionPermitAuthority(self, store)
 
     def issue_execution_permit(self, handoff_id, *, idempotency_key):
         """Promote a verified staged checkpoint and issue one explicit graph permit."""
         if self.execution_permit_authority is None:
-            from runtime.orchestration.execution_permit import rejected
+            from runtime.orchestration.execution.execution_permit import rejected
             return rejected("AUTHORITY_DENIED", "execution permit authority unavailable")
         return self.execution_permit_authority.issue(handoff_id, idempotency_key=idempotency_key)
 
     def prepare_graph_handoff(self, activation_id, *, idempotency_key):
         """Prepare a staged execution state; no recovery head or Run mutation."""
         if self.graph_handoff_authority is None:
-            from runtime.orchestration.graph_handoff import rejected
+            from runtime.orchestration.graph.graph_handoff import rejected
             return rejected("AUTHORITY_DENIED", "graph handoff authority unavailable")
         return self.graph_handoff_authority.prepare(activation_id, idempotency_key=idempotency_key)
 
     def prepare_graph_activation(self, materialization_id, *, idempotency_key):
         """Persist one verified activation preparation; never switch the graph."""
         if self.graph_activation_authority is None:
-            from runtime.orchestration.graph_activation import rejected
+            from runtime.orchestration.graph.graph_activation import rejected
             from contracts.planning_commit import PlanningCommitRejectionCode
             return rejected(PlanningCommitRejectionCode.AUTHORITY_DENIED, "graph activation authority unavailable")
         return self.graph_activation_authority.prepare(materialization_id, idempotency_key=idempotency_key)
@@ -1257,7 +1257,7 @@ class RuntimeApplication(CollaboratorAccess):
         and every scheduling entry point keeps refusing the Run.
         """
         if self.graph_activation_authority is None:
-            from runtime.orchestration.graph_activation import rejected
+            from runtime.orchestration.graph.graph_activation import rejected
             from contracts.planning_commit import PlanningCommitRejectionCode
             return rejected(PlanningCommitRejectionCode.AUTHORITY_DENIED, "graph activation authority unavailable")
         return self.graph_activation_authority.commit(materialization_id, idempotency_key=idempotency_key)
@@ -1265,7 +1265,7 @@ class RuntimeApplication(CollaboratorAccess):
     def materialize_graph_revision(self, commit_id, *, idempotency_key):
         """Persist an inactive package; no graph activation or execution."""
         if self.graph_materialization_authority is None:
-            from runtime.orchestration.graph_materialization import rejected
+            from runtime.orchestration.graph.graph_materialization import rejected
             from contracts.planning_commit import PlanningCommitRejectionCode
             return rejected(PlanningCommitRejectionCode.AUTHORITY_DENIED, "materialization authority unavailable")
         return self.graph_materialization_authority.materialize(commit_id, idempotency_key=idempotency_key,
@@ -1275,7 +1275,7 @@ class RuntimeApplication(CollaboratorAccess):
         """Explicit host entry; the same materialization authority owns both sources."""
         from contracts.planning_commit import PlanningCommitRejectionCode
         if self.graph_materialization_authority is None:
-            from runtime.orchestration.graph_materialization import rejected
+            from runtime.orchestration.graph.graph_materialization import rejected
             return rejected(PlanningCommitRejectionCode.AUTHORITY_DENIED, "materialization authority unavailable")
         return self.graph_materialization_authority.materialize(commit_id, idempotency_key=idempotency_key,
                                                                source_kind="initial_plan")
@@ -1342,7 +1342,7 @@ class RuntimeApplication(CollaboratorAccess):
                 try:
                     self._mark_planning_commit_required(run)
                     self.runtime_planning_coordinator.validate_decision(observation, decision)
-                    from runtime.orchestration.workspace_review import automatic_workspace_review, queue_workspace_revision
+                    from runtime.orchestration.review.workspace_review import automatic_workspace_review, queue_workspace_revision
                     # A workspace binding only selects the durable continuation
                     # lane. The queued semantic proposal is still checked by the
                     # formal Planning Commit authority at the settled boundary.
@@ -1450,7 +1450,7 @@ class RuntimeApplication(CollaboratorAccess):
     def _flush_identity_outbox(self, *, raise_on_failure: bool = True) -> None:
         if self.identity_lifecycle is None:
             return
-        from runtime.orchestration.reconciliation import IdentityProjectionReconciler
+        from runtime.orchestration.identity.reconciliation import IdentityProjectionReconciler
 
         report = IdentityProjectionReconciler(self.identity_lifecycle).project_pending_events(
             self.workflow_store,
@@ -2686,7 +2686,7 @@ class RuntimeApplication(CollaboratorAccess):
 
     def _planning_engine_for_run(self, run: RuntimeRunRecord):
         workspace_bound = isinstance(run.input.get("workspaceBinding"), dict)
-        from runtime.orchestration.planning_results import read_planning_result_page
+        from runtime.orchestration.planning.planning_results import read_planning_result_page
         result_reader = lambda observation, **kwargs: read_planning_result_page(self, observation, **kwargs)
         if run.execution_scope is None and not self._react_planning_active() and not workspace_bound:
             self.planning_engine.result_context_provider = result_reader
@@ -2715,7 +2715,7 @@ class RuntimeApplication(CollaboratorAccess):
                 intent_llm=self._intent_llm,
             )
         if workspace_bound:
-            from runtime.orchestration.workspace_planning_context import load_workspace_discovery_materials
+            from runtime.orchestration.planning.workspace_planning_context import load_workspace_discovery_materials
 
             basis = run_intent_basis(run)
             workflow = self._workflow_for_run(run)

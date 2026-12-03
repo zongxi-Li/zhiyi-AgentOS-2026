@@ -16,10 +16,10 @@ from contracts.runtime_planning import (
     RuntimePlanningDecision, RuntimePlanningObservation, RuntimePlanningRound, RuntimePlanningState,
 )
 from contracts.workflow import utc_now
-from runtime.orchestration.planning_context_catalog import build_planning_context_catalog
-from runtime.orchestration.planning_results import read_planning_result_page
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
-from runtime.orchestration.workspace_planning_context import workspace_discovery_snapshot
+from runtime.orchestration.planning.planning_context_catalog import build_planning_context_catalog
+from runtime.orchestration.planning.planning_results import read_planning_result_page
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.planning.workspace_planning_context import workspace_discovery_snapshot
 from TEST.tests.runtime.test_planning_loop import Agent, Planner, attach, prepared, runtime_at
 from TEST.fixtures.execution_values import replace_tool_payload
 from TEST.tests.contracts.test_execution_evidence import EvidenceRun

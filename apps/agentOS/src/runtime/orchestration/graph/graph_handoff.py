@@ -20,13 +20,13 @@ from components.executor import ACGExecutionState, ACGGraphCompiler
 from components.communicator.contracts import ContextPack
 from components.communicator.provenance import provenance_checksum
 from domain.identity_graph.resolver import IdentityResolver
-from runtime.orchestration.graph_revision import GraphProvider, source_provenance, safe_cut
-from runtime.orchestration.graph_materialization import validate_acceptance_ancestry
+from runtime.orchestration.graph.graph_revision import GraphProvider, source_provenance, safe_cut
+from runtime.orchestration.graph.graph_materialization import validate_acceptance_ancestry
 from runtime.projections.graph_steps import restore_initial_source_steps, restore_revision_source_steps
-from runtime.orchestration.planning_commit import fingerprint, fingerprint_observation, protected_execution_nodes
-from runtime.orchestration.permit_recovery import assert_replay_safe_operations
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
-from runtime.orchestration.semantic_revision import SemanticRevisionService
+from runtime.orchestration.planning.planning_commit import fingerprint, fingerprint_observation, protected_execution_nodes
+from runtime.orchestration.execution.permit_recovery import assert_replay_safe_operations
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.graph.semantic_revision import SemanticRevisionService
 from contracts.acg.schema import RuntimeBlueprintSpec
 from support.run_execution_fence import acquire_run_fence, RunFenceBusy
 from support.stores.graph_activation_store import validate_activation_run
@@ -113,7 +113,7 @@ class GraphHandoffAuthority:
         mat = store.get_materialization(activation.materialization_id)
         graph = store.get(activation.source_commit_id)
         if activation.source_kind == "initial_plan":
-            from runtime.orchestration.initial_execution import build_initial_handoff
+            from runtime.orchestration.graph.initial_execution import build_initial_handoff
             return build_initial_handoff(self, activation, run, key)
         if graph is None or not isinstance(graph.proposal_payload, GraphRevisionProposal):
             raise HandoffEvidenceError("accepted graph revision required")

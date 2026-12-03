@@ -20,7 +20,7 @@ from components.resource.scheduler.leases import InMemoryLeaseCoordinator
 from contracts.local_runtime import (LocalRuntimeAuthorizationRef, LocalRuntimeExecutionLimits,
     LocalRuntimeExecutionRequest, LocalRuntimeExecutionResult)
 from contracts.workflow import RuntimeMissionRecord, RuntimeRunRecord, WorkflowStatus
-from runtime.orchestration.planning_interaction import CopilotPermissionRequest
+from runtime.orchestration.planning.planning_interaction import CopilotPermissionRequest
 from support.stores.memory_workflow_store import MemoryWorkflowStore
 
 

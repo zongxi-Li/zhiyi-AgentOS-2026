@@ -19,7 +19,7 @@ from app.api.agentos_v2 import create_router
 from app.execution.coordinator import RunExecutionCoordinator
 from app.security.internal_auth import (InternalServiceAuthMiddleware, TrustedUserContext,
     _trusted_user_context, current_semantic_principal)
-from runtime.orchestration.planning_operations import RuntimeTaskOperations
+from runtime.orchestration.planning.planning_operations import RuntimeTaskOperations
 from support.stores.execution_dispatch_store import DispatchCommand, SQLiteExecutionDispatchStore
 
 # Share the existing durable v2 prefix fixture; it uses only actual Runtime

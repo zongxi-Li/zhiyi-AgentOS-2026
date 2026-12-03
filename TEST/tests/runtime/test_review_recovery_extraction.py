@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from runtime.workflow_runtime import ExecutionRuntime, ReviewConflictError as FacadeReviewConflictError
-from runtime.orchestration.review import ReviewConflictError as ServiceReviewConflictError
+from runtime.orchestration.review.service import ReviewConflictError as ServiceReviewConflictError
 from components.auditor import SQLiteDecisionStore
 from components.executor.value_store import SQLiteExecutionValueStore
 from components.memory.store import SQLiteMemoryStore
@@ -39,13 +39,10 @@ from adapters.agent.base import AgentOutput, AgentProfile, BaseAgent
 from support.stores.memory_workflow_store import MemoryWorkflowStore
 
 RUNTIME_SOURCE = AGENTOS_ROOT / "src" / "runtime"
-ORCHESTRATION_SOURCE = RUNTIME_SOURCE / "orchestration"
-COMPOSITION_SOURCE = RUNTIME_SOURCE / "composition"
 
 
 def _service_source(module_file: str) -> Path:
-    root = COMPOSITION_SOURCE if module_file == "ports.py" else ORCHESTRATION_SOURCE
-    return root / module_file
+    return RUNTIME_SOURCE / module_file
 
 
 class _ReviewAgent(BaseAgent):
@@ -148,12 +145,12 @@ def _imported(module_file: str) -> tuple[set[str], set[str]]:
 
 
 def test_review_service_import_boundary() -> None:
-    modules, names = _imported("review.py")
+    modules, names = _imported("orchestration/review/service.py")
     for forbidden_module in (
         "runtime.workflow_runtime",
-        "runtime.orchestration.acg_execution",
-        "runtime.orchestration.runtime_recovery",
-        "runtime.orchestration.semantic_revision",
+        "runtime.orchestration.execution.acg_execution",
+        "runtime.orchestration.execution.runtime_recovery",
+        "runtime.orchestration.graph.semantic_revision",
         "components.planner",
         "fastapi",
     ):
@@ -163,12 +160,12 @@ def test_review_service_import_boundary() -> None:
 
 
 def test_recovery_coordinator_import_boundary() -> None:
-    modules, names = _imported("runtime_recovery.py")
+    modules, names = _imported("orchestration/execution/runtime_recovery.py")
     for forbidden_module in (
         "runtime.workflow_runtime",
-        "runtime.orchestration.review",
-        "runtime.orchestration.acg_execution",
-        "runtime.orchestration.semantic_revision",
+        "runtime.orchestration.review.service",
+        "runtime.orchestration.execution.acg_execution",
+        "runtime.orchestration.graph.semantic_revision",
         "components.planner",
         "fastapi",
     ):
@@ -188,7 +185,7 @@ def test_recovery_coordinator_import_boundary() -> None:
 
 
 def test_ports_module_is_runtime_leaf() -> None:
-    modules, names = _imported("ports.py")
+    modules, names = _imported("composition/ports.py")
     assert all(not module.startswith("runtime.") for module in modules)
     assert "ExecutionRuntime" not in names
 
@@ -215,7 +212,7 @@ def test_workflow_runtime_facade_residual_audit() -> None:
 
 
 def test_review_and_recovery_never_take_run_locks() -> None:
-    for module_file in ("review.py", "runtime_recovery.py"):
+    for module_file in ("orchestration/review/service.py", "orchestration/execution/runtime_recovery.py"):
         tree = ast.parse(_service_source(module_file).read_text(encoding="utf-8"))
         attrs = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
         names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}

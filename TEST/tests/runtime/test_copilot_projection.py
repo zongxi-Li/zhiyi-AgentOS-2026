@@ -254,7 +254,7 @@ def test_workspace_graph_handoff_is_visible_without_old_review_or_new_dispatch()
 
 
 def test_copilot_view_publishes_the_blocked_revision_instead_of_the_queued_wait():
-    from runtime.orchestration.planning_interaction import RuntimePlanningInteraction
+    from runtime.orchestration.planning.planning_interaction import RuntimePlanningInteraction
 
     run = review_run(workspaceReviewContinuation={"observationId": "observation:1", "blocked": True,
         "reason": "Workspace review graph transition rejected: INVALID_PROPOSAL: started or settled work cannot be changed"})
@@ -284,7 +284,7 @@ def test_copilot_view_publishes_the_blocked_revision_instead_of_the_queued_wait(
 
 def test_copilot_view_exposes_scope_effective_policy_and_resource_fallback():
     from contracts.task_operator_policy import TaskOperatorPolicy
-    from runtime.orchestration.planning_interaction import RuntimePlanningInteraction
+    from runtime.orchestration.planning.planning_interaction import RuntimePlanningInteraction
 
     run = review_run()
     run.run_id, run.mission_id, run.runtime_revision, run.steps = "run", "mission", 5, []
@@ -311,7 +311,7 @@ def test_copilot_view_exposes_scope_effective_policy_and_resource_fallback():
 
 def test_full_permission_request_requires_user_operation_and_independent_cas():
     import pytest
-    from runtime.orchestration.planning_interaction import CopilotPermissionRequest
+    from runtime.orchestration.planning.planning_interaction import CopilotPermissionRequest
 
     request = CopilotPermissionRequest(permission="task_collaboration", approvalMode="full",
         operationId="selection", expectedPolicyRevision=0)
@@ -340,7 +340,7 @@ def test_tool_timeline_reads_existing_receipts_without_model_or_file_contents(tm
 
 
 def test_copilot_progress_keeps_attempt_boundaries_and_first_response_timings(monkeypatch):
-    from runtime.orchestration import planning_interaction as module
+    from runtime.orchestration.planning import planning_interaction as module
     current = [10.0]
     monkeypatch.setattr(module, 'monotonic', lambda: current[0])
     events = []

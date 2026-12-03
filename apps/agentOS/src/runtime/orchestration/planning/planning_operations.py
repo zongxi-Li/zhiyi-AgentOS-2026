@@ -8,10 +8,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from contracts.runtime_planning import RuntimePlanningState, RuntimeUserInput, successor_planning_state
 from contracts.workflow import MissionRecordState, RunRecordState, WorkflowStatus, utc_now
-from runtime.orchestration.review import ReviewConflictError
-from runtime.orchestration.runtime_recovery import NodeRerunValidation
+from runtime.orchestration.review.service import ReviewConflictError
+from runtime.orchestration.execution.runtime_recovery import NodeRerunValidation
 from runtime.composition.dependencies import stable_revision
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
 from support.run_execution_fence import acquire_run_fence
 
 
@@ -74,7 +74,7 @@ class RuntimeTaskOperations:
 
     def assert_current_run_recovery(self, run, step_id=None):
         """Read-only validation shared by previews, offers and recovery commands."""
-        from runtime.orchestration.permit_recovery import interrupted_step_ids, operator_recovery_authorization
+        from runtime.orchestration.execution.permit_recovery import interrupted_step_ids, operator_recovery_authorization
         interrupted = interrupted_step_ids(run)
         selected = step_id or (interrupted[0] if interrupted else None)
         authorization = operator_recovery_authorization(self.runtime, run, selected,
@@ -106,7 +106,7 @@ class RuntimeTaskOperations:
             # Policy revocation and the new retry checkpoint share a synchronous
             # admission boundary; no network call or await occurs under this lock.
             with runtime.workflow_store.task_operator_policy_lock(run.mission_id):
-                from runtime.orchestration.permit_recovery import operator_recovery_authorization
+                from runtime.orchestration.execution.permit_recovery import operator_recovery_authorization
                 authorization = operator_recovery_authorization(runtime, run, step_id,
                     idempotency_key, idempotency_fingerprint)
                 authority.assert_recoverable(run, operator_recovery=authorization)
@@ -171,11 +171,11 @@ class RuntimeTaskOperations:
             scope = self.rerun_scope(run)
         else:
             runtime._workflow_for_run(run)
-            from runtime.orchestration.permit_recovery import is_failed_planner_recovery
+            from runtime.orchestration.execution.permit_recovery import is_failed_planner_recovery
             if intent.kind == "recover" and run.status != WorkflowStatus.FAILED and not (current_recovery and is_failed_planner_recovery(run)):
                 raise ValueError("失败恢复需要已结束的失败任务；暂停中的任务请回答问题或提交补充要求")
             if intent.kind == "recover" and not step_id:
-                from runtime.orchestration.permit_recovery import interrupted_step_ids
+                from runtime.orchestration.execution.permit_recovery import interrupted_step_ids
                 candidates = (interrupted_step_ids(run) if current_recovery else
                               [s.step_id for s in run.steps if s.status.value == "failed"])
                 if not candidates or not current_recovery and len(candidates) != 1:

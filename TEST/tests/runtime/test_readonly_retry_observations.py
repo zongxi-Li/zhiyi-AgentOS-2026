@@ -5,7 +5,7 @@ import pytest
 
 from contracts import stable_checksum
 from contracts.workflow import StepStatus
-from runtime.orchestration.permit_recovery import (
+from runtime.orchestration.execution.permit_recovery import (
     _settled_result_data, assert_native_readonly_retry_safe, settled_retry_observations,
 )
 from TEST.fixtures.execution_values import replace_tool_payload
@@ -61,7 +61,7 @@ def test_repeatable_but_unconfirmed_or_failed_reads_never_supply_success_content
     services, run, node, operation, cached, _ = confirmed_read(store)
     if defect in {"missing_receipt", "missing_cache"}:
         suffixes = (":receipt", ":result") if defect == "missing_receipt" else (":result",)
-        from runtime.orchestration.permit_recovery import _tool_reference
+        from runtime.orchestration.execution.permit_recovery import _tool_reference
         with store._connection:
             for suffix in suffixes:
                 store._connection.execute("DELETE FROM execution_values WHERE reference=?",

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from runtime.orchestration.reconciliation import (
+from runtime.orchestration.identity.reconciliation import (
     DEAD_LETTER_MAX_ATTEMPTS,
     IdentityProjectionReconciler,
     IdentityReconciliationReport,

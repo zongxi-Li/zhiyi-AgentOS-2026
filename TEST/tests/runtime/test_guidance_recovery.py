@@ -7,7 +7,7 @@ import pytest
 from contracts import stable_checksum
 from contracts.capability import ModelInvocationResponse
 from contracts.execution_guidance import ExecutionGuidance, execution_guidance_key
-from runtime.orchestration.permit_recovery import _readonly_session_proof, assert_native_readonly_retry_safe
+from runtime.orchestration.execution.permit_recovery import _readonly_session_proof, assert_native_readonly_retry_safe
 from TEST.fixtures.execution_values import replace_tool_payload
 from TEST.tests.runtime.test_permit_readonly_recovery import _empty_native_attempt, _seed, store  # noqa: F401
 

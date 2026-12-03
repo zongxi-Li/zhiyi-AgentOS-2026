@@ -8,7 +8,7 @@ import pytest
 
 from app.tools.formal_workspace import FormalWorkspaceTools
 from components.executor.value_store import SQLiteExecutionValueStore
-from runtime.orchestration.permit_recovery import assert_native_readonly_retry_safe, assert_replay_safe_operations
+from runtime.orchestration.execution.permit_recovery import assert_native_readonly_retry_safe, assert_replay_safe_operations
 
 from TEST.fixtures.execution_values import replace_tool_payload, seed_memory_input
 from TEST.tests.runtime.test_permit_readonly_recovery import _native_attempt

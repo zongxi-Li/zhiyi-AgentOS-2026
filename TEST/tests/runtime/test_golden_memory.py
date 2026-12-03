@@ -9,7 +9,7 @@ from components.memory.store import SQLiteMemoryStore
 from components.mission.store import WorkflowRegistry
 from contracts.workflow import WorkflowDefinition, WorkflowDefinitionType, WorkflowStatus
 from contracts.planning import TaskImplementationBinding, TaskPlan, TaskPlanRelation, PlannedTask
-from runtime.orchestration.acg_execution import ACGExecutionService
+from runtime.orchestration.execution.acg_execution import ACGExecutionService
 from runtime.workflow_runtime import ExecutionRuntime
 from adapters.agent import AgentRegistry
 from adapters.agent.base import AgentOutput, AgentProfile, BaseAgent

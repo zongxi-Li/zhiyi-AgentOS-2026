@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from contracts.graph_handoff import GraphHandoffReceipt
-from runtime.orchestration import graph_handoff
+from runtime.orchestration.graph import graph_handoff
 from support.run_execution_fence import RunFenceBusy
 
 

@@ -9,7 +9,7 @@ import pytest
 from contracts.planning_context import PLANNING_CONTEXT_OWNER, planning_context_key
 from contracts import stable_checksum
 from contracts.execution_guidance import ExecutionGuidance, execution_guidance_key
-from runtime.orchestration.planning_context_catalog import build_planning_context_catalog
+from runtime.orchestration.planning.planning_context_catalog import build_planning_context_catalog
 from TEST.fixtures.execution_values import clear_run_values, replace_tool_payload, seed_memory_input
 from tests.test_formal_tool_recovery import session  # noqa: F401
 

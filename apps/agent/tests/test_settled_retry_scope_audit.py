@@ -5,7 +5,7 @@ import pytest
 
 from contracts.local_runtime import LocalRuntimeAuthorizationRef
 from contracts.workflow import RuntimeMissionRecord, RuntimeRunRecord, StepStatus, WorkflowStatus, WorkflowStep
-from runtime.orchestration.permit_recovery import is_failed_planner_recovery, operator_recovery_authorization
+from runtime.orchestration.execution.permit_recovery import is_failed_planner_recovery, operator_recovery_authorization
 from support.stores.memory_workflow_store import MemoryWorkflowStore
 
 

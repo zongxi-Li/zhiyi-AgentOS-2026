@@ -125,7 +125,7 @@ def test_draining_after_ready_prevents_invocation_and_releases_both_leases(monke
 @pytest.mark.parametrize("committed", [True, False])
 def test_resume_replays_committed_results_and_never_reinvokes_unsettled_work(monkeypatch, committed):
     from adapters.agent.resource_execution import ResourceExecutionError
-    from runtime.orchestration.state_persistence import acg_execution_state_from_run
+    from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
 
     runtime, _, _ = _runtime()
     first = runtime.agent_registry.resolve_by_id("first")

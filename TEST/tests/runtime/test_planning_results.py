@@ -7,8 +7,8 @@ import pytest
 from components.executor.graph import ACGSuperstepError
 from contracts import stable_checksum
 from contracts.runtime_planning import RuntimePlanningDecision, RuntimePlanningObservation
-from runtime.orchestration.planning_results import PlanningResultReader, read_planning_result_page
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.planning.planning_results import PlanningResultReader, read_planning_result_page
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
 from adapters.agent.base import AgentOutput
 from TEST.tests.runtime.test_planning_loop import Agent, Planner, attach, prepared, runtime_at
 

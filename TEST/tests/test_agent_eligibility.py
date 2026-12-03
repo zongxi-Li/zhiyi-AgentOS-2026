@@ -7,7 +7,7 @@ import pytest
 
 from adapters.agent.invocation import AgentInvocationAdapter, AgentInvocationError
 from components.planner.cognitive_router import CognitiveRouter
-from runtime.orchestration.acg_execution import ACGExecutionService
+from runtime.orchestration.execution.acg_execution import ACGExecutionService
 from adapters.agent import AgentNotFound, AgentOutput, AgentProfile, AgentRegistry, BaseAgent
 from contracts.acg.capabilities import PlanningCapabilityDescriptor
 

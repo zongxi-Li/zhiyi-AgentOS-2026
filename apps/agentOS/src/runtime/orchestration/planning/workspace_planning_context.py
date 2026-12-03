@@ -49,7 +49,7 @@ def _selected_steps(run, phase):
 
 
 def _source(store, run_id, step_id, reference, commits):
-    from runtime.orchestration.planning_results import committed_output_commit
+    from runtime.orchestration.planning.planning_results import committed_output_commit
 
     try:
         commit = committed_output_commit(store, run_id, step_id, reference, commits=commits)

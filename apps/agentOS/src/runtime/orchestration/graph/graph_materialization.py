@@ -6,8 +6,8 @@ from contracts.graph_revision import GraphRevisionProposal, Ref
 from contracts.graph_materialization import GraphMaterializationRecord, GraphMaterializationReceipt
 from contracts.planning_commit import PlanningCommitRejectionCode as Code
 from components.executor.compiler import ACGGraphCompiler
-from runtime.orchestration.graph_revision import GraphProvider, GraphRevisionError, source_provenance, safe_cut
-from runtime.orchestration.semantic_revision import SemanticRevisionService
+from runtime.orchestration.graph.graph_revision import GraphProvider, GraphRevisionError, source_provenance, safe_cut
+from runtime.orchestration.graph.semantic_revision import SemanticRevisionService
 from support.stores.planning_commit_store import content_fingerprint
 from contracts.initial_planning import InitialPlanningSourceProvenance
 

@@ -170,7 +170,7 @@ async def test_denied_revision_reenters_planner_and_keeps_completed_prefix(
 @pytest.mark.asyncio
 async def test_answer_after_permit_restart_commits_cleared_review_and_resumes_once(initial_run, hands_stack, monkeypatch):
     from contracts.runtime_planning import RuntimePlanningDecision
-    from runtime.orchestration.planning_interaction import PlannerAnswerRequest, RuntimePlanningInteraction
+    from runtime.orchestration.planning.planning_interaction import PlannerAnswerRequest, RuntimePlanningInteraction
 
     rt, workflow, agent, run = configure(initial_run, hands_stack, monkeypatch)
     initial_commit = run.execution_state["graphActivation"]["sourceCommitId"]
@@ -225,8 +225,8 @@ async def test_answer_after_permit_restart_commits_cleared_review_and_resumes_on
 async def test_user_input_archives_superseded_blocked_proposal_and_resumes_same_run_after_restart(
         initial_run, hands_stack, monkeypatch):
     from contracts.runtime_planning import RuntimePlanningDecision
-    from runtime.orchestration.planning_interaction import RuntimePlanningInteraction
-    from runtime.orchestration.planning_operations import TaskOperationApplyRequest, TaskOperationPreviewRequest
+    from runtime.orchestration.planning.planning_interaction import RuntimePlanningInteraction
+    from runtime.orchestration.planning.planning_operations import TaskOperationApplyRequest, TaskOperationPreviewRequest
 
     rt, workflow, agent, run = configure(initial_run, hands_stack, monkeypatch)
     initial_commit = run.execution_state["graphActivation"]["sourceCommitId"]
@@ -341,13 +341,13 @@ async def test_application_coordinator_resumes_legacy_rejected_revision(
     initial_materialization = rt.graph_materialization_authority.store.materialization_for(initial_commit)
     frozen_package = initial_materialization.package.model_dump(mode="json", by_alias=True)
     if compiler_drift == "recipe":
-        import runtime.orchestration.initial_execution as execution
+        import runtime.orchestration.graph.initial_execution as execution
         import components.planner.initial_graph_compilation as compilation
 
         monkeypatch.setattr(compilation, "initial_recipe_fingerprint", lambda: "f" * 64)
         monkeypatch.setattr(execution, "initial_recipe_fingerprint", lambda: "f" * 64, raising=False)
     elif compiler_drift == "policy":
-        import runtime.orchestration.initial_planning_sources as sources
+        import runtime.orchestration.planning.initial_planning_sources as sources
 
         policy = sources.compilation_policy().model_copy(deep=True)
         policy = policy.model_copy(update={"versions": {**policy.versions, "lowerer": "new-host-policy"}})

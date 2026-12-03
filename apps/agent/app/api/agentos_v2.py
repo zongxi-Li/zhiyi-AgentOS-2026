@@ -60,13 +60,13 @@ class WorkspaceBinaryFallbackNeeded(Exception):
         super().__init__(code)
         self.code = code
 from runtime import ExecutionRuntime
-from runtime.orchestration.binding import queued_step_attempts
-from runtime.orchestration.planning_interaction import RuntimePlanningInteraction, CopilotMessageRequest, PlannerAnswerRequest, CopilotPermissionRequest
-from runtime.orchestration.planning_operations import TaskOperationPreviewRequest, TaskOperationApplyRequest
+from runtime.orchestration.execution.binding import queued_step_attempts
+from runtime.orchestration.planning.planning_interaction import RuntimePlanningInteraction, CopilotMessageRequest, PlannerAnswerRequest, CopilotPermissionRequest
+from runtime.orchestration.planning.planning_operations import TaskOperationPreviewRequest, TaskOperationApplyRequest
 from runtime.projections.workspace_review import with_workspace_review
 from runtime.projections.copilot_projection import initial_plan_summary, task_plan_summary
 from contracts.planning import TaskPlan
-from runtime.orchestration.review import ReviewConflictError
+from runtime.orchestration.review.service import ReviewConflictError
 from runtime import IdentityQueryService
 from runtime.projections.workspace import (
     MissionWorkspaceProjection,

@@ -97,7 +97,7 @@ def test_unknown_state_is_not_an_actionable_pending_state(authority):
 
 @pytest.mark.parametrize('gate', ['ready', 'authority_denied', 'retry_evidence_missing', 'snapshot_changed'])
 def test_current_run_retry_offer_requires_both_read_only_authority_gates(authority, monkeypatch, gate):
-    from runtime.orchestration.planning_operations import RuntimeTaskOperations
+    from runtime.orchestration.planning.planning_operations import RuntimeTaskOperations
     runtime, run = authority
     run.status = WorkflowStatus.FAILED
     run.execution_state['executionPermitId'] = 'permit:test'

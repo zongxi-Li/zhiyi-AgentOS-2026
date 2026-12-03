@@ -10,7 +10,7 @@ import pytest
 from contracts import stable_checksum
 from contracts.task_operator_policy import TaskOperatorPolicy
 from components.executor.value_store import SQLiteExecutionValueStore
-from runtime.orchestration.permit_recovery import _native_session_proof, _registered_settled_proof, operator_recovery_authorization, settled_retry_observations
+from runtime.orchestration.execution.permit_recovery import _native_session_proof, _registered_settled_proof, operator_recovery_authorization, settled_retry_observations
 from TEST.fixtures.execution_values import replace_tool_payload
 from TEST.tests.runtime.test_permit_readonly_recovery import _native_attempt
 
@@ -264,7 +264,7 @@ def test_historical_observations_remain_old_attempt_evidence_while_new_attempt_i
 
 def _parallel_settled_sessions(store):
     from components.executor.node_runner import ACGNodeRunner
-    from runtime.orchestration.permit_recovery import _settled_result_data
+    from runtime.orchestration.execution.permit_recovery import _settled_result_data
 
     services, run, original, operation, auth = _settled_shell(store)
     run.get_step(original.step_id).status = type(run.get_step(original.step_id).status).FAILED
@@ -323,7 +323,7 @@ def _parallel_settled_sessions(store):
 
 
 def test_one_explicit_operator_receipt_can_preserve_each_settled_parallel_sibling(store):
-    from runtime.orchestration.permit_recovery import assert_replay_safe_operations
+    from runtime.orchestration.execution.permit_recovery import assert_replay_safe_operations
 
     services, run, nodes, auth = _parallel_settled_sessions(store)
     settled = []
@@ -354,7 +354,7 @@ def test_one_explicit_operator_receipt_can_preserve_each_settled_parallel_siblin
 
 @pytest.mark.parametrize("defect", ["unlisted_sibling", "missing_result", "live_sibling", "duplicate_scope", "missing_anchor"])
 def test_batch_recovery_cannot_skip_an_unproven_or_unauthorized_sibling(store, defect):
-    from runtime.orchestration.permit_recovery import assert_replay_safe_operations
+    from runtime.orchestration.execution.permit_recovery import assert_replay_safe_operations
 
     services, run, nodes, auth = _parallel_settled_sessions(store)
     if defect == "unlisted_sibling": auth["stepIds"].pop()

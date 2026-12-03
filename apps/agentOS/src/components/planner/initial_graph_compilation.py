@@ -27,9 +27,9 @@ INITIAL_MATERIALIZATION_POLICY = "initial-materialization-v1"
 def initial_recipe_fingerprint():
     """Identify this stage's derivation/projection in addition to sealed C2A-1 compilers."""
     root = Path(__file__).resolve().parents[2]
-    paths = ("components/planner/initial_graph_compilation.py", "runtime/orchestration/graph_materialization.py",
-             "runtime/orchestration/graph_activation.py", "runtime/orchestration/workflow.py",
-             "runtime/orchestration/state_persistence.py", "runtime/workflow_runtime.py",
+    paths = ("components/planner/initial_graph_compilation.py", "runtime/orchestration/graph/graph_materialization.py",
+             "runtime/orchestration/graph/graph_activation.py", "runtime/orchestration/workflow.py",
+             "runtime/orchestration/execution/state_persistence.py", "runtime/workflow_runtime.py",
              "components/planner/service.py",
              "components/auditor/human_review_policy.py")
     return stable_checksum({path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in paths})

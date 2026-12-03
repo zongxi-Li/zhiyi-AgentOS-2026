@@ -11,7 +11,7 @@ from contracts.recovery import GraphPatchResult, SemanticPatchRequest
 from contracts.runtime_planning import RuntimePlanningWait, requirement_fingerprint
 from contracts.workflow import WorkflowStatus, utc_now
 from runtime.composition.ports import CollaboratorAccess
-from runtime.orchestration.binding import assess_run_requirement, effective_recovery_requirement, recovery_requires_resource_readiness
+from runtime.orchestration.execution.binding import assess_run_requirement, effective_recovery_requirement, recovery_requires_resource_readiness
 
 
 class RuntimePlanningApplication(CollaboratorAccess):
@@ -29,7 +29,7 @@ class RuntimePlanningApplication(CollaboratorAccess):
     def apply(self, run, state, observation, decision, loop) -> str:
         # Public/recovery callers share the same deterministic decision gate;
         # the executor re-observes again before the terminal lifecycle write.
-        from runtime.orchestration.planning_loop import REPAIRABLE_PLANNING_REJECTIONS, RuntimePlanningCoordinator
+        from runtime.orchestration.planning.planning_loop import REPAIRABLE_PLANNING_REJECTIONS, RuntimePlanningCoordinator
         RuntimePlanningCoordinator.validate_decision(observation, decision)
         commit_rejection = run.execution_state.get("planningCommitRejection")
         if (not isinstance(commit_rejection, dict) or commit_rejection.get("observationId") != observation.fingerprint()
@@ -55,7 +55,7 @@ class RuntimePlanningApplication(CollaboratorAccess):
             waiting = RuntimePlanningWait(observationId=observation.fingerprint(), condition=decision.wait_for)
         loop = loop.model_copy(update={"waiting": waiting, "user_input_pending": False})
         run.execution_state["planningLoop"] = loop.model_dump(by_alias=True, mode="json")
-        from runtime.orchestration.workspace_review import record_workspace_review
+        from runtime.orchestration.review.workspace_review import record_workspace_review
         record_workspace_review(run, observation, decision, loop)
         if commit_rejection is not None and commit_rejection.get("code") in REPAIRABLE_PLANNING_REJECTIONS:
             # Keep denial feedback durable before another model call, but do

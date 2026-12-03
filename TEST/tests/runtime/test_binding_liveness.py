@@ -12,7 +12,7 @@ from components.resource.infrastructure.runtime_store import SQLiteResourceStore
 from components.resource.runtime.embedded_runtime import EMBEDDED_AGENTS_RUNTIME_ID, refresh_embedded_agents_runtime
 from components.resource.scheduler.binder import ResourceBinder
 from contracts.resource import ExecutionRequirement, Placement, ResourceEndpoint, RuntimeKind, RuntimeProfile
-from runtime.orchestration.binding import RuntimeBindingService, assess_run_requirement
+from runtime.orchestration.execution.binding import RuntimeBindingService, assess_run_requirement
 from adapters.agent import AgentProfile, AgentRegistry, BaseAgent
 
 
@@ -153,7 +153,7 @@ def test_remote_replica_does_not_receive_local_heartbeat_or_satisfy_local_scope(
 
 
 def test_planner_observes_real_local_readiness_before_dispatch_and_keeps_round_identity(tmp_path):
-    from runtime.orchestration.state_persistence import acg_execution_state_from_run
+    from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
     from TEST.tests.runtime.test_planning_loop import prepared
 
     runtime, agent, run = prepared(tmp_path)

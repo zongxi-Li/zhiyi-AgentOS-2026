@@ -29,13 +29,13 @@ def test_retrieval_adapter_does_not_require_the_removed_retrieval_package() -> N
 @pytest.mark.parametrize(
     "module_name",
     [
-        "orchestration/acg_execution.py",
-        "orchestration/binding.py",
+        "orchestration/execution/acg_execution.py",
+        "orchestration/execution/binding.py",
         "composition/ports.py",
-        "orchestration/review.py",
-        "orchestration/runtime_recovery.py",
-        "orchestration/semantic_revision.py",
-        "orchestration/state_persistence.py",
+        "orchestration/review/service.py",
+        "orchestration/execution/runtime_recovery.py",
+        "orchestration/graph/semantic_revision.py",
+        "orchestration/execution/state_persistence.py",
     ],
 )
 def test_extracted_runtime_services_do_not_import_the_runtime_facade(

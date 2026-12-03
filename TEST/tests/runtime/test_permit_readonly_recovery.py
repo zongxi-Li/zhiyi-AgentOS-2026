@@ -10,7 +10,7 @@ from components.executor.value_store import SQLiteExecutionValueStore
 from contracts import stable_checksum
 from contracts.capability import ModelInvocationResponse
 from contracts.local_runtime import LocalRuntimeExecutionRequest
-from runtime.orchestration.permit_recovery import _readonly_session_proof, assert_native_readonly_retry_safe, assert_replay_safe_operations, run_step_readonly_retry_proof
+from runtime.orchestration.execution.permit_recovery import _readonly_session_proof, assert_native_readonly_retry_safe, assert_replay_safe_operations, run_step_readonly_retry_proof
 
 
 def _request(operation, tool, path):
@@ -160,7 +160,7 @@ def _planning_snapshot(store, run, node, *, owner="__planner_context__"):
 
 
 def test_reading_request_diagnostics_cannot_change_retry_safety_or_fingerprint(store):
-    from runtime.orchestration.planning_context_catalog import build_planning_context_catalog
+    from runtime.orchestration.planning.planning_context_catalog import build_planning_context_catalog
 
     services, run, node, *_ = _native_attempt(store)
     services.workflow_store = SimpleNamespace(get_mission=lambda _: SimpleNamespace(
@@ -576,7 +576,7 @@ def test_empty_session_still_requires_ended_native_identity_and_supported_capabi
 
 def test_second_retry_keeps_previous_settled_authorization_and_observations_when_current_attempt_did_no_work(store):
     from components.executor.node_runner import ACGNodeRunner
-    from runtime.orchestration.permit_recovery import settled_retry_observations
+    from runtime.orchestration.execution.permit_recovery import settled_retry_observations
     from TEST.tests.runtime.test_settled_session_retry_audit import _register_authorization, _settled_shell
 
     services, run, old, operation, auth = _settled_shell(store)

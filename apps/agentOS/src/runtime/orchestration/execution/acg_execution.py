@@ -76,9 +76,9 @@ from adapters.tool.protocols import configured_tool_runtime
 from support.stores._policy import acg_review_subject
 from runtime.compatibility.execution_migration import ExecutionEngineMigratingError
 from runtime.composition.ports import CollaboratorAccess, RuntimeCollaborators
-from runtime.orchestration.binding import RuntimeBindingService, execution_requirements_for, requirements_match_manifest, queued_step_attempts
+from runtime.orchestration.execution.binding import RuntimeBindingService, execution_requirements_for, requirements_match_manifest, queued_step_attempts
 from components.resource.model_quota import ModelCallQuota
-from runtime.orchestration.state_persistence import (
+from runtime.orchestration.execution.state_persistence import (
     ACGStatePersistenceService,
     MissingACGExecutionInput,
     load_acg_execution_inputs,
@@ -1306,8 +1306,8 @@ class ACGExecutionService(CollaboratorAccess):
         """Validate completion independently of optional model observation hooks."""
         if state.active_step_ids or state.review_payload or state.control_frames:
             raise ValueError("ACG cannot complete with active work or unresolved control/review")
-        from runtime.orchestration.planning_observation import RuntimePlanningObservationBuilder
-        from runtime.orchestration.planning_loop import RuntimePlanningCoordinator
+        from runtime.orchestration.planning.planning_observation import RuntimePlanningObservationBuilder
+        from runtime.orchestration.planning.planning_loop import RuntimePlanningCoordinator
         from contracts.runtime_planning import RuntimePlanningDecision
         observation = RuntimePlanningObservationBuilder(
             collaborators=self.ports,

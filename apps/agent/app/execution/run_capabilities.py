@@ -169,8 +169,8 @@ def project_run_capabilities(runtime, run, *, formal_control=None, include_recov
         elif status in {'failed', 'waiting_review'} and permit:
             reasons['canRetrySuccessor'] = 'PERMIT_RETRY_REQUIRES_INTERNAL_AUTHORITY'
             try:
-                from runtime.orchestration.planning_operations import RuntimeTaskOperations
-                from runtime.orchestration.permit_recovery import interrupted_step_ids
+                from runtime.orchestration.planning.planning_operations import RuntimeTaskOperations
+                from runtime.orchestration.execution.permit_recovery import interrupted_step_ids
                 interrupted = interrupted_step_ids(run)
                 if interrupted and not include_recovery:
                     reasons['canRecoverCurrentRun'] = 'RECOVERY_CHECK_PENDING'

@@ -31,7 +31,7 @@ from contracts.resource import ExecutionBinding
 from contracts.workflow import WorkflowStatus, TraceEventType, utc_now
 from contracts import stable_checksum
 from domain.identity_graph.resolver import IdentityResolver
-from runtime.orchestration.state_persistence import acg_execution_state_from_run
+from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
 from support.run_execution_fence import acquire_run_fence
 from support.stores.planning_commit_store import content_fingerprint
 from support.stores.sqlite_workflow_store import SQLiteWorkflowStore

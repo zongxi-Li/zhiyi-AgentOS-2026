@@ -195,7 +195,7 @@ def test_runtime_lazily_builds_remote_adapter_from_registered_profile(monkeypatc
         built.append((profile.runtime_id, credential_provider))
         return _Adapter()
 
-    monkeypatch.setattr("runtime.orchestration.acg_execution.build_resource_execution_adapter", factory)
+    monkeypatch.setattr("runtime.orchestration.execution.acg_execution.build_resource_execution_adapter", factory)
     runtime, _ = _runtime([], resource_plane=plane)
 
     adapter = runtime.acg_execution_service._remote_runtime_adapter("edge-01")

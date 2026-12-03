@@ -15,7 +15,7 @@ from contracts.resource import ExecutionRequirement, ModelEndpointProfile, Runti
 from contracts.runtime_planning import RuntimePlanningDecision, RuntimeWaitCondition
 from contracts.tools import HostToolExecutionError
 from contracts.workflow import StepStatus, WorkflowStatus
-from runtime.orchestration.binding import assess_run_requirement, effective_recovery_requirement
+from runtime.orchestration.execution.binding import assess_run_requirement, effective_recovery_requirement
 from TEST.tests.runtime.test_planning_loop import Agent, Planner, prepared, runtime_at, attach
 
 
@@ -401,7 +401,7 @@ def test_tool_backend_disappearing_during_planning_cannot_trigger_agent_retry(tm
 
 
 def test_executor_tool_failure_also_requires_current_tool_readiness(tmp_path):
-    from runtime.orchestration.planning_loop import RuntimePlanningCoordinator
+    from runtime.orchestration.planning.planning_loop import RuntimePlanningCoordinator
 
     _, _, _, planner = blocked_hands_run(tmp_path)
     observation = planner.observations[0].model_copy(update={

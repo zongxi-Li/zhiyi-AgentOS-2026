@@ -31,7 +31,7 @@ from runtime import (
     IdentityQueryService,
     IdentityProjectionBridge,
 )
-from runtime.orchestration.reconciliation import DEAD_LETTER_MAX_ATTEMPTS
+from runtime.orchestration.identity.reconciliation import DEAD_LETTER_MAX_ATTEMPTS
 from runtime.workflow_runtime import ExecutionRuntime
 from adapters.agent import AgentRegistry
 from adapters.agent.base import AgentOutput, AgentProfile, BaseAgent

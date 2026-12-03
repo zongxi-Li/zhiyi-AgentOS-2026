@@ -13,7 +13,7 @@ from contracts.workflow import WorkflowDefinition, WorkflowStepDefinition
 from contracts.planning import PlannedTask, TaskPlanPatch, TaskPlanRelation
 from contracts.recovery import SemanticPatchRequest
 from contracts.acg.schema import ACGBlueprint
-from runtime.orchestration.semantic_revision import SemanticRevisionService
+from runtime.orchestration.graph.semantic_revision import SemanticRevisionService
 from components.mission.planner_input import planner_input
 from adapters.agent.base import AgentRunContext
 from adapters.agent.architecture import FrameworkAgent

@@ -180,7 +180,7 @@ class FormalWorkspaceTools:
         if self.context is not context or self.guard is None:
             raise PermissionError('Bound NodeRunner context required for retry evidence')
         self.guard()
-        from runtime.orchestration.permit_recovery import settled_retry_observations
+        from runtime.orchestration.execution.permit_recovery import settled_retry_observations
         return settled_retry_observations(self.runtime, context.run, context.step.step_id)
 
     async def _execute_retrieval(self, name, arguments, **kwargs):

@@ -274,7 +274,7 @@ def test_review_interrupt_and_resume_trace_parity() -> None:
 def test_acg_execution_service_import_boundary() -> None:
     import ast
 
-    source = (ORCHESTRATION_SOURCE / "acg_execution.py").read_text(encoding="utf-8")
+    source = (ORCHESTRATION_SOURCE / "execution/acg_execution.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     imported_modules = {
         node.module

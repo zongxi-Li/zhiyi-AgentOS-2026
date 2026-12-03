@@ -172,7 +172,7 @@ class WorkspaceReviewContinuation:
 
     def _owns_rejected_proposal(self, run):
         """Only the settled planner barrier owns this rejected continuation."""
-        from runtime.orchestration.planning_loop import REPAIRABLE_PLANNING_REJECTIONS
+        from runtime.orchestration.planning.planning_loop import REPAIRABLE_PLANNING_REJECTIONS
         pending = run.execution_state.get("workspaceReviewContinuation")
         activation = run.execution_state.get("graphActivation") or {}
         observation = ((run.execution_state.get("planningLoop") or {}).get("current") or {}).get("observationId")
@@ -198,7 +198,7 @@ class WorkspaceReviewContinuation:
         Once the graph is accepted, _advance resumes its downstream journals;
         a crash must not turn the old rejection marker into a permanent barrier.
         """
-        from runtime.orchestration.planning_loop import REPAIRABLE_PLANNING_REJECTIONS
+        from runtime.orchestration.planning.planning_loop import REPAIRABLE_PLANNING_REJECTIONS
         pending = run.execution_state.get("workspaceReviewContinuation")
         observation = ((run.execution_state.get("planningLoop") or {}).get("current") or {}).get("observationId")
         if (not automatic_workspace_review(run) or not isinstance(pending, dict)
@@ -262,7 +262,7 @@ class WorkspaceReviewContinuation:
     def _prepare_replan(self, run, pending, *, code, reason):
         """Return the same Run to its existing Planner, without executing work."""
         from components.executor import ACGExecutionState
-        from runtime.orchestration.state_persistence import acg_execution_state_from_run
+        from runtime.orchestration.execution.state_persistence import acg_execution_state_from_run
         rt = self.runtime
         with rt.run_lock_manager.lock_for(run.run_id), acquire_run_fence(rt.workflow_store.db_path, run.run_id):
             current = rt.workflow_store.get_run(run.run_id)
@@ -282,7 +282,7 @@ class WorkspaceReviewContinuation:
                 # before resuming. Check it here so an unreconciled write is
                 # explained at this barrier, rather than falsely advertised as
                 # an executable retry. Unacknowledged pure reads remain safe.
-                from runtime.orchestration.permit_recovery import assert_replay_safe_operations
+                from runtime.orchestration.execution.permit_recovery import assert_replay_safe_operations
                 assert_replay_safe_operations(rt, current)
             expected = current.model_copy(deep=True)
             state = acg_execution_state_from_run(current)
@@ -381,7 +381,7 @@ class WorkspaceReviewContinuation:
                 self._publish_status(run.run_id, "retrying", exc.code)
                 return None
             if isinstance(exc, _TransitionRejected):
-                from runtime.orchestration.planning_loop import REPAIRABLE_PLANNING_REJECTIONS
+                from runtime.orchestration.planning.planning_loop import REPAIRABLE_PLANNING_REJECTIONS
                 if exc.code in REPAIRABLE_PLANNING_REJECTIONS:
                     try:
                         prepared = self._prepare_replan(run, pending, code=exc.code, reason=str(exc))

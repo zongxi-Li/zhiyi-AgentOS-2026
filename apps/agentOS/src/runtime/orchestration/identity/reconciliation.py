@@ -17,7 +17,7 @@ from contracts.acg.schema import RuntimeBlueprintSpec
 from support.run_execution_fence import acquire_run_fence, RunFenceBusy
 from types import SimpleNamespace
 
-from runtime.orchestration.identity_projection import DEAD_LETTER_MAX_ATTEMPTS, IdentityProjectionBridge
+from runtime.orchestration.identity.identity_projection import DEAD_LETTER_MAX_ATTEMPTS, IdentityProjectionBridge
 
 logger = logging.getLogger(__name__)
 

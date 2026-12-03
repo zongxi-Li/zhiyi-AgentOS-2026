@@ -5,7 +5,7 @@ import pytest
 from components.executor.graph import ACGExecutionState, ACGSuperstepError
 from contracts.tools import HostToolExecutionError
 from contracts.workflow import RuntimeRunRecord, WorkflowStep, StepStatus
-from runtime.orchestration.runtime_recovery import RuntimeRecoveryCoordinator
+from runtime.orchestration.execution.runtime_recovery import RuntimeRecoveryCoordinator
 
 
 @pytest.mark.parametrize('first_code,second_code,action', [

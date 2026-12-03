@@ -23,8 +23,8 @@ from contracts.graph_revision import GraphRevisionProposal, Ref
 from contracts.planning_commit import PlanningCommitRejectionCode as Code
 from contracts.workflow import RuntimeRunRecord, WorkflowStatus, utc_now
 from components.recovery.checkpoint import CheckpointConflictError
-from runtime.orchestration.graph_revision import GraphProvider
-from runtime.orchestration.planning_commit import fingerprint
+from runtime.orchestration.graph.graph_revision import GraphProvider
+from runtime.orchestration.planning.planning_commit import fingerprint
 from support.run_execution_fence import acquire_run_fence, RunFenceBusy
 from support.stores.graph_activation_store import validate_activation_run
 from support.stores.planning_commit_store import content_fingerprint
@@ -128,7 +128,7 @@ class ExecutionPermitAuthority:
         if handoff.source_kind != activation.source_kind:
             raise ExecutionPermitError(Code.INVALID_PROPOSAL, "permit source kind differs from activation")
         if handoff.source_kind == "initial_plan":
-            from runtime.orchestration.initial_execution import initial_content
+            from runtime.orchestration.graph.initial_execution import initial_content
             _, _, content = initial_content(self.store, activation)
             proposal = SimpleNamespace(candidate_graph=content.blueprint, next_plan=content.plan, next_bindings=content.bindings)
         else:
@@ -288,7 +288,7 @@ class ExecutionPermitAuthority:
         graph = self.store.get(activation.source_commit_id) if activation is not None else None
         proposal = getattr(graph, "proposal_payload", None)
         if record.source_kind == "initial_plan":
-            from runtime.orchestration.initial_execution import initial_content
+            from runtime.orchestration.graph.initial_execution import initial_content
             # An issued Permit carries an immutable materialization. Upgrading
             # the compiler cannot change that accepted graph; unissued work
             # still requires the current recipe before execution admission.
@@ -393,7 +393,7 @@ class ExecutionPermitAuthority:
             if principal_fp != record.principal_fingerprint:
                 raise ExecutionPermitError(Code.AUTHORITY_DENIED, "principal or authorization snapshot changed")
             if record.source_kind == "initial_plan":
-                from runtime.orchestration.initial_execution import assert_initial_sources, assert_initial_unexecuted
+                from runtime.orchestration.graph.initial_execution import assert_initial_sources, assert_initial_unexecuted
                 assert_initial_sources(rt, self.store, run, commitment, allow_candidate_identity=True,
                                        principal_fingerprint=record.principal_fingerprint)
                 if require_unissued:
@@ -447,7 +447,7 @@ class ExecutionPermitAuthority:
                 or commitment is None or self.store.latest(record.mission_id) != commitment):
             raise ExecutionPermitError(Code.STALE_GRAPH, "accepted graph or activation is no longer current")
         if record.source_kind == "initial_plan":
-            from runtime.orchestration.initial_execution import assert_initial_sources
+            from runtime.orchestration.graph.initial_execution import assert_initial_sources
             assert_initial_sources(rt, self.store, run, commitment, allow_candidate_identity=True,
                                    principal_fingerprint=record.principal_fingerprint, failed_recovery=failed_recovery,
                                    issued_permit=record.status == "ISSUED")
@@ -515,7 +515,7 @@ class ExecutionPermitAuthority:
 
     def assert_recoverable(self, run, *, operator_recovery=None):
         """Validate a failed current Run without granting another execution right."""
-        from runtime.orchestration.permit_recovery import is_failed_planner_recovery
+        from runtime.orchestration.execution.permit_recovery import is_failed_planner_recovery
         if run.status != WorkflowStatus.FAILED and not is_failed_planner_recovery(run):
             raise ExecutionPermitError(Code.AUTHORITY_DENIED, "current-run recovery requires a failed Run")
         projection = (run.execution_state.get("graphActivation") or {}).get("executionPermit")
@@ -525,7 +525,7 @@ class ExecutionPermitAuthority:
         self._assert_dispatch_authority(record, failed_recovery=True)
         if content_fingerprint(self._workflow_run(run.run_id)) != content_fingerprint(run):
             raise ExecutionPermitError(Code.STALE_GRAPH, "Run changed during recovery validation")
-        from runtime.orchestration.permit_recovery import assert_replay_safe_operations
+        from runtime.orchestration.execution.permit_recovery import assert_replay_safe_operations
         assert_replay_safe_operations(self.runtime, run, operator_recovery=operator_recovery)
 
     def assert_invocation(self, run, state, step_id, attempt_id):

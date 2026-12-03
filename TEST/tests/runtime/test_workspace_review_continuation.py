@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from contracts.workflow import RuntimeRunRecord, WorkflowStatus
-from runtime.orchestration.workspace_review import WorkspaceReviewContinuation
+from runtime.orchestration.review.workspace_review import WorkspaceReviewContinuation
 from components.planner.semantic_patch import SEMANTIC_GRAPH_DERIVATION_VERSION
 from support.run_execution_fence import RunFenceBusy, acquire_run_fence
 
@@ -283,7 +283,7 @@ async def test_wake_monitor_schedules_only_the_owned_changed_derivation(tmp_path
 
 
 def test_unchanged_rejected_derivation_does_not_repeat_on_background_wakes(tmp_path, monkeypatch):
-    from runtime.orchestration.workspace_review import _TransitionRejected
+    from runtime.orchestration.review.workspace_review import _TransitionRejected
 
     continuation, run, _, durable = _accepted_semantic_derivation(tmp_path)
     attempts = []
@@ -309,7 +309,7 @@ def test_unchanged_rejected_derivation_does_not_repeat_on_background_wakes(tmp_p
 
 @pytest.mark.parametrize("head", ["semantic:next", "graph:next"])
 def test_accepted_revision_rejection_preserves_the_execution_barrier(tmp_path, monkeypatch, head):
-    from runtime.orchestration.workspace_review import _TransitionRejected
+    from runtime.orchestration.review.workspace_review import _TransitionRejected
 
     run = RuntimeRunRecord(missionId="mission", workflowId="flow", domain="general", runtimeEngine="acg",
         status=WorkflowStatus.WAITING_REVIEW, reviewMode="auto",
@@ -399,7 +399,7 @@ def test_blocked_continuation_requires_current_planner_observation_and_graph(cha
 ])
 def test_retirement_never_removes_current_live_or_unowned_proposal(change):
     from copy import deepcopy
-    from runtime.orchestration.workspace_review import retire_stale_workspace_continuation
+    from runtime.orchestration.review.workspace_review import retire_stale_workspace_continuation
 
     run = _blocked_workspace_run()
     run.execution_state["workspaceReviewContinuation"].update(change)
@@ -412,7 +412,7 @@ def test_retirement_never_removes_current_live_or_unowned_proposal(change):
 
 def test_retirement_storage_failure_preserves_original_live_pointer():
     from copy import deepcopy
-    from runtime.orchestration.workspace_review import retire_stale_workspace_continuation
+    from runtime.orchestration.review.workspace_review import retire_stale_workspace_continuation
 
     run = _blocked_workspace_run()
     run.execution_state["workspaceReviewContinuation"]["observationId"] = "superseded-observation"
@@ -440,7 +440,7 @@ def test_replan_guards_leave_run_and_checkpoint_unchanged(tmp_path, monkeypatch,
     from copy import deepcopy
 
     from components.executor import ACGExecutionState
-    import runtime.orchestration.permit_recovery as recovery
+    import runtime.orchestration.execution.permit_recovery as recovery
 
     run = RuntimeRunRecord(missionId="mission", workflowId="flow", domain="general", runtimeEngine="acg",
         status=WorkflowStatus.WAITING_REVIEW, reviewMode="auto",
@@ -545,7 +545,7 @@ def test_rejection_persistence_checks_fence_snapshot_and_proposal(tmp_path, monk
 
 
 def test_paused_handoff_rejection_publishes_actual_authority_reason_without_writing_frozen_run(tmp_path, monkeypatch, caplog):
-    from runtime.orchestration.workspace_review import _TransitionRejected
+    from runtime.orchestration.review.workspace_review import _TransitionRejected
 
     run = RuntimeRunRecord(missionId="mission", workflowId="flow", domain="general", runtimeEngine="acg",
         status=WorkflowStatus.RETRYING, reviewMode="auto",
@@ -584,7 +584,7 @@ def test_rejection_feedback_advances_checkpoint_head_when_cleared_body_already_e
     from components.executor.value_store import InMemoryExecutionValueStore
     from components.mission.state_machine import StateMachine
     from components.recovery.checkpoint import ACGCheckpointStore
-    from runtime.orchestration.state_persistence import ACGStatePersistenceService
+    from runtime.orchestration.execution.state_persistence import ACGStatePersistenceService
 
     run = RuntimeRunRecord(missionId="mission", workflowId="flow", domain="general", runtimeEngine="acg",
         status=WorkflowStatus.WAITING_REVIEW, reviewMode="auto",
