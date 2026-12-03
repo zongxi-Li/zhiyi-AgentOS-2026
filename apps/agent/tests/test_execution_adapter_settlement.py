@@ -269,14 +269,19 @@ async def test_formal_tool_keeps_nested_lease_until_receipt_or_quarantines_unkno
             set_runtime_health=lambda resource_id, **kwargs: quarantine.append(('health',resource_id,kwargs)),
             set_runtime_enabled=lambda resource_id, **kwargs: quarantine.append(('enabled',resource_id,kwargs))),
         execution_value_store=values, formal_tool_pending={})
-    tools = module.FormalWorkspaceTools.__new__(module.FormalWorkspaceTools)
-    tools.runtime, tools.guard = runtime, lambda: None
-    tools.context = SimpleNamespace(run=SimpleNamespace(run_id='run'), step=SimpleNamespace(step_id='A'),
-                                    attempt_id='attempt', commit_id='commit')
-    tools.permissions = SimpleNamespace(authorize=allow)
+    context = SimpleNamespace(run=SimpleNamespace(run_id='run'), step=SimpleNamespace(step_id='A'),
+                              attempt_id='attempt', commit_id='commit')
+    monkeypatch.setattr(module, 'get_chat_permission_service', lambda: SimpleNamespace(authorize=allow))
+    tools = module.FormalWorkspaceTools(runtime, None, context=context, guard=lambda: None)
     task = asyncio.create_task(tools.execute('read_file', {'path':'file.txt'}, operation_key='operation'))
+    started_waiter = asyncio.create_task(started.wait())
     try:
-        await asyncio.wait_for(started.wait(), 5)
+        done, _ = await asyncio.wait({task, started_waiter}, timeout=5,
+                                     return_when=asyncio.FIRST_COMPLETED)
+        if task in done:
+            await task  # Surface setup/execution failures instead of hiding them as a timeout.
+            pytest.fail('tool returned before entering the controlled external operation')
+        assert started_waiter in done, 'tool never reached the controlled external operation'
         task.cancel('operator_cancel')
         await asyncio.wait_for(cancelling.wait(), 5)
         assert not task.done() and not releases and leases.active_slots('hands') == 1
@@ -298,6 +303,9 @@ async def test_formal_tool_keeps_nested_lease_until_receipt_or_quarantines_unkno
         assert sum(event.event_type == 'tool.execution_completed' for event in events) == (not unknown)
         assert not any(item.get_name() == 'lease-renewal:nested-lease' for item in asyncio.all_tasks() if not item.done())
     finally:
+        if not started_waiter.done():
+            started_waiter.cancel()
+        await asyncio.gather(started_waiter, return_exceptions=True)
         finish.set()
         if not task.done() and not task.cancelling():
             task.cancel('test_cleanup')
