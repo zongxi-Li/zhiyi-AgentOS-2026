@@ -420,7 +420,7 @@ class SemanticRevisionService(CollaboratorAccess):
             "taskAcceptance",
             "workspaceObservations",
         )
-        fresh: dict[str, Any] = {"engineMigration": "langgraph_pending"}
+        fresh: dict[str, Any] = {}
         for key in inherited_planning_context:
             if key in source_state:
                 fresh[key] = deepcopy(source_state[key])

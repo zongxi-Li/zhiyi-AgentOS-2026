@@ -131,7 +131,6 @@ def test_runtime_executes_prepared_acg_with_reference_state() -> None:
     result = asyncio.run(runtime.execute_prepared_run(run.run_id))
 
     assert result.status is WorkflowStatus.COMPLETED
-    assert result.execution_state["engineMigration"] == "langgraph_fused_v1"
     assert "runtimeGraph" not in result.model_dump(by_alias=True)
     assert result.output["outputRef"].startswith("output:")
     assert "title" not in result.execution_state

@@ -219,7 +219,6 @@ class ACGExecutionService(CollaboratorAccess):
             ledger=ledger,
         )
         scheduled_runner = self._ready_node_runner(run=run, runner=runner)
-        run.execution_state["engineMigration"] = "langgraph_fused_v1"
         run.execution_state["graphId"] = blueprint.graph_id
         run.execution_state["compiledPackageId"] = compiled_package.package_id
         run = self._set_run_lifecycle(

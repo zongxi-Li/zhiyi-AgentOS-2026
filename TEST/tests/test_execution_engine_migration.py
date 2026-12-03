@@ -30,7 +30,7 @@ def _prepared_acg_run():
     return runtime, run
 
 
-def test_prepare_acg_run_persists_blueprint_and_pending_migration_state() -> None:
+def test_prepare_acg_run_persists_blueprint_in_pending_state() -> None:
     runtime, run = _prepared_acg_run()
 
     persisted = runtime.get_status(run.run_id)
@@ -38,7 +38,6 @@ def test_prepare_acg_run_persists_blueprint_and_pending_migration_state() -> Non
     assert persisted.status.value == "pending"
     assert persisted.acg_blueprint is not None
     assert "runtimeGraph" not in persisted.model_dump(by_alias=True)
-    assert persisted.execution_state["engineMigration"] == "langgraph_pending"
 
 
 def test_core_general_evidence_template_builds_required_dynamic_acg() -> None:

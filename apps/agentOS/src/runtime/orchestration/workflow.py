@@ -778,7 +778,6 @@ class RuntimeApplication(CollaboratorAccess):
                 **({"missionRevisionDecision": mission_revision_decision} if mission_revision_decision else {}),
                 **({"missionIntentBasis": basis.model_dump(by_alias=True, mode="json")} if basis is not None else {}),
                 **({"taskAcceptance": deepcopy(run_input["taskAcceptance"])} if "taskAcceptance" in run_input else {}),
-                **({"engineMigration": "langgraph_pending"} if is_acg else {}),
                 **({"parentRunId": parent_run_id, "sourceRunId": parent_run_id} if parent_run_id else {}),
                 **({"rerunReason": rerun_reason} if rerun_reason else {}),
                 "pluginScopeResolution": (
