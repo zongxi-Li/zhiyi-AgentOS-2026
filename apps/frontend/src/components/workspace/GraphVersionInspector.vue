@@ -13,7 +13,7 @@ const versions = inject(graphVersionsKey, null)
 <template>
   <InspectorFrame v-if="versions?.selected.value" :title="graphVersionPair(versions.selected.value)" historical
     :fullscreen="fullscreen" @close="emit('close')" @toggle-fullscreen="emit('toggleFullscreen')">
-    <InspectorSection title="RGraph 执行结构快照" badge="只读">
+    <InspectorSection title="执行图快照" badge="只读">
       <p>{{ versions.selected.value.reason || (versions.previous.value ? '执行图修订' : '初始执行图') }}</p>
       <InspectorPropertyList :rows="[
         { label: '记录时间', value: graphVersionTime(versions.selected.value) },

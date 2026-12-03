@@ -1,10 +1,10 @@
 <template>
   <div class="planning-graph">
-    <p v-if="!plan" class="planning-graph__empty" role="status">暂无可查看的规划快照。</p>
+    <p v-if="!plan" class="planning-graph__empty" role="status">暂无任务计划快照。</p>
     <template v-else>
       <header class="planning-graph__summary">
         <div class="planning-graph__headline">
-          <strong>规划图 ACG · v{{ plan.planVersion }}</strong>
+          <strong>任务计划 v{{ plan.planVersion }}</strong>
           <p v-if="plan.objective" :title="plan.objective">{{ plan.objective }}</p>
         </div>
         <p v-if="plan.expectedArtifacts.length" class="planning-graph__artifact-preview" :title="`预期交付物：${plan.expectedArtifacts.join('、')}`">
@@ -18,15 +18,15 @@
           </div>
         </details>
       </header>
-      <section v-if="difference && previousPlan" class="planning-graph__changes" aria-label="ACG 规划变更">
-        <strong>ACG v{{ previousPlan.planVersion }} → v{{ plan.planVersion }}</strong>
+      <section v-if="difference && previousPlan" class="planning-graph__changes" aria-label="任务计划变更">
+        <strong>计划 v{{ previousPlan.planVersion }} → v{{ plan.planVersion }}</strong>
         <span>新增 {{ difference.addedNodeIds.length }} · 调整 {{ difference.updatedNodeIds.length }} · 移除 {{ difference.removedNodeIds.length }}</span>
         <span>依赖 +{{ difference.addedEdgeIds.length }} / ~{{ difference.updatedEdgeIds.length }} / −{{ difference.removedEdgeIds.length }}</span>
-        <p v-if="!hasChanges">ACG 规划内容沿用，查看对应的 RGraph 执行展开。</p>
+        <p v-if="!hasChanges">任务计划沿用前一版。</p>
       </section>
       <div class="planning-graph__workspace">
         <div class="planning-graph__canvas">
-          <AcgTopologyGraph v-if="blueprint" :blueprint="blueprint" :difference="difference" title="规划图 ACG" historical workbench overview-on-load
+          <AcgTopologyGraph v-if="blueprint" :blueprint="blueprint" :difference="difference" title="任务计划" historical workbench overview-on-load
             @node-selected="selectedKey = $event" />
         </div>
         <section v-if="selectedTask" class="planning-graph__task" aria-label="规划步骤详情">
@@ -50,11 +50,11 @@
             </div>
           </div>
           <div class="planning-graph__links">
-            <span>对应 RGraph 执行节点</span>
+            <span>对应执行节点</span>
             <button v-for="node in runtimeNodes" :key="node.nodeId" type="button" @click="emit('locate-runtime', node.nodeId)">
               {{ node.name || node.nodeId }} ↗
             </button>
-            <span v-if="!runtimeNodes.length">该版本 RGraph 暂无已关联节点</span>
+            <span v-if="!runtimeNodes.length">该版本暂无已关联的执行节点</span>
           </div>
         </section>
       </div>
@@ -65,12 +65,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import AcgTopologyGraph from '@/components/agentos/AcgTopologyGraph.vue'
-import type { GraphProjection, WorkspaceGraphNode } from '@/services/api/agentos'
+import type { GraphProjection } from '@/services/api/agentos'
 import type { CopilotInitialPlan } from '@/services/api/agentos/api/copilot'
 import { planningGraph } from './planningSnapshots'
+import { graphWithComparison } from './graphVersions'
 import type { GraphDifference } from '@/utils/acgGraphDifference'
 
-const props = defineProps<{ plan: CopilotInitialPlan | null; previousPlan?: CopilotInitialPlan | null; difference?: GraphDifference | null; runId: string | null; graph: GraphProjection | null; graphNodes: WorkspaceGraphNode[]; taskKey?: string | null }>()
+const props = defineProps<{ plan: CopilotInitialPlan | null; previousPlan?: CopilotInitialPlan | null; difference?: GraphDifference | null; runId: string | null; graph: GraphProjection | null; taskKey?: string | null }>()
 const emit = defineEmits<{ 'locate-runtime': [nodeId: string] }>()
 const selectedKey = ref<string | null>(null)
 const tasks = computed(() => new Map(props.plan?.tasks.map(task => [task.key, task])))
@@ -87,19 +88,16 @@ const dependencies = computed(() => relations.value.filter(relation => relation.
 const hasChanges = computed(() => props.difference && Object.values(props.difference).some(ids => ids.length > 0))
 const blueprint = computed<GraphProjection | null>(() => {
   if (!props.plan) return null
-  const current = planningGraph(props.plan)
-  if (!props.difference || !props.previousPlan) return current
-  const before = planningGraph(props.previousPlan)
-  return { ...current,
-    nodes: [...current.nodes, ...before.nodes.filter(node => props.difference!.removedNodeIds.includes(node.nodeId))],
-    edges: [...current.edges, ...before.edges.filter(edge => props.difference!.removedEdgeIds.includes(edge.edgeId))] }
+  const previous = props.difference && props.previousPlan ? planningGraph(props.previousPlan) : null
+  return graphWithComparison(planningGraph(props.plan), previous, props.difference)
 })
 const runtimeNodes = computed(() => {
-  if (!selectedTask.value) return []
-  const key = selectedTask.value.key
-  const canonicalKeys = new Map(props.graphNodes.map(node => [node.acgNodeId, node.semanticTaskKey]))
-  return (props.graph?.nodes || []).filter(node => node.nodeType === 'step'
-    && (node.display?.semanticTaskKey || canonicalKeys.get(node.nodeId)) === key)
+  const graph = props.graph
+  const task = selectedTask.value
+  if (!task || !graph) return []
+  if (graph.taskPlanVersion != null && graph.taskPlanVersion !== props.plan?.planVersion) return []
+  return graph.nodes.filter(node => node.nodeType === 'step'
+    && node.display?.semanticTaskKey === task.key)
 })
 </script>
 
@@ -136,7 +134,7 @@ const runtimeNodes = computed(() => {
 .planning-graph__meta-row > span:first-child { color: var(--wb-text-muted); font-size: 11px; white-space: nowrap; }
 .planning-graph__meta-value { min-width: 0; overflow-wrap: anywhere; color: var(--wb-text-secondary); font-size: 12px; line-height: 1.7; }
 .planning-graph__meta-value code { display: inline-block; padding: 1px 9px; margin: 0 6px 4px 0; border-radius: 8px; color: var(--wb-text-secondary); background: var(--wb-surface-inset); font: 11px/1.7 var(--font-mono, monospace); box-shadow: inset 1px 1px 3px color-mix(in srgb, #000 26%, transparent), inset -1px -1px 3px color-mix(in srgb, #fff 3.5%, transparent); }
-/* RGraph 执行节点链接：凸起药丸，按压下陷 */
+/* 执行节点链接：凸起药丸，按压下陷 */
 .planning-graph__links { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; margin-top: 14px; color: var(--wb-text-muted); font-size: 11px; }
 .planning-graph__links button { max-width: 100%; padding: 4px 12px; border: 0; border-radius: 99px; overflow-wrap: anywhere; color: var(--wb-accent); background: var(--wb-surface-inset); cursor: pointer; font-size: 11.5px; box-shadow: 2px 2px 5px color-mix(in srgb, #000 32%, transparent), -2px -2px 5px color-mix(in srgb, #fff 4.5%, transparent); transition: color 140ms ease, box-shadow 140ms ease; }
 .planning-graph__links button:hover { color: var(--wb-text); }

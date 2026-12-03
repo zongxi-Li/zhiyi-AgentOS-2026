@@ -6,7 +6,7 @@
     <header class="panel-head">
       <div class="head-left">
         <el-icon class="head-icon"><Share /></el-icon>
-        <h4>{{ title || '执行图 RGraph' }}</h4>
+        <h4>{{ title || '执行图' }}</h4>
       </div>
       <div class="head-right">
         <span class="meta" v-if="hasData">{{ stats }}</span>

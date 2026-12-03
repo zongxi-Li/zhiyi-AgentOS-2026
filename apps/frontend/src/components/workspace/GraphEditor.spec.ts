@@ -61,7 +61,7 @@ describe('GraphEditor', () => {
     vi.mocked(agentosApi.getPlanSnapshot).mockResolvedValue({ runId: 'run_1', plan: initialPlan })
     const wrapper = mountEditor({ graph: runtimeGraph, runId: 'run_1', runtimeObservation: observation(observedRun) })
     await flushPromises()
-    expect(wrapper.get('.graph-editor__modes button[aria-pressed="true"]').text()).toBe('规划图 ACG')
+    expect(wrapper.get('.graph-editor__modes button[aria-pressed="true"]').text()).toBe('任务计划')
     expect(agentosApi.getPlanSnapshot).toHaveBeenCalledWith('run_1', null, expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(wrapper.findComponent(topologyStub).props('blueprint').edges).toMatchObject([{ sourceId: 'capacity', targetId: 'report' }])
     expect(wrapper.findComponent(topologyStub).props('stepStates')).toBeUndefined()
@@ -183,6 +183,26 @@ describe('GraphEditor', () => {
     expect(stub.props('stepStates').map((state: { stepId: string; status: string }) => [state.stepId, state.status]))
       .toEqual([['node_1', 'completed'], ['node_2', 'waiting_review']])
     expect(stub.props('completedStepIds')).toEqual(['node_1'])
+  })
+
+  it('waits for the observed graph version before applying persisted node status', async () => {
+    const currentGraph = { ...graph, runId: 'run_1', graphVersion: 2 }
+    const wrapper = mountEditor({ graph: currentGraph, runId: 'run_1', runtimeObservation: observation(observedRun) })
+    await showRuntime(wrapper)
+    const stub = wrapper.findComponent(topologyStub)
+    expect(stub.props('stepStates')).toEqual([])
+
+    await wrapper.setProps({ runtimeObservation: observation({ ...observedRun, graphVersion: 1 }) })
+    expect(stub.props('completedStepIds')).toEqual([])
+
+    await wrapper.setProps({ runtimeObservation: observation({ ...observedRun,
+      executionState: { graphId: 'other_graph', graphVersion: 2 } }) })
+    expect(stub.props('completedStepIds')).toEqual([])
+
+    await wrapper.setProps({ runtimeObservation: observation({ ...observedRun,
+      executionState: { graphId: currentGraph.graphId, graphVersion: 2 } }) })
+    expect(stub.props('completedStepIds')).toEqual(['node_1'])
+    wrapper.unmount()
   })
 
   it('ignores runtime observation of a different run', async () => {

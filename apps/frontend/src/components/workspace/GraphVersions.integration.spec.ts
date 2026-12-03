@@ -109,8 +109,8 @@ const showRuntime = async (state: Awaited<ReturnType<typeof setup>>) => {
 describe('graph version browsing across Explorer and editor', () => {
   it('defaults to the current ACG and keeps a historical ACG paired with its RGraph when locating a node', async () => {
     const state = await setup()
-    expect(state.editor().get('.graph-editor__modes button[aria-pressed="true"]').text()).toBe('规划图 ACG')
-    expect(state.wrapper.find('select').text()).toContain('ACG v2 · RGraph v2')
+    expect(state.editor().get('.graph-editor__modes button[aria-pressed="true"]').text()).toBe('任务计划')
+    expect(state.wrapper.find('select').text()).toContain('计划 v2 · 图 v2')
     expect(state.topology().props('blueprint').nodes.map((node: { nodeId: string }) => node.nodeId))
       .toEqual(['task:read', 'task:review'])
     expect(state.topology().props('stepStates')).toBeUndefined()
@@ -119,7 +119,7 @@ describe('graph version browsing across Explorer and editor', () => {
     expect(agentosApi.getPlanSnapshot).toHaveBeenCalledWith('run', 1, expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(state.topology().props('blueprint').nodes.map((node: { nodeId: string }) => node.nodeId))
       .toEqual(['task:read', 'task:removed'])
-    expect(state.wrapper.find('.version-history-notice').text()).toContain('ACG v1 · RGraph v1')
+    expect(state.wrapper.find('.version-history-notice').text()).toContain('计划 v1 · 图 v1')
     await state.wrapper.find('[data-node="task:removed"]').trigger('click')
     await state.wrapper.find('.planning-graph__links button').trigger('click')
     await settle()

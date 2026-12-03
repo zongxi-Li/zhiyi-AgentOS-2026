@@ -45,7 +45,7 @@ export function usePlanningSnapshots(input: {
     loading.value = false
     if (!input.enabled.value || !runId) return
     if (input.historical.value && input.planVersion.value == null) {
-      error.value = '该 RGraph 版本没有登记对应的 ACG 版本。'
+      error.value = '该执行图版本没有登记对应的计划版本。'
       return
     }
     const local = new AbortController()
@@ -57,7 +57,7 @@ export function usePlanningSnapshots(input: {
       const result = await api.getPlanSnapshot(runId, version, { signal: local.signal })
       if (local.signal.aborted || current !== request) return null
       if (result.runId !== runId || (version != null && result.plan?.planVersion !== version)) {
-        throw new Error('规划版本不匹配')
+        throw new Error('计划版本不匹配')
       }
       cache.set(key, result.plan)
       return result.plan
@@ -72,7 +72,7 @@ export function usePlanningSnapshots(input: {
       previous.value = before
     } catch {
       if (local.signal.aborted || current !== request) return
-      error.value = 'ACG 规划快照读取失败，请重试。'
+      error.value = '任务计划快照读取失败，请重试。'
     } finally {
       if (current === request) loading.value = false
     }

@@ -1,5 +1,8 @@
 import type { AcgStepState } from '@/services/api/agentos'
 
+export const taskPlanVersionLabel = (version?: number | null) => version == null ? '计划版本未登记' : `计划 v${version}`
+export const executionGraphVersionLabel = (version?: number | null) => version == null ? '图版本未登记' : `图 v${version}`
+
 export const normalizeNodeStatus = (value?: string) => {
   const status = String(value || '').toLowerCase()
   return ['model_starting', 'streaming', 'finalizing'].includes(status) ? 'running'

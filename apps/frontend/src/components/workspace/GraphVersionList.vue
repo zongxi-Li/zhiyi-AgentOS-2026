@@ -2,6 +2,7 @@
 import { computed, inject } from 'vue'
 import { RefreshRight, Share } from '@element-plus/icons-vue'
 import { graphVersionKey, graphVersionTime, graphVersionPair, graphVersionsKey } from './graphVersions'
+import { executionGraphVersionLabel, taskPlanVersionLabel } from '@/utils/acgGraphPresentation'
 
 const versions = inject(graphVersionsKey, null)
 const emit = defineEmits<{ openGraph: [] }>()
@@ -29,9 +30,9 @@ const follow = () => { versions?.follow(); emit('openGraph') }
           :title="graphVersionPair(entry)" @click="select(graphVersionKey(entry))">
           <span class="version-row__rail" aria-hidden="true"><el-icon><Share /></el-icon></span>
           <span class="version-row__body">
-            <span class="version-row__heading"><strong>ACG {{ entry.taskPlanVersion == null ? '—' : `v${entry.taskPlanVersion}` }}</strong><span class="version-row__badge" :class="{ 'is-current': entry.current }">{{ entry.current ? '当前' : '历史' }}</span><time>{{ graphVersionTime(entry) }}</time></span>
+            <span class="version-row__heading"><strong>{{ taskPlanVersionLabel(entry.taskPlanVersion) }}</strong><span class="version-row__badge" :class="{ 'is-current': entry.current }">{{ entry.current ? '当前' : '历史' }}</span><time>{{ graphVersionTime(entry) }}</time></span>
             <span class="version-row__details">
-              <span>RGraph v{{ entry.graphVersion }}</span>
+              <span>{{ executionGraphVersionLabel(entry.graphVersion) }}</span>
               <span class="version-row__separator" aria-hidden="true">·</span>
               <span class="version-row__reason">{{ entry.reason || (entry.predecessorBlueprintId ? '执行图修订' : '初始执行图') }}</span>
             </span>

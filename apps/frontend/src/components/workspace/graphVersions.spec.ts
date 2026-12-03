@@ -93,6 +93,22 @@ describe('workspace graph versions', () => {
     scope.stop()
   })
 
+  it('rejects a historical snapshot from another run even when its graph version matches', async () => {
+    const { scope, state, api } = setup()
+    await settle()
+    api.getGraphSnapshot.mockResolvedValueOnce({ ...graph(1), runId: 'other' })
+    state.select('bp1')
+    await settle()
+
+    expect(state.displayGraph.value).toBeNull()
+    expect(state.snapshotError.value).toBeTruthy()
+
+    await state.retrySnapshot()
+    expect(state.displayGraph.value?.graphVersion).toBe(1)
+    expect(state.snapshotError.value).toBe('')
+    scope.stop()
+  })
+
   it('ignores an old selection failure even before its abort watcher runs', async () => {
     const { scope, state, api } = setup()
     await settle()

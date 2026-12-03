@@ -1,22 +1,22 @@
 <template>
   <div v-if="snapshots.loading.value || snapshots.error.value" class="planning-state" role="status">
-    <span>{{ snapshots.error.value || '正在读取 ACG 规划版本…' }}</span>
+    <span>{{ snapshots.error.value || '正在读取任务计划…' }}</span>
     <button v-if="snapshots.error.value" type="button" @click="snapshots.refresh()">重试</button>
   </div>
   <PlanningGraphView v-else :plan="snapshots.plan.value" :previous-plan="snapshots.previous.value"
     :difference="snapshots.difference.value" :run-id="runId" :graph="graph"
-    :graph-nodes="[]" :task-key="taskKey"
+    :task-key="taskKey"
     @locate-runtime="emit('locate-runtime', $event)" />
 </template>
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-import type { GraphProjection, WorkspaceGraphNode } from '@/services/api/agentos'
+import type { GraphProjection } from '@/services/api/agentos'
 import PlanningGraphView from './PlanningGraphView.vue'
 import { graphVersionsKey } from './graphVersions'
 import { usePlanningSnapshots } from './planningSnapshots'
 
-const props = defineProps<{ runId: string | null; graph: GraphProjection | null; graphNodes: WorkspaceGraphNode[]; taskKey?: string | null; initialPlanVersion?: number | null }>()
+const props = defineProps<{ runId: string | null; graph: GraphProjection | null; taskKey?: string | null; initialPlanVersion?: number | null }>()
 const emit = defineEmits<{ 'locate-runtime': [nodeId: string] }>()
 const versions = inject(graphVersionsKey, null)
 const historical = computed(() => versions?.historical.value

@@ -21,7 +21,7 @@ const setup = (initial: GraphVersionEntry | null = current, following = true) =>
     comparing: ref(false),
   }
   const wrapper = mount(PlanningGraphPanel, {
-    props: { runId: 'run', graph, graphNodes: [], initialPlanVersion: 1 },
+    props: { runId: 'run', graph, initialPlanVersion: 1 },
     global: {
       provide: { [graphVersionsKey as symbol]: versions as unknown as GraphVersionsController },
       stubs: { PlanningGraphView: { props: ['plan'], template: '<div class="plan-probe">{{ plan?.planVersion }}</div>' } },
@@ -48,7 +48,7 @@ describe('PlanningGraphPanel version boundaries', () => {
     versions.selectedKey.value = null
     await flushPromises()
     expect(wrapper.find('.plan-probe').exists()).toBe(false)
-    expect(wrapper.get('[role="status"]').text()).toContain('没有登记对应的 ACG 版本')
+    expect(wrapper.get('[role="status"]').text()).toContain('没有登记对应的计划版本')
     expect(agentosApi.getPlanSnapshot).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
@@ -57,7 +57,7 @@ describe('PlanningGraphPanel version boundaries', () => {
     const { wrapper } = setup({ ...current, blueprintId: 'history', graphVersion: 1, taskPlanVersion: null,
       current: false, status: 'historical' }, false)
     await flushPromises()
-    expect(wrapper.get('[role="status"]').text()).toContain('没有登记对应的 ACG 版本')
+    expect(wrapper.get('[role="status"]').text()).toContain('没有登记对应的计划版本')
     expect(wrapper.find('.plan-probe').exists()).toBe(false)
     expect(agentosApi.getPlanSnapshot).not.toHaveBeenCalled()
     wrapper.unmount()

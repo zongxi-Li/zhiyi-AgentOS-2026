@@ -3,13 +3,13 @@
     <header class="graph-editor__overview">
     <GraphVersionToolbar :mode="mode" @locate-node="topology?.focusNode($event)">
     <template #modes><div class="graph-editor__modes" role="group" aria-label="图视图">
-      <button type="button" :aria-pressed="mode === 'plan'" @click="mode = 'plan'">规划图 ACG</button>
-      <button type="button" :aria-pressed="mode === 'runtime'" @click="mode = 'runtime'">执行图 RGraph</button>
+      <button type="button" :aria-pressed="mode === 'plan'" @click="mode = 'plan'">任务计划</button>
+      <button type="button" :aria-pressed="mode === 'runtime'" @click="mode = 'runtime'">执行图</button>
     </div></template>
       <template #heading>
       <div class="graph-editor__title">
         <svg class="graph-editor__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 7 8 5-8 5" stroke="currentColor" stroke-width="1.6"/><circle cx="6" cy="6" r="3" fill="currentColor"/><circle cx="18" cy="12" r="3" fill="currentColor"/><circle cx="6" cy="18" r="3" fill="currentColor"/></svg>
-        <strong>{{ mode === 'plan' ? 'ACG' : 'RGraph' }}</strong>
+        <strong>{{ mode === 'plan' ? '任务计划' : '执行图' }}</strong>
       </div>
       </template>
       <template #status>
@@ -24,7 +24,7 @@
     </header>
     <KeepAlive :max="1"><PlanningGraphPanel v-if="mode === 'plan'" :key="runId || ''" :run-id="runId || null"
       :initial-plan-version="runtimeObservation && runtimeObservation.runId === runId ? runtimeObservation.run?.initialPlan?.planVersion : null"
-      :graph="selectedGraph" :graph-nodes="graphNodes" :task-key="linkedTaskKey || selectedSemanticTaskKey" @locate-runtime="locateFromPlan" /></KeepAlive>
+      :graph="selectedGraph" :task-key="linkedTaskKey || selectedSemanticTaskKey" @locate-runtime="locateFromPlan" /></KeepAlive>
     <div v-if="mode === 'runtime'" class="graph-editor__canvas">
       <AcgTopologyGraph
         v-if="displayGraph"
@@ -55,7 +55,7 @@
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import GraphVersionToolbar from './GraphVersionToolbar.vue'
 import PlanningGraphPanel from './PlanningGraphPanel.vue'
-import { graphVersionsKey } from './graphVersions'
+import { graphVersionsKey, graphWithComparison, runtimeObservationMatchesGraph } from './graphVersions'
 import type { RuntimeEventStore } from '@/workbench/runtime/runtimeEvents'
 import type { RuntimeObservation } from '@/workbench/runtime/observation'
 import { runningRecoveryMessage } from '@/features/workspace/runLifecycle'
@@ -80,27 +80,15 @@ watch(() => props.runId, () => { mode.value = 'plan'; linkedNodeId.value = null;
 const topology = ref<InstanceType<typeof AcgTopologyGraph> | null>(null)
 const historical = computed(() => versions?.historical.value || false)
 const selectedGraph = computed(() => versions ? versions.displayGraph.value : props.graph)
-const displayGraph = computed(() => {
-  const graph = versions ? versions.displayGraph.value : props.graph
-  const diff = versions?.difference.value
-  const before = versions?.previousGraph.value
-  if (!graph || !diff || !before) return graph
-  // Removed structure is visible only as a comparison overlay; it is never persisted or executed.
-  return { ...graph,
-    nodes: [...graph.nodes, ...before.nodes.filter(node => diff.removedNodeIds.includes(node.nodeId))],
-    edges: [...graph.edges, ...before.edges.filter(edge => diff.removedEdgeIds.includes(edge.edgeId))] }
-})
+const displayGraph = computed(() =>
+  graphWithComparison(selectedGraph.value, versions?.previousGraph.value, versions?.difference.value))
 const runtimeMatches = computed(() => !historical.value
-  && (!props.runtimeObservation || props.runtimeObservation.runId === props.runId)
-  && (!props.runtimeObservation?.run?.graphVersion || props.runtimeObservation.run.graphVersion === displayGraph.value?.graphVersion))
+  && runtimeObservationMatchesGraph(selectedGraph.value, props.runId, props.runtimeObservation))
 const runtimePhases = computed(() => runtimeMatches.value && props.runtimeStore?.runId === props.runId
   ? Object.fromEntries(Object.entries(props.runtimeStore?.nodes || {}).map(([id, state]) => [id, state.phase])) : {})
 // SSE 只覆盖本次连接之后的事件（无历史回放），刷新后 runtimeStore 为空。
 // 图节点状态必须回落到 runtimeObservation 轮询的 run.steps 持久投影（StepStatus）。
-const observedRun = computed(() => (
-  runtimeMatches.value && props.runtimeObservation?.run && props.runtimeObservation.runId === props.runId
-    ? props.runtimeObservation.run : null
-))
+const observedRun = computed(() => runtimeMatches.value ? props.runtimeObservation?.run : null)
 const stepStates = computed(() => observedRun.value
   ? stepStatesFromRun(observedRun.value, props.runtimeObservation?.executionTree, props.runtimeObservation?.lifecycles)
   : [])

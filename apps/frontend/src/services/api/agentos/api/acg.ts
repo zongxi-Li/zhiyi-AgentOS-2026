@@ -140,6 +140,16 @@ export const stepStatesFromRun = (
   }, identityNodesByAcgId.get(step.stepId), lifecycles || executionTree?.lifecycles || []))
 }
 
+const readExecutionGraph = async (
+  runId: string,
+  { blueprintId, ...options }: { blueprintId?: string | null; signal?: AbortSignal; timeout?: number }
+): Promise<GraphProjection> => {
+  const response = await agentosRequest.get<GraphProjection>(`${runPath(runId)}/graph`, {
+    ...options, params: blueprintId ? { blueprintId } : undefined
+  })
+  return response.data
+}
+
 export const createAcgApi = (getApi: () => AcgApiDependencies) => ({
   async getGraphVersions(runId: string, options: { signal?: AbortSignal } = {}): Promise<GraphVersionHistory> {
     const response = await agentosRequest.get<GraphVersionHistory>(`${runPath(runId)}/graph/versions`, { ...options, timeout: 60000 })
@@ -151,16 +161,13 @@ export const createAcgApi = (getApi: () => AcgApiDependencies) => ({
     })
     return response.data
   },
-  async getGraphSnapshot(runId: string, blueprintId: string | null, options: { signal?: AbortSignal } = {}): Promise<GraphProjection> {
-    const response = await agentosRequest.get<GraphProjection>(`${runPath(runId)}/graph`, {
-      ...options, timeout: 60000, params: blueprintId ? { blueprintId } : undefined
-    })
-    return response.data
+  getGraphSnapshot(runId: string, blueprintId: string | null, options: { signal?: AbortSignal } = {}): Promise<GraphProjection> {
+    return readExecutionGraph(runId, { ...options, blueprintId, timeout: 60000 })
   },
   async getAcgView(runId: string, options: { signal?: AbortSignal; run?: WorkflowRun | Promise<WorkflowRun> } = {}): Promise<AcgView> {
     const coreRequests = [
       options.run || getApi().getWorkflowRun(runId, options),
-      agentosRequest.get<any>(`${runPath(runId)}/graph`, { signal: options.signal }),
+      readExecutionGraph(runId, { signal: options.signal }),
       agentosRequest.get<any>(`${runPath(runId)}/provenance`, { signal: options.signal }),
       getApi().getWorkflowTrace(runId, options)
     ] as const
@@ -190,7 +197,7 @@ export const createAcgApi = (getApi: () => AcgApiDependencies) => ({
       if (result.status === 'rejected' && axios.isCancel(result.reason)) throw result.reason
     }
     const graph = graphResult.status === 'fulfilled'
-      ? graphResult.value.data
+      ? graphResult.value
       : (run.acgBlueprint || null)
     const provenance = provenanceResult.status === 'fulfilled'
       ? provenanceProjection(provenanceResult.value.data)

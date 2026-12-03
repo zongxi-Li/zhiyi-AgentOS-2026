@@ -19,6 +19,7 @@ export interface AcgEdge {
   display?: GraphDisplay
 }
 export interface GraphProjection {
+  runId?: string
   graphVersion?: number
   taskPlanVersion?: number
   graphId: string

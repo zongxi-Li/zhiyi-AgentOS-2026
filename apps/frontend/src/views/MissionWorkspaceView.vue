@@ -336,7 +336,8 @@ const graphVersions = createGraphVersions(
   // either graph. Refresh history only when graph identity/version advances.
   computed(() => JSON.stringify([
     projection.value?.activeGraph?.graphId, projection.value?.activeGraph?.graphVersion,
-    projection.value?.activeGraph?.taskPlanVersion, runtimeObservation.value?.run?.graphVersion,
+    projection.value?.activeGraph?.taskPlanVersion,
+    runtimeObservation.value?.run?.executionState?.graphVersion ?? runtimeObservation.value?.run?.graphVersion,
     projection.value?.entries.find(entry => entry.kind === 'graph')?.blueprintId,
   ]))
 )

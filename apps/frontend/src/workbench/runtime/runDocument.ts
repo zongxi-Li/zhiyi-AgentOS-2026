@@ -4,6 +4,7 @@ import { projectModelOutput } from './observation'
 import { projectRunProgress, type RunProgressTaskGroup } from './runProgress'
 import type { RuntimeEventStore, NodeRuntimeState } from './runtimeEvents'
 import { isRunDeliverableEntry } from './deliverableIdentity'
+import { executionGraphVersionLabel, taskPlanVersionLabel } from '@/utils/acgGraphPresentation'
 
 export type RunDocumentSymbolType =
   | 'run'
@@ -384,9 +385,9 @@ const acgSymbol = (
     id: `acg:${runId}`,
     type: 'acg',
     status,
-    title: '规划图 ACG',
+    title: '任务计划与执行图',
     subtitle: graph?.taskPlanVersion != null
-      ? `ACG v${graph.taskPlanVersion} · RGraph v${graph.graphVersion || '—'}`
+      ? `${taskPlanVersionLabel(graph.taskPlanVersion)} · ${executionGraphVersionLabel(graph.graphVersion)}`
       : subtitle,
     runId,
     metrics: {

@@ -26,8 +26,8 @@ const changes = computed(() => {
     <div v-if="versions.selected.value" class="version-summary">
       <p :title="versions.selected.value.reason || undefined">{{ versions.selected.value.reason || (versions.previous.value ? '执行图修订' : '初始执行图') }}</p>
       <div class="version-summary__facts"><time>{{ graphVersionTime(versions.selected.value) }}</time>
-        <span v-if="versions.selected.value.inherited.completedStepIds.length">RGraph 复用 {{ versions.selected.value.inherited.completedStepIds.length }} 节点</span>
-        <span v-if="versions.selected.value.patch">RGraph 新增 {{ versions.selected.value.patch.addedNodeIds.length }} 节点</span>
+        <span v-if="versions.selected.value.inherited.completedStepIds.length">继承 {{ versions.selected.value.inherited.completedStepIds.length }} 节点</span>
+        <span v-if="versions.selected.value.patch">新增 {{ versions.selected.value.patch.addedNodeIds.length }} 节点</span>
       </div>
     </div>
       </template>

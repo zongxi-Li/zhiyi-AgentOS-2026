@@ -1,10 +1,13 @@
 import { computed, onScopeDispose, ref, shallowRef, watch, type InjectionKey, type Ref } from 'vue'
 import { agentosApi, type GraphProjection, type GraphVersionEntry, type GraphVersionHistory } from '@/services/api/agentos'
 import type { GraphDifference } from '@/utils/acgGraphDifference'
+import { executionGraphVersionLabel, taskPlanVersionLabel } from '@/utils/acgGraphPresentation'
+import type { RuntimeObservation } from '@/workbench/runtime/observation'
 export type { GraphDifference } from '@/utils/acgGraphDifference'
 
 export const graphVersionKey = (entry: GraphVersionEntry) => entry.blueprintId || `${entry.graphId}:v${entry.graphVersion}`
-export const graphVersionPair = (entry: GraphVersionEntry) => `ACG ${entry.taskPlanVersion == null ? '版本未登记' : `v${entry.taskPlanVersion}`} · RGraph v${entry.graphVersion}`
+export const graphVersionPair = (entry: GraphVersionEntry) =>
+  `${taskPlanVersionLabel(entry.taskPlanVersion)} · ${executionGraphVersionLabel(entry.graphVersion)}`
 export const graphVersionTime = (entry: GraphVersionEntry) => {
   const value = entry.activatedAt || entry.createdAt
   if (!value) return '时间未记录'
@@ -32,6 +35,34 @@ export const compareGraphs = (before: GraphProjection, after: GraphProjection): 
   const edges = compare(before.edges, after.edges, edge => edge.edgeId, edgeContent)
   return { addedNodeIds: nodes.added, updatedNodeIds: nodes.updated, removedNodeIds: nodes.removed,
     addedEdgeIds: edges.added, updatedEdgeIds: edges.updated, removedEdgeIds: edges.removed }
+}
+
+export const graphWithComparison = (
+  graph: GraphProjection | null,
+  previous?: GraphProjection | null,
+  difference?: GraphDifference | null
+): GraphProjection | null => {
+  if (!graph || !previous || !difference) return graph
+  return {
+    ...graph,
+    nodes: [...graph.nodes, ...previous.nodes.filter(node => difference.removedNodeIds.includes(node.nodeId))],
+    edges: [...graph.edges, ...previous.edges.filter(edge => difference.removedEdgeIds.includes(edge.edgeId))]
+  }
+}
+
+export const runtimeObservationMatchesGraph = (
+  graph: GraphProjection | null,
+  runId?: string | null,
+  observation?: RuntimeObservation | null
+): boolean => {
+  if (!graph || !runId || (graph.runId && graph.runId !== runId)) return false
+  if (observation && observation.runId !== runId) return false
+  const run = observation?.run
+  if (run && run.runId !== runId) return false
+  const graphId = run?.executionState?.graphId ?? run?.acgBlueprint?.graphId
+  const graphVersion = run?.executionState?.graphVersion ?? run?.graphVersion ?? run?.acgBlueprint?.graphVersion
+  // Older projections can omit the version on both sides.
+  return (!graphId || graphId === graph.graphId) && graphVersion === graph.graphVersion
 }
 
 type GraphVersionsApi = Pick<typeof agentosApi, 'getGraphVersions' | 'getGraphSnapshot'>
@@ -69,10 +100,14 @@ export const createGraphVersions = (
     return index > 0 ? entries.value[index - 1] : null
   })
   const cached = (entry: GraphVersionEntry | null) => entry ? snapshots.value[graphVersionKey(entry)] || null : null
-  const available = (entry: GraphVersionEntry) => entry.current && liveGraph.value?.graphId === entry.graphId
-    && liveGraph.value.graphVersion === entry.graphVersion ? liveGraph.value : cached(entry)
+  const currentRunGraph = computed(() => {
+    const graph = liveGraph.value
+    return graph && (!graph.runId || graph.runId === runId.value) ? graph : null
+  })
+  const available = (entry: GraphVersionEntry) => entry.current && currentRunGraph.value?.graphId === entry.graphId
+    && currentRunGraph.value.graphVersion === entry.graphVersion ? currentRunGraph.value : cached(entry)
   const displayGraph = computed(() => {
-    if (!selected.value) return following.value ? liveGraph.value : null
+    if (!selected.value) return following.value ? currentRunGraph.value : null
     return available(selected.value)
   })
   const previousGraph = computed(() => cached(previous.value))
@@ -93,7 +128,9 @@ export const createGraphVersions = (
     const graph = await api.getGraphSnapshot(expectedRun, entry.blueprintId, { signal })
     if (!isCurrent()) return
     // A current graph can advance during the request. Never cache it under an older version.
-    if (graph.graphId !== entry.graphId || graph.graphVersion !== entry.graphVersion) throw new Error('图版本已更新，请刷新版本列表')
+    if ((graph.runId && graph.runId !== expectedRun) || graph.graphId !== entry.graphId || graph.graphVersion !== entry.graphVersion) {
+      throw new Error('执行图快照与所选 Run 或图版本不匹配')
+    }
     const { workspaceReview: _currentReview, ...snapshot } = graph
     snapshots.value = { ...snapshots.value, [key]: snapshot }
   }

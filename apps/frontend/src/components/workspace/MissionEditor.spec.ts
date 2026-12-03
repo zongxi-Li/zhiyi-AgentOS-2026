@@ -119,14 +119,14 @@ describe('MissionEditor', () => {
     expect(editor.contentDOM.getAttribute('contenteditable')).toBe('false')
     expect(wrapper.find('.cm-gutters').exists()).toBe(true)
     expect(wrapper.text()).toContain('只读')
-    expect(wrapper.text()).toContain('ACG v1')
+    expect(wrapper.text()).toContain('计划 v1')
     await wrapper.setProps({ projection: { ...value,
       activeGraph: { ...value.activeGraph!, graphVersion: 3, taskPlanVersion: 2 },
       entries: [entry('# 新计划正文')]
     } })
     expect(editor.state.doc.toString()).toBe('# 新计划正文')
-    expect(wrapper.text()).toContain('ACG v2')
-    expect(wrapper.text()).toContain('RGraph v3')
+    expect(wrapper.text()).toContain('计划 v2')
+    expect(wrapper.text()).toContain('图 v3')
     await modeButtons(wrapper).at(1)!.trigger('click')
     expect(wrapper.get('.editor-document__body h1').text()).toBe('新计划正文')
     wrapper.unmount()
@@ -139,8 +139,8 @@ describe('MissionEditor', () => {
     value.activeGraph = { graphId: 'g', nodes: [], edges: [], graphVersion: 5, taskPlanVersion: 4 }
     const wrapper = mount(MissionEditor, { props: { projection: value, entry: entry('# 生效计划') },
       global: { provide: { [graphVersionsKey as symbol]: { historical, selected } as unknown as GraphVersionsController } } })
-    expect(wrapper.text()).toContain('正在查看 ACG v1 · RGraph v2 历史图')
-    expect(wrapper.text()).toContain('生效计划 ACG v4')
+    expect(wrapper.text()).toContain('正在查看 计划 v1 · 图 v2 历史图')
+    expect(wrapper.text()).toContain('生效的计划 v4')
     historical.value = false
     await nextTick()
     expect(wrapper.text()).not.toContain('正在查看')

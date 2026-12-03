@@ -176,6 +176,8 @@ export interface WorkflowRun {
   error?: { code?: string } | null
   failureCode?: string | null
   executionState?: {
+    graphId?: string
+    graphVersion?: number
     reviewPayload?: WorkflowRun['review']
     planningCommitRequired?: boolean
     bindingRequirements?: Record<string, { requiredCapabilities?: string[]; preferences?: { agentRole?: string } }>

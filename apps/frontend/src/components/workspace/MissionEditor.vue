@@ -24,8 +24,8 @@
 
     <section class="mission-editor__versions" aria-label="文档版本归属">
       <span>所选 Run：<code>{{ projection.activeRun?.runId || '尚未创建' }}</code></span>
-      <span>生效计划：{{ planLabel }}</span>
-      <span>执行图：{{ graphLabel }}</span>
+      <span>生效的{{ planLabel }}</span>
+      <span>执行{{ graphLabel }}</span>
       <span v-if="projection.missionSemanticView">目标 revision {{ projection.missionSemanticView.missionRevision }}</span>
       <p v-if="planUnavailable" role="status">计划快照不可用，正文中的步骤不能视为已核验的生效计划。</p>
       <p v-if="historicalNotice" role="status">{{ historicalNotice }}</p>
@@ -80,6 +80,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
 import { graphVersionsKey, graphVersionPair } from './graphVersions'
+import { executionGraphVersionLabel, taskPlanVersionLabel } from '@/utils/acgGraphPresentation'
 import MissionRevisionNotice from './MissionRevisionNotice.vue'
 import MissionMarkdownEditor from './MissionMarkdownEditor.vue'
 import { agentosApi, type MissionSemanticEditRequest } from '@/services/api/agentos'
@@ -150,12 +151,10 @@ const sourceContent = computed(() => props.projection.entries.some(entry => entr
 const previewContent = computed(() => renderMarkdown(sourceContent.value))
 const graphVersions = inject(graphVersionsKey, null)
 const planUnavailable = computed(() => props.projection.diagnostics.some(item => item.code === 'PLAN_SNAPSHOT_UNRESOLVED'))
-const planLabel = computed(() => planUnavailable.value || props.projection.activeGraph?.taskPlanVersion == null
-  ? '版本未登记' : `ACG v${props.projection.activeGraph.taskPlanVersion}`)
-const graphLabel = computed(() => props.projection.activeGraph?.graphVersion == null
-  ? '版本未登记' : `RGraph v${props.projection.activeGraph.graphVersion}`)
+const planLabel = computed(() => taskPlanVersionLabel(planUnavailable.value ? null : props.projection.activeGraph?.taskPlanVersion))
+const graphLabel = computed(() => executionGraphVersionLabel(props.projection.activeGraph?.graphVersion))
 const historicalNotice = computed(() => graphVersions?.historical.value && graphVersions.selected.value
-  ? `正在查看 ${graphVersionPair(graphVersions.selected.value)} 历史图；mission.md 仍展示所选 Run 的生效计划 ${planLabel.value}。`
+  ? `正在查看 ${graphVersionPair(graphVersions.selected.value)} 历史图；mission.md 仍展示所选 Run 生效的${planLabel.value}。`
   : '')
 
 const formatBytes = (bytes: number) => bytes < 1024

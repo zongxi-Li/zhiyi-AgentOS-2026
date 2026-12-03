@@ -183,7 +183,7 @@ describe('RunProgressEditor', () => {
     expect(wrapper.text()).not.toContain('正在理解')
     // 完成后组收起，digest 汇总真实计数
     expect(wrapper.text()).toContain('Task Plan · 6 Tasks · 8 Dependencies')
-    expect(wrapper.text()).toContain('ACG')
+    expect(wrapper.text()).toContain('任务计划与执行图')
     expect(wrapper.text()).toContain('5 nodes')
     expect(wrapper.text()).toContain('11 edges')
   })
@@ -494,7 +494,7 @@ describe('RunProgressEditor', () => {
 
     const acg = wrapper.get('[data-symbol-type="acg"]')
     await acg.find('.run-symbol__main').trigger('click')
-    expect(wrapper.get('.run-progress__graph-modes button[aria-pressed="true"]').text()).toBe('规划图 ACG')
+    expect(wrapper.get('.run-progress__graph-modes button[aria-pressed="true"]').text()).toBe('任务计划')
     await wrapper.findAll('.run-progress__graph-modes button')[1].trigger('click')
     expect(wrapper.find('[data-testid="acg-preview"]').exists()).toBe(true)
     expect(wrapper.find('.run-progress-result__action').exists()).toBe(false)
@@ -516,8 +516,12 @@ describe('RunProgressEditor', () => {
         { stepId: 'node_a', name: '需求分析', agentName: 'agent.a', status: 'completed' },
         { stepId: 'node_b', name: '架构设计', agentName: 'agent.b', status: 'waiting_review' }
       ],
-      completedStepIds: ['node_a'], activeStepIds: ['node_b'] }
-    const wrapper = mountEditor({ runtimeObservation: value })
+      completedStepIds: ['node_a'], activeStepIds: ['node_b'],
+      executionState: { graphId: 'graph_1', graphVersion: 2 } }
+    const wrapper = mountEditor({
+      runtimeObservation: value,
+      projection: projection({ activeGraph: { graphId: 'graph_1', graphVersion: 2, nodes: [], edges: [] } })
+    })
 
     const acg = wrapper.get('[data-symbol-type="acg"]')
     await acg.find('.run-symbol__main').trigger('click')
@@ -526,6 +530,12 @@ describe('RunProgressEditor', () => {
     expect(stub.props('stepStates').map((state: { stepId: string; status: string }) => [state.stepId, state.status]))
       .toEqual([['node_a', 'completed'], ['node_b', 'waiting_review']])
     expect(stub.props('completedStepIds')).toEqual(['node_a'])
+
+    await wrapper.setProps({ runtimeObservation: { ...value,
+      run: { ...value.run, executionState: { graphId: 'graph_1', graphVersion: 1 } } } })
+    expect(stub.props('stepStates')).toEqual([])
+    expect(stub.props('completedStepIds')).toEqual([])
+    wrapper.unmount()
   })
 
   it('renders legacy planningProgress events with engineering wording', () => {
@@ -567,7 +577,7 @@ describe('RunProgressEditor', () => {
     expect(wrapper.get('[data-testid="planner-live-output"]').text()).toContain('draft')
     expect(wrapper.text()).toContain('1 chunks')
     const acg = wrapper.get('[data-symbol-type="acg"]')
-    expect(acg.text()).toContain('ACG')
+    expect(acg.text()).toContain('任务计划与执行图')
     await acg.find('.run-symbol__main').trigger('click')
     expect(wrapper.find('[data-symbol-type="acg-node"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="planner-growing-graph"]').exists()).toBe(false)

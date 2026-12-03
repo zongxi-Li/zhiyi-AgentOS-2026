@@ -86,13 +86,13 @@
               ></div>
               <div v-if="column.graph" class="run-progress__graph-preview">
                 <div class="run-progress__graph-modes" role="group" aria-label="图视图">
-                  <button type="button" :aria-pressed="graphMode === 'plan'" @click="graphMode = 'plan'">规划图 ACG</button>
-                  <button type="button" :aria-pressed="graphMode === 'runtime'" @click="graphMode = 'runtime'">执行图 RGraph</button>
+                  <button type="button" :aria-pressed="graphMode === 'plan'" @click="graphMode = 'plan'">任务计划</button>
+                  <button type="button" :aria-pressed="graphMode === 'runtime'" @click="graphMode = 'runtime'">执行图</button>
                 </div>
                 <GraphVersionToolbar :mode="graphMode" @locate-node="locateRuntimeFromPlan" />
                 <KeepAlive :max="1"><PlanningGraphPanel v-if="graphMode === 'plan'" :key="resolvedRunId || ''"
                   :initial-plan-version="graphObservedRun?.initialPlan?.planVersion"
-                  :run-id="resolvedRunId" :graph="selectedRuntimeGraph" :graph-nodes="graphNodes"
+                  :run-id="resolvedRunId" :graph="selectedRuntimeGraph"
                   :task-key="selectedSemanticTaskKey" @locate-runtime="locateRuntimeFromPlan" /></KeepAlive>
                 <AcgTopologyGraph
                   v-if="graphMode === 'runtime'"
@@ -207,7 +207,7 @@ import type { RuntimeEventStore } from '@/workbench/runtime/runtimeEvents'
 import AcgTopologyGraph from '@/components/agentos/AcgTopologyGraph.vue'
 import PlanningGraphPanel from './PlanningGraphPanel.vue'
 import GraphVersionToolbar from './GraphVersionToolbar.vue'
-import { graphVersionsKey } from './graphVersions'
+import { graphVersionsKey, graphWithComparison, runtimeObservationMatchesGraph } from './graphVersions'
 import IntentProfileArtifact from './IntentProfileArtifact.vue'
 import PlanningStageArtifact from './PlanningStageArtifact.vue'
 import RunBreadcrumb from './RunBreadcrumb.vue'
@@ -232,15 +232,8 @@ const props = defineProps<{
 const graphVersions = inject(graphVersionsKey, null)
 const selectedRuntimeGraph = computed(() => graphVersions ? graphVersions.displayGraph.value : props.projection.activeGraph || null)
 const historicalGraph = computed(() => graphVersions?.historical.value || false)
-const displayRuntimeGraph = computed(() => {
-  const graph = selectedRuntimeGraph.value
-  const before = graphVersions?.previousGraph.value
-  const diff = graphVersions?.difference.value
-  if (!graph || !before || !diff) return graph
-  return { ...graph,
-    nodes: [...graph.nodes, ...before.nodes.filter(node => diff.removedNodeIds.includes(node.nodeId))],
-    edges: [...graph.edges, ...before.edges.filter(edge => diff.removedEdgeIds.includes(edge.edgeId))] }
-})
+const displayRuntimeGraph = computed(() =>
+  graphWithComparison(selectedRuntimeGraph.value, graphVersions?.previousGraph.value, graphVersions?.difference.value))
 
 const emit = defineEmits<{
   selectSemanticTask: [semanticTaskKey: string | null]
@@ -518,9 +511,9 @@ const handleDetailResizeKeydown = (event: KeyboardEvent) => {
   const currentWidth = detailColumnWidth.value || column?.getBoundingClientRect().width || 480
   detailColumnWidth.value = clampDetailColumnWidth(currentWidth + (event.key === 'ArrowLeft' ? 24 : -24))
 }
-const graphRuntimePhases = computed(() => Object.fromEntries(
-  Object.entries(props.runtimeStore?.nodes || {}).map(([nodeId, state]) => [nodeId, state.phase])
-))
+const graphRuntimePhases = computed(() => props.runtimeStore?.runId === resolvedRunId.value
+  ? Object.fromEntries(Object.entries(props.runtimeStore?.nodes || {}).map(([nodeId, state]) => [nodeId, state.phase]))
+  : {})
 const workNode = (symbol: RunDocumentSymbol) => {
   if (!props.runtimeStore || props.runtimeStore.runId !== resolvedRunId.value || !symbol.graphNodeId || ['completed', 'failed', 'cancelled', 'superseded'].includes(runStatus.value || '')) return null
   const node = props.runtimeStore.nodes[symbol.graphNodeId]
@@ -533,8 +526,8 @@ const workObjective = (symbol: RunDocumentSymbol) => props.projection.entries.fi
 const graphObservedRun = computed(() => (
   props.runtimeObservation?.runId === resolvedRunId.value ? props.runtimeObservation.run : null
 ))
-const graphObservationMatches = computed(() => !historicalGraph.value && (!graphObservedRun.value?.graphVersion
-  || graphObservedRun.value.graphVersion === selectedRuntimeGraph.value?.graphVersion))
+const graphObservationMatches = computed(() => !historicalGraph.value
+  && runtimeObservationMatchesGraph(selectedRuntimeGraph.value, resolvedRunId.value, props.runtimeObservation))
 const graphStepStates = computed(() => graphObservedRun.value && graphObservationMatches.value
   ? stepStatesFromRun(graphObservedRun.value, props.runtimeObservation?.executionTree, props.runtimeObservation?.lifecycles)
   : [])
