@@ -12,7 +12,7 @@ export function mergeResponseTimings(target, source) {
   for (const key of ['gatewayPrepareMs', 'contextPreparationMs', 'providerHeadersMs', 'providerFirstByteMs',
     'providerConnectMs', 'providerTlsMs', 'providerUploadMs', 'providerHeaderWaitMs', 'firstReasoningMs', 'firstContentMs',
     'profileResolveMs', 'catalogBuildMs', 'journalOpenMs', 'journalReadMs', 'agentBuildMs', 'providerAdapterMs', 'httpClientBuildMs', 'agentConstructionMs',
-    'contextMeasureMs', 'contextProjectionMs', 'contextSummaryMs',
+    'contextMeasureMs', 'contextProjectionMs', 'contextSummaryMs', 'inputFilterBuildMs', 'sdkRunnerBuildMs',
     'sdkRequestBuildMs', 'firstProviderHeadersMs', 'firstProviderFirstByteMs', 'browserFirstReceiveMs', 'browserFirstFrameMs']) {
     if (typeof source[key] === 'number' && Number.isFinite(source[key]) && source[key] >= 0) target[key] = source[key];
   }

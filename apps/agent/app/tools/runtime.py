@@ -536,6 +536,12 @@ class AgentsToolRuntime:
         }
 
     async def warmup(self) -> dict[str, Any]:
+        from app.llm.sdk_setup import warmup_sdk_definitions
+        from app.llm.tls_context import verified_context
+        await asyncio.gather(
+            asyncio.to_thread(verified_context),
+            asyncio.to_thread(warmup_sdk_definitions),
+        )
         return await self.catalog.warmup()
 
     def _context(
@@ -956,6 +962,7 @@ class AgentsToolRuntime:
             _session.on_progress = report_progress
         emitted_content = False
         compaction_options = {}
+        filter_started = time.perf_counter()
         try:
             compaction_options = self._compaction_options(
                 enabled=oscode_context_compaction, agent=agent, context=context,
@@ -964,7 +971,9 @@ class AgentsToolRuntime:
         except Exception:
             await client.close()
             raise
+        response_timings['inputFilterBuildMs'] = round((time.perf_counter() - filter_started) * 1000)
         projection = compaction_options.get('call_model_input_filter')
+        runner_started = time.perf_counter()
         result = stream_sdk_agent(
             agent,
             text if _session else self._input(text, history),
@@ -978,6 +987,7 @@ class AgentsToolRuntime:
                 **compaction_options,
             ),
         )
+        response_timings['sdkRunnerBuildMs'] = round((time.perf_counter() - runner_started) * 1000)
         stream_iterator = result.stream_events().__aiter__()
         stream_task = asyncio.create_task(stream_iterator.__anext__())
         permission_queue = context.permission_event_queue

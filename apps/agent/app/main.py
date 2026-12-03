@@ -23,6 +23,7 @@ from app.execution import (
     build_model_setup,
 )
 from app.lifespan import build_lifespan
+from app.llm.sdk_setup import configure_sdk_tracing
 from app.tools import configure_chat_tool_runtime, get_tool_runtime
 from app.config import settings
 from app.security.internal_auth import (
@@ -37,6 +38,7 @@ from app.middleware.errorhandler import (
 
 # 设置日志 - 统一使用INFO级别
 logger = setup_logger(level=logging.INFO)
+configure_sdk_tracing()
 configure_model_adapter()
 configure_tool_adapter()
 runtime = build_default_runtime()

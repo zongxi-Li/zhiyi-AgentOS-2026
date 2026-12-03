@@ -1390,9 +1390,10 @@ const workingSetUsage = computed(() => {
 const responseTimingRows = computed(() => {
   const message = latestAssistantMessage.value
   const timings = message?.responseTimings || {}
-  const labels = {gatewayPrepareMs:'网关准备',contextPreparationMs:'本地上下文准备',providerHeadersMs:'供应商响应头（最近请求）',
+  const labels = {gatewayPrepareMs:'网关准备',contextPreparationMs:'本地请求准备',providerHeadersMs:'供应商响应头（最近请求）',
     profileResolveMs:'配置解析',journalOpenMs:'协议库打开',journalReadMs:'投影及增量日志读取',agentBuildMs:'Agent 与 HTTP 客户端构建',
     catalogBuildMs:'工具目录准备',providerAdapterMs:'模型参数解析',httpClientBuildMs:'HTTP 客户端构建',agentConstructionMs:'Agent 与工具 schema 构建',
+    inputFilterBuildMs:'上下文过滤器构建',sdkRunnerBuildMs:'SDK 执行器初始化',
     contextMeasureMs:'工作输入测量',contextProjectionMs:'工作输入整理',contextSummaryMs:'摘要调用',sdkRequestBuildMs:'SDK 请求构建（最近请求）',
     firstProviderHeadersMs:'供应商响应头（首次请求）',firstProviderFirstByteMs:'供应商首字节（首次请求）',
     browserFirstReceiveMs:'浏览器首段接收（本轮）',browserFirstFrameMs:'首段 DOM 提交及帧回调（本轮）',

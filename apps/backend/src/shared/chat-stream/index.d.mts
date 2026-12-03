@@ -23,6 +23,8 @@ export interface ResponseTimings {
   journalOpenMs?: number;
   journalReadMs?: number;
   agentBuildMs?: number;
+  inputFilterBuildMs?: number;
+  sdkRunnerBuildMs?: number;
   contextMeasureMs?: number;
   contextProjectionMs?: number;
   contextSummaryMs?: number;

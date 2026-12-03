@@ -239,6 +239,8 @@ async def test_runtime_forwards_model_phase_and_provider_activity_in_sequence(mo
     assert names.index('model_phase') < names.index('content_delta')
     assert names[-1] == 'done'
     usage = next(event.data for event in events if event.event.value == 'usage')
+    assert usage['responseTimings']['inputFilterBuildMs'] >= 0
+    assert usage['responseTimings']['sdkRunnerBuildMs'] >= 0
     assert usage['cacheUsageAvailable'] is False
     assert 'cached_tokens' not in usage
     assert [event.sequence for event in events] == sorted({event.sequence for event in events})

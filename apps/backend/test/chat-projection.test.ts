@@ -3,6 +3,15 @@ import { applyTranscript, restoreTranscript, createStreamBatcher, type Transcrip
 import { StreamCapture } from '../src/chatCapture.js';
 
 describe('shared chat projection', () => {
+  it('retains local filter and SDK initialization timings in history', () => {
+    const capture = new StreamCapture();
+    capture.apply({event:'model_context', data:{
+      responseTimings:{inputFilterBuildMs:3, sdkRunnerBuildMs:4},
+    }});
+    expect(capture.metadata()).toMatchObject({
+      responseTimings:{inputFilterBuildMs:3, sdkRunnerBuildMs:4},
+    });
+  });
   it('preserves the authoritative watermark through failure and a newer compact boundary', () => {
     const capture = new StreamCapture();
     capture.apply({event:'model_context',data:{contextUsage:{usedTokens:205000,maxTokens:1000000,measurement:'provider',source:'model'}}});
