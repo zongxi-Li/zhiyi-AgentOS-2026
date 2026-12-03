@@ -127,6 +127,7 @@ declare module 'vue' {
     ModelRuntimeControls: typeof import('./src/components/ModelRuntimeControls.vue')['default']
     NativeWorkspacePicker: typeof import('./src/components/platform/NativeWorkspacePicker.vue')['default']
     NeuGearKnob: typeof import('./src/components/common/NeuGearKnob.vue')['default']
+    OScodeInbox: typeof import('./src/components/OScodeInbox.vue')['default']
     PermissionSelector: typeof import('./src/components/PermissionSelector.vue')['default']
     PlanningGraphPanel: typeof import('./src/components/workspace/PlanningGraphPanel.vue')['default']
     PlanningGraphView: typeof import('./src/components/workspace/PlanningGraphView.vue')['default']

@@ -748,6 +748,9 @@ class AgentsToolRuntime:
         if isinstance(agent.model, ObservableChatModel):
             agent.model.on_usage = projection.record_usage
             agent.model.on_response = projection.record_response
+        if session and context.request_id and getattr(context.catalog._local_runtime_executor if isinstance(context.catalog, ChatToolCatalog) else None, 'workspace_binding', None):
+            from app.llm.inbox.runtime import InboxInputFilter
+            projection = InboxInputFilter(projection, context, session)
         return {"call_model_input_filter": projection}
 
     async def run(self, text, **kwargs):
@@ -843,6 +846,7 @@ class AgentsToolRuntime:
         finally:
             projection = compaction_options.get("call_model_input_filter")
             if projection is not None:
+                projection.interrupted = 'result' not in locals()
                 await projection.close()
             await client.close()
 
@@ -919,6 +923,7 @@ class AgentsToolRuntime:
         _session=None,
         _started_at=None,
         _preparation_timings=None,
+        _expected_workspace=None,
     ) -> AsyncIterator[ChatStreamEvent]:
         started_at = _started_at if _started_at is not None else time.perf_counter()
         response_timings = dict(_preparation_timings or {})
@@ -934,7 +939,11 @@ class AgentsToolRuntime:
             request_id=request_id,
             permission_event_queue=permission_queue,
         )
+        if _expected_workspace is not None and context.catalog._binding() != _expected_workspace:
+            raise PermissionError('INBOX_WORKSPACE_CHANGED')
         context.protocol_session = _session
+        if hasattr(context.catalog, 'prepare_session'):
+            await context.catalog.prepare_session(_session)
         agent, client, metadata = self._build_agent(
             context,
             model=model,
@@ -1240,6 +1249,7 @@ class AgentsToolRuntime:
                 await permission_service.cancel_session(context.session_id)
             projection = compaction_options.get("call_model_input_filter")
             if projection is not None:
+                projection.interrupted = not stream_done
                 await projection.close()
             await client.close()
 

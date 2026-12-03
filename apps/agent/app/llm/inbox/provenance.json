@@ -1,0 +1,21 @@
+{
+  "migrationKind": "Python algorithm adaptation and independently written contract tests; no verbatim upstream implementation copied",
+  "sources": [
+    {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "841f76d3c51966375ebed9b25512ebce4ac02079",
+      "license": "MIT",
+      "paths": ["packages/core/agent-loop/src/inbox.ts", "packages/core/agent-loop/tests/inbox-settlement.spec.ts"],
+      "adopted": ["next-step versus next-turn", "claim separated from delivery", "retained claims on interruption"],
+      "adaptation": "Existing OScode SQLite transactions replace DSH Session event projection; no Cordis or AgentLoop dependency"
+    },
+    {
+      "repository": "https://github.com/zai-org/ZCode",
+      "commit": "a4b4445141eb7d3b3e99eada9292775383bfc44e",
+      "license": "Apache-2.0",
+      "paths": ["docs/ui/chat-message-queue.md", "apps/zcode-cli/packages/bootstrap/src/zcode-protocol-v4/command-inbox.ts", "apps/zcode-cli/packages/bootstrap/tests/command-inbox.test.ts"],
+      "adopted": ["idempotent command admission", "revision guarded removal", "server authoritative queue", "held queue after stop"],
+      "adaptation": "Conversation scope and frozen workspace binding replace ZCode session and CLI protocol identities"
+    }
+  ]
+}

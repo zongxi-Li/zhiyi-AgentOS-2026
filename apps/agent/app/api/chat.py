@@ -35,6 +35,8 @@ from app.tools.permissions import (
 router = APIRouter()
 
 router.include_router(compaction_router)
+from app.api.chat_inbox import router as inbox_router
+router.include_router(inbox_router)
 
 # 依赖注入AI服务
 ai_service = AIService()
@@ -53,6 +55,8 @@ class ChatRequest(BaseModel):
     reasoning_effort: Optional[str] = None
     tool_mode: Literal["auto", "disabled"] = "auto"
     approval_mode: ChatApprovalMode = "ask"
+    inbox_workspace: dict | None = None
+    inbox_profile: str | None = None
 
     def resolved_thinking_mode(self) -> str:
         if self.thinking_mode:
@@ -384,6 +388,19 @@ async def chat_text_stream(chat_request: ChatRequest, http_request: Request):
         preparation_started = time.perf_counter()
         request_id = f"chat_{uuid4().hex}"
         session_id = chat_request.context_id or request_id
+        if chat_request.inbox_profile:
+            from app.llm.profiles import get_profile_store
+            if chat_request.inbox_profile == 'environment':
+                model, base, key = resolve_system_runtime_config(chat_request.model or '')
+            else:
+                profile = next((item for item in get_profile_store().list_profiles()
+                    if 'stored:' + item.name == chat_request.inbox_profile and item.is_usable()), None)
+                if profile is None:
+                    raise ValueError('INBOX_MODEL_PROFILE_UNAVAILABLE')
+                model, base, key = chat_request.model or profile.model, profile.base_url, profile.resolved_api_key()
+            if base.rstrip('/') != (chat_request.base_url or '').rstrip('/'):
+                raise ValueError('INBOX_MODEL_PROFILE_CHANGED')
+            chat_request.model, chat_request.base_url, chat_request.api_key = model, base, key
         if chat_request.model and not chat_request.base_url and not chat_request.api_key:
             chat_request.model, chat_request.base_url, chat_request.api_key = resolve_system_runtime_config(chat_request.model)
         config_resolved = time.perf_counter()
@@ -401,6 +418,7 @@ async def chat_text_stream(chat_request: ChatRequest, http_request: Request):
             session_id=session_id,
             approval_mode=chat_request.approval_mode,
             context_projection=chat_request.context_projection,
+            _expected_workspace=chat_request.inbox_workspace,
             _started_at=preparation_started,
             _preparation_timings={'profileResolveMs': round((config_resolved - preparation_started) * 1000),
                 'catalogBuildMs': round((time.perf_counter() - config_resolved) * 1000)},

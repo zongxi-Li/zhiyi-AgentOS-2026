@@ -18,7 +18,8 @@ const frame = (event: StreamEvent) => `id: ${event.sequence ?? 0}\nevent: ${even
 export class ChatExecutions {
   private readonly active = new Map<string, Active>();
   constructor(private readonly db: Database, private readonly gateway: PythonGateway, private readonly config: ChatConfig,
-    private readonly beginActivity: () => () => void = () => () => undefined) {}
+    private readonly beginActivity: () => () => void = () => () => undefined,
+    private readonly settled?: (prepared: PreparedChat, identity: Readonly<LocalIdentity>, completed: boolean) => Promise<void>) {}
 
   async recoverInterrupted() {
     // The local service has a single lifecycle owner. A process restart cannot prove tool outcomes.
@@ -51,7 +52,10 @@ export class ChatExecutions {
     active.emitter.setMaxListeners(0);
     this.active.set(id, active);
     const release = this.beginActivity();
-    active.task = this.run(active, identity).finally(() => {
+    active.task = this.run(active, identity).then(async () => {
+      try { await this.settled?.(prepared, identity, active.capture.completed); }
+      catch { console.error('CHAT_INBOX_SETTLEMENT_PENDING'); }
+    }).finally(() => {
       release();
       active.done = true;
       active.emitter.emit('change');

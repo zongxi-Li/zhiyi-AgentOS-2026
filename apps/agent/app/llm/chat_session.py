@@ -233,6 +233,11 @@ def forget_chat_sessions(context_id):
     with sqlite3.connect(path) as connection:
         connection.execute('DELETE FROM agent_messages WHERE session_id LIKE ?', (scope + ':%',))
         connection.execute('DELETE FROM agent_sessions WHERE session_id LIKE ?', (scope + ':%',))
+        if connection.execute("SELECT 1 FROM sqlite_master WHERE name='oscode_operations'").fetchone():
+            connection.execute('DELETE FROM oscode_operations WHERE route LIKE ?', (scope + ':%',))
+        if connection.execute("SELECT 1 FROM sqlite_master WHERE name='oscode_inbox'").fetchone():
+            connection.execute('DELETE FROM oscode_inbox WHERE scope=?', (scope,))
+            connection.execute('DELETE FROM oscode_inbox_state WHERE scope=?', (scope,))
         if connection.execute("SELECT 1 FROM sqlite_master WHERE name='oscode_context_projections'").fetchone():
             connection.execute('DELETE FROM oscode_context_projections WHERE session_id LIKE ?', (scope + ':%',))
 

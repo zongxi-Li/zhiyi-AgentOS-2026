@@ -214,3 +214,18 @@ async def test_next_user_turn_restores_tool_result_after_interruption_without_re
     assert 0 <= timings['contextPreparationMs'] <= timings['firstContentMs'] <= usage['latencyMs']
     assert 0 <= timings['providerHeadersMs'] <= timings['providerFirstByteMs']
     assert all(e.data['delta'] for e in events if e.event.value == 'content_delta')
+
+@pytest.mark.asyncio
+async def test_forgetting_conversation_removes_its_inbox_only(journal):
+    from app.llm.inbox.store import ConversationInbox
+    async with session() as active:
+        await active.add_items([{'role': 'user', 'content': 'hello'}])
+        inbox = ConversationInbox(chat_session.APP_DATA_DIR / 'oscode_sessions.sqlite3')
+        inbox.initialize()
+        scope = chat_session.conversation_scope('conversation')
+        workspace = {'workspaceId': 'a', 'rootIdentity': 'root'}
+        inbox.submit(scope, 'command', delivery='next-turn', text='work', workspace=workspace)
+        inbox.submit('another-scope', 'command', delivery='next-turn', text='other work', workspace=workspace)
+    chat_session.forget_chat_sessions('conversation')
+    assert inbox.snapshot(scope)['items'] == []
+    assert len(inbox.snapshot('another-scope')['items']) == 1

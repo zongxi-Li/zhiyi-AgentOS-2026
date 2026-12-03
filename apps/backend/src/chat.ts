@@ -8,6 +8,7 @@ import { clearChatSession } from './chatSession.js';
 import { GatewayError, type PythonGateway } from './gateway.js';
 import { StreamCapture } from './chatCapture.js';
 export { StreamCapture } from './chatCapture.js';
+import type { LocalIdentity } from './identity.js';
 import { ChatExecutions } from './chatExecutions.js';
 
 export interface PreparedChat {
@@ -17,7 +18,7 @@ export interface PreparedChat {
 }
 export interface ChatConfig { streamIdleTimeoutMs?: number; streamMaxDurationMs?: number }
 
-export async function prepareChat(db: Database, actorId: string, input: unknown, persistent = false): Promise<PreparedChat> {
+export async function prepareChat(db: Database, actorId: string, input: unknown, persistent = false, queuedGuideId?: string): Promise<PreparedChat> {
   const data = objectValue(input);
   const text = textValue(data.text ?? data.message, 1000000, true)!;
   const contextId = textValue(data.context_id ?? data.contextId, 100);
@@ -76,7 +77,10 @@ export async function prepareChat(db: Database, actorId: string, input: unknown,
       AND metadata->>'chatExecutionState'='running' LIMIT 1`, [conversation.id])).rowCount) {
       throw new HttpError(409, 'CHAT_SESSION_BUSY', '这个对话仍在回复，请先停止生成再继续');
     }
-    const userMessage = await saveMessage(client, conversation.id, actorId, 'USER', text, null, fileUrl);
+    const priorGuide = queuedGuideId ? (await client.query<MessageRow>(
+      `SELECT * FROM messages WHERE conversation_id=$1 AND metadata->>'inboxCommandId'=$2`,
+      [conversation.id, queuedGuideId])).rows[0] : undefined;
+    const userMessage = priorGuide ?? await saveMessage(client, conversation.id, actorId, 'USER', text, null, fileUrl);
     body.context_id = conversation.context_id;
     if (!persistent) return { conversationId: conversation.id, contextId: conversation.context_id, actorId, body };
     const chatExecutionId = randomUUID();
@@ -132,7 +136,46 @@ async function persistCapture(db: Database, prepared: PreparedChat, capture: Str
 }
 
 export async function registerChat(app: FastifyInstance, db: Database, gateway: PythonGateway, config: ChatConfig = {}) {
-  const executions = new ChatExecutions(db, gateway, config, () => app.beginActivity?.() ?? (() => undefined));
+  const draining = new Set<string>();
+  const drainAgain = new Set<string>();
+  const inbox = async (identity: Readonly<LocalIdentity>, contextId: string, payload: Record<string, unknown>) => {
+    const response = await gateway.request('/ai/chat/inbox', { identity, method: 'POST', body: {context_id: contextId, ...payload}, timeoutMs: 10000 });
+    const value = await response.json() as any;
+    if (!response.ok) throw new HttpError(response.status, value.detail?.code || 'INBOX_UNAVAILABLE');
+    return value;
+  };
+  const drain = async (identity: Readonly<LocalIdentity>, contextId: string) => {
+    const key = identity.actorId + ':' + contextId;
+    if (draining.has(key)) { drainAgain.add(key); return; }
+    draining.add(key);
+    try {
+      const running = await db.query(`SELECT m.id FROM messages m JOIN conversations c ON c.id=m.conversation_id
+        WHERE c.user_id=$1 AND c.context_id=$2 AND m.metadata->>'chatExecutionState'='running' LIMIT 1`, [identity.actorId, contextId]);
+      if (running.rowCount) return;
+      const next = await inbox(identity, contextId, {action: 'claim'});
+      const item = next.items?.[0];
+      if (!item) return;
+      const prepared = await prepareChat(db, identity.actorId, {text: item.text, contextId,
+        workspaceMode: 'chat', ...item.settings, clientRequestId: item.command_id}, true, item.command_id);
+      if (!prepared.resumed) {
+        prepared.body.inbox_workspace = item.workspace;
+        prepared.body.inbox_profile = item.settings?.profileRef;
+      }
+      executions.start(prepared, identity);
+      await inbox(identity, contextId, {action: 'ack', command_id: item.command_id});
+    } finally {
+      draining.delete(key);
+      if (drainAgain.delete(key)) void drain(identity, contextId).catch(() => console.error('CHAT_INBOX_DRAIN_PENDING'));
+    }
+  };
+  const executions = new ChatExecutions(db, gateway, config, () => app.beginActivity?.() ?? (() => undefined),
+    async (prepared, identity, completed) => {
+      if (completed) await drain(identity, prepared.contextId);
+      else {
+        const snapshot = await inbox(identity, prepared.contextId, {action:'list'});
+        await inbox(identity, prepared.contextId, {action:'hold', revision:snapshot.revision});
+      }
+    });
   // Liveness must remain available without a database. Recover before the first
   // persistent operation, sharing the same barrier across concurrent requests.
   let recovery: Promise<unknown> | undefined;
@@ -148,6 +191,33 @@ export async function registerChat(app: FastifyInstance, db: Database, gateway: 
     prepared.gatewayPrepareMs = Math.round(performance.now() - startedAt);
     executions.start(prepared, request.localIdentity!);
     return { chatExecutionId: prepared.chatExecutionId, contextId: prepared.contextId, messageId: prepared.assistantId };
+  });
+  app.post<{ Params: { contextId: string } }>('/api/chat/inbox/:contextId', async request => {
+    await ready();
+    const contextId = request.params.contextId;
+    const conversation = await ownedConversation(db, contextId, actor(request));
+    const payload = objectValue(request.body);
+    if (!['list','submit','remove','hold','resume'].includes(String(payload.action))) invalid('队列操作无效');
+    if (payload.action === 'submit') uuidValue(payload.command_id);
+    const snapshot = await inbox(request.localIdentity!, contextId, payload);
+    if (payload.action === 'submit' && payload.delivery === 'next-step') {
+      await transaction(db, async client => {
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`${actor(request)}:guide:${payload.command_id}`]);
+        const exists = await client.query(`SELECT id FROM messages WHERE conversation_id=$1 AND metadata->>'inboxCommandId'=$2`,
+          [conversation.id, payload.command_id]);
+        if (!exists.rowCount) await saveMessage(client, conversation.id, actor(request), 'USER', String(payload.text),
+          {inboxCommandId: payload.command_id, inputDelivery: 'guide'});
+      });
+    }
+    if (payload.action === 'resume' || payload.action === 'submit' && !snapshot.held) {
+      await drain(request.localIdentity!, contextId);
+    }
+    const value = await inbox(request.localIdentity!, contextId, {action: 'list'});
+    const latest = (await db.query(`SELECT m.metadata->>'chatExecutionId' AS execution,
+      m.metadata->>'chatExecutionState' AS state FROM messages m JOIN conversations c ON c.id=m.conversation_id
+      WHERE c.user_id=$1 AND c.context_id=$2 AND m.metadata ? 'chatExecutionId' ORDER BY m.created_at DESC LIMIT 1`,
+      [actor(request), contextId])).rows[0];
+    return {...value, latestExecution: latest?.execution, latestState: latest?.state};
   });
   app.get<{ Params: { id: string }; Querystring: { after?: string } }>('/api/chat/executions/:id/events', async (request, reply) => {
     await ready();
@@ -170,7 +240,9 @@ export async function registerChat(app: FastifyInstance, db: Database, gateway: 
   app.post<{ Params: { id: string } }>('/api/chat/executions/:id/cancel', async request => {
     await ready();
     const id = uuidValue(request.params.id)!;
-    await executions.owned(id, actor(request));
+    const row = await executions.owned(id, actor(request));
+    const snapshot = await inbox(request.localIdentity!, row.context_id, {action:'list'});
+    await inbox(request.localIdentity!, row.context_id, {action:'hold', revision:snapshot.revision});
     return { chatExecutionId: id, cancelled: await executions.cancel(id) };
   });
   const sync = async (request: FastifyRequest, reply: FastifyReply) => {

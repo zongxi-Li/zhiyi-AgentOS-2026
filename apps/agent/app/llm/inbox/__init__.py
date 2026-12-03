@@ -1,0 +1,1 @@
+"""OScode input inbox adapters."""

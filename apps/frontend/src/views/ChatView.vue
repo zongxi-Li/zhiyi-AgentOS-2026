@@ -331,6 +331,10 @@
                 <span v-if="chatStore.compactionStatus.detail" class="compaction-row__detail">{{ chatStore.compactionStatus.detail }}</span>
               </span>
             </div>
+              <OScodeInbox ref="inboxRef" :context-id="chatStore.contextId" :busy="isStreamingChat" :draft="inputText" :approval-mode="chatStore.approvalMode"
+                @accepted="text => { if (inputText.trim() === text) inputText = '' }"
+                @edit="text => { inputText = text }"
+                @execution-changed="refreshQueuedExecution" />
               <div class="composer-footer">
                 <div class="left-actions">
                 <div ref="composerToolsAnchorRef" class="composer-tools-anchor">
@@ -601,6 +605,7 @@ import { ElMessage } from 'element-plus'
 import MessageBubble from '@/components/MessageBubble.vue'
 import ConversationWorkFeed from '@/components/ConversationWorkFeed.vue'
 import ModelRuntimeControls from '@/components/ModelRuntimeControls.vue'
+import OScodeInbox from '@/components/OScodeInbox.vue'
 import PermissionSelector from '@/components/PermissionSelector.vue'
 import NativeWorkspacePicker from '@/components/platform/NativeWorkspacePicker.vue'
 import FormalExecutionControls from '@/components/workspace/FormalExecutionControls.vue'
@@ -1808,6 +1813,12 @@ const stopVoiceInput = () => {
   isRecording.value = false
 }
 
+const inboxRef = ref<InstanceType<typeof OScodeInbox> | null>(null)
+const refreshQueuedExecution = async () => {
+  const context = chatStore.contextId
+  if (context && !chatStore.isStreaming) await chatStore.loadHistory(context)
+}
+
 const handleKeydown = (event: KeyboardEvent) => {
   if (event.isComposing || event.keyCode === 229) return
   if (event.key !== 'Enter') return
@@ -1828,7 +1839,8 @@ const handleKeydown = (event: KeyboardEvent) => {
   }
 
   event.preventDefault()
-  sendMessage()
+  if (isStreamingChat.value) void inboxRef.value?.submit('next-step')
+  else sendMessage()
 }
 
 const handleControl = (type: string) => {
