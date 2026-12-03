@@ -513,11 +513,14 @@ class AgentsToolRuntime:
         """Reuse executable SDK schemas for ACG discovery, never Chat-only tools."""
         from copy import deepcopy
         from contracts.tools import ToolDefinition
+        if not settings.TOOL_RUNTIME_ENABLED:
+            return ()
+        availability = self.catalog.availability()
         return tuple(ToolDefinition(name=name, source="read-only",
             description=SDK_TOOLS[name].description,
             parameters=deepcopy(SDK_TOOLS[name].params_json_schema))
             for name in sorted(self.allowed_tools.intersection(ReadOnlyToolCatalog.TOOL_NAMES))
-            if name in SDK_TOOLS and self.catalog.is_available(name))
+            if name in SDK_TOOLS and availability.get(name, {}).get('available'))
 
     def capabilities(self) -> dict[str, Any]:
         command_available = (
