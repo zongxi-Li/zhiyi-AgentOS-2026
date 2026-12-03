@@ -133,6 +133,15 @@ class WorkspaceAuthority:
         selected = self.current(actor)
         return self._resolve(selected, owner, tenant) if selected else None
 
+    def resolve_context(self, actor):
+        owner, tenant = self.owner(actor)
+        selected = self.current(actor)
+        return (selected, self._resolve(selected, owner, tenant)) if selected else (None, None)
+
+    def validate_context(self, actor, binding):
+        owner, tenant = self.owner(actor)
+        return self._resolve(binding, owner, tenant)
+
     def _resolve(self, binding, owner, tenant):
         if not isinstance(binding, dict):
             raise PermissionError('Run has no frozen authorized workspace; select a directory before creating the Run')

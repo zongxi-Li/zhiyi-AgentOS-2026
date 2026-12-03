@@ -40,7 +40,7 @@ from contracts.local_runtime import LocalRuntimeAuthorizationRef
 
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="hands 执行基座依赖 Windows Job/koffi")
 
-HANDS_ROOT = Path(__file__).resolve().parents[2] / "agentOS" / "src" / "hands"
+HANDS_ROOT = Path(__file__).resolve().parents[2] / "agentOS" / "src" / "components" / "environment" / "hands"
 RESOURCE_ID = "chat-hands-e2e-runtime"
 CREDENTIAL_ID = "chat-hands-e2e-credential"
 CREDENTIAL_SECRET = "chat-hands-e2e-secret"
@@ -176,6 +176,56 @@ def _wait_for_receipt(ledger_dir: Path, predicate, timeout: float = 5.0) -> list
 
 
 @pytest.mark.asyncio
+async def test_lost_write_reply_is_reconciled_after_chat_restart_without_reexecution(tmp_path):
+    from agents import SQLiteSession
+    process, port, workspace, ledger_dir = _spawn_hands(tmp_path)
+    transport = None
+    session = None
+    try:
+        plane = ResourcePlane(store=InMemoryResourceStore(), health_monitor=ResourceHealthMonitor(
+            store=InMemoryResourceHealthStore(), heartbeat_timeout=timedelta(seconds=5)))
+        registered = _register_resource(plane, f'http://127.0.0.1:{port}/v1/executions')
+        transport = HandsHttpTransport(resource_id=RESOURCE_ID,
+            address=f'http://127.0.0.1:{port}/v1/executions', credential_provider=plane, timeout_seconds=10)
+        executor, catalog = _chat_stack(plane, transport, registered)
+        binding = dict(workspaceId=WORKSPACE_ID, grantId=GRANT_ID, resourceId=RESOURCE_ID,
+                       workspaceRoot=str(workspace), rootIdentity='fixture')
+        executor.workspace_binding = binding
+        session = SQLiteSession('authenticated-route', tmp_path / 'protocol.sqlite3')
+        await catalog.prepare_session(session)
+        original = executor.execute
+
+        async def lose_reply(*args, **kwargs):
+            await original(*args, **kwargs)
+            raise RuntimeError('simulated crash after the write receipt')
+
+        executor.execute = lose_reply
+        with pytest.raises(RuntimeError, match='simulated crash'):
+            await catalog.execute('write_file', {'path': 'once.txt', 'content': 'once', 'overwrite': False},
+                                  call_id='write-once', session_id='context')
+        assert (workspace / 'once.txt').read_text() == 'once'
+        session.close()
+        session = SQLiteSession('authenticated-route', tmp_path / 'protocol.sqlite3')
+        replacement, restarted = _chat_stack(plane, transport, registered)
+        replacement.workspace_binding = binding
+        await restarted.prepare_session(session)
+        raw = await session.get_items()
+        assert json.loads(raw[-1]['output'])['ok'] is True
+        assert json.loads(raw[-1]['output'])['data']['status'] == 'completed'
+        await restarted.prepare_session(session)
+        assert len(await session.get_items()) == 2
+        receipts = [item for item in _ledger_receipts(ledger_dir)
+                    if item['idempotencyKey'] == replacement._idempotency_key('write-once')]
+        assert len(receipts) == 1
+    finally:
+        if session:
+            session.close()
+        if transport is not None:
+            await transport._client.aclose()
+        _stop_hands(process)
+
+
+@pytest.mark.asyncio
 async def test_chat_tools_roundtrip_and_receipt_ledger_on_real_hands(tmp_path: Path):
     process, port, workspace, ledger_dir = _spawn_hands(tmp_path)
     transport = None
@@ -229,7 +279,8 @@ async def test_chat_tools_roundtrip_and_receipt_ledger_on_real_hands(tmp_path: P
         patched = await asyncio.wait_for(runtime.execute("patch_file", {
             "path": "hello.txt", "patch": "@@ -1,2 +1,2 @@\n alpha\n-beta\n+gamma\n",
         }), timeout=30)
-        assert json.loads(patched.text)["ok"] is True
+        assert json.loads(patched.text)["ok"] is True, patched.text + '\n' + json.dumps(
+            [receipt.get('error') for receipt in _ledger_receipts(ledger_dir) if receipt.get('error')])
         final = await asyncio.wait_for(runtime.execute("read_file", {"path": "hello.txt"}), timeout=30)
         assert json.loads(final.text)["data"]["result"]["content"] == "alpha\ngamma\n"
         listed = await asyncio.wait_for(runtime.execute("list_files", {"path": "."}), timeout=30)
@@ -299,7 +350,7 @@ async def test_chat_run_command_streams_and_cancels_on_real_hands(tmp_path: Path
             permission_event_queue=queue,
         )
         task = asyncio.create_task(context.invoke(
-            "run_command", {"mode": "shell", "command": "echo chat-hands-e2e", "cwd": "."},
+            "run_command", {"mode": "shell", "command": "echo chat-hands-e2e", "cwd": ".", "yield_time_ms": 10000},
             call_id="chat-hands-call",
         ))
         event, payload = await asyncio.wait_for(queue.get(), timeout=5)
@@ -311,8 +362,8 @@ async def test_chat_run_command_streams_and_cancels_on_real_hands(tmp_path: Path
         )
         result = json.loads(await asyncio.wait_for(task, timeout=30))
         assert result["ok"] is True
-        assert "chat-hands-e2e" in result["data"]["terminal"]["stdout"]
-        assert result["data"]["terminal"]["exitCode"] == 0
+        assert "chat-hands-e2e" in result["data"]["result"]["stdout"]
+        assert result["data"]["result"]["exitCode"] == 0
 
         cancel_queue = asyncio.Queue()
         cancel_context = ToolInvocationContext(
@@ -321,7 +372,7 @@ async def test_chat_run_command_streams_and_cancels_on_real_hands(tmp_path: Path
             permission_event_queue=cancel_queue,
         )
         cancel_task = asyncio.create_task(cancel_context.invoke(
-            "run_command", {"mode": "shell", "command": "ping 127.0.0.1 -n 30", "cwd": "."},
+            "run_command", {"mode": "shell", "command": "ping 127.0.0.1 -n 30", "cwd": ".", "yield_time_ms": 10000},
             call_id="chat-hands-cancel-call",
         ))
         cancel_event, cancel_payload = await asyncio.wait_for(cancel_queue.get(), timeout=5)

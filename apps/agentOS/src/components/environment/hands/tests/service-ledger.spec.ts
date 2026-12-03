@@ -24,7 +24,10 @@ const CRED = 'cred-ledger'
 const WS_ID = 'ws-hands-02b'
 const GRANT = 'grant_02b'
 
-const credentials = new HandsCredentialStore([{ credentialId: CRED, secret: SECRET }])
+const credentials = new HandsCredentialStore([
+  { credentialId: CRED, secret: SECRET },
+  { credentialId: 'other-caller', secret: 'other-caller-secret' },
+])
 const CRED_POLL = { credentialId: CRED, secret: SECRET } as const
 
 let workspace: string
@@ -73,6 +76,24 @@ afterAll(async () => {
 })
 
 describe('HANDS-02B idempotency: one side effect per (caller, key)', () => {
+  it('looks up an admitted execution by caller-scoped idempotency key without dispatching', async () => {
+    const key = 'lookup-without-replay'
+    const admitted = post(envelope(key, tickCommand('lookup.txt')), key)
+    const id = (admitted.body as { executionId: string }).executionId
+    await pollTerminal(service, id, CRED_POLL)
+    const path = '/v1/executions?idempotencyKey=' + encodeURIComponent(key)
+    const query = callHandle(service, signRequest({
+      ...CRED_POLL, method: 'GET', path, body: '', idempotencyKey: '',
+    }))
+    expect(query.status).toBe(200)
+    expect((query.body as { executionId: string }).executionId).toBe(id)
+    const other = callHandle(service, signRequest({
+      credentialId: 'other-caller', secret: 'other-caller-secret',
+      method: 'GET', path, body: '', idempotencyKey: '',
+    }))
+    expect(other.status).toBe(404)
+    expect(tickCount('lookup.txt')).toBe(1)
+  })
   it('replaying the SAME idempotency key+digest returns the existing record; the command ran ONCE', async () => {
     const body = envelope('idem-once', tickCommand('ticks-once.txt'))
     const first = post(body, 'idem-once')

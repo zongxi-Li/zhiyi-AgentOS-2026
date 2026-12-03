@@ -126,5 +126,11 @@ class LocalRuntimeClient:
             raise RuntimeError("local runtime transport does not support workspace discovery")
         return await get_root(authorization)
 
+    async def reconcile(self, **identity):
+        reconcile = getattr(self._transport, 'reconcile', None)
+        if reconcile is None:
+            raise RuntimeError('local runtime transport does not support reconciliation')
+        return await reconcile(**identity)
+
 
 __all__ = ["LocalRuntimeClient", "LocalRuntimeTransport"]

@@ -207,6 +207,15 @@ export class HandsService {
         const caller = this.#authenticate(method, signedPath, headers, body)
         return this.#postExecution(caller.credentialId, body, headers)
       }
+      if (method === 'GET' && pathname === EXECUTION_PATH) {
+        const caller = this.#authenticate(method, signedPath, headers, body)
+        const key = url.searchParams.get('idempotencyKey')
+        if (!key || key.length > 4096) return error(400, 'INVALID_REQUEST', 'idempotency key is required')
+        const record = this.#ledger.findByIdempotency(caller.credentialId, key)
+        return record === undefined
+          ? error(404, 'EXECUTION_NOT_FOUND', 'execution was not found')
+          : this.#getExecution(record.executionId)
+      }
       if (method === 'GET' && execMatch?.endpoint === 'events') {
         const caller = this.#authenticate(method, signedPath, headers, body)
         this.#assertOwner(execMatch.executionId, caller.credentialId)

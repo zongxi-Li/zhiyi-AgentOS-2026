@@ -66,7 +66,8 @@ class CodeIndexBuilder:
             return []
         result: list[Path] = []
         for current, directories, filenames in os.walk(root, followlinks=False):
-            directories[:] = sorted(name for name in directories if name not in self.SKIP_DIRECTORIES)
+            directories[:] = sorted(name for name in directories if name not in self.SKIP_DIRECTORIES
+                and not (Path(current) / name).is_symlink() and not (Path(current) / name).is_junction())
             base = Path(current)
             for name in sorted(filenames):
                 path = base / name

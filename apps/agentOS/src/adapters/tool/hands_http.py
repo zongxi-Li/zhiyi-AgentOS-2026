@@ -227,46 +227,9 @@ class HandsHttpTransport(HttpLocalRuntimeTransport):
                 record = await self._query('/'+execution_id, deadline=deadline)
             if record['state'] == 'UNKNOWN':
                 raise HandsOutcomeUnknown('Hands execution '+execution_id+' is UNKNOWN; automatic replay forbidden')
-            receipt = record.get('receipt')
-            if not isinstance(receipt, dict) or receipt_checksum(receipt) != receipt.get('checksum'):
-                raise HandsOutcomeUnknown('Hands terminal receipt is missing or invalid',
-                    reconciliation_reason='protocol_integrity')
-            if any(receipt.get(key) != wire.get(key) for key in ['requestId','invocationId','capabilityId','idempotencyKey']):
-                raise HandsOutcomeUnknown('Hands receipt correlation mismatch', reconciliation_reason='protocol_integrity')
-            if receipt.get('identity',{}) != identity or receipt['grantId'] != request.authorization.grant_id:
-                raise HandsOutcomeUnknown('Hands receipt authority/identity mismatch', reconciliation_reason='protocol_integrity')
-            expected = {'COMPLETED':'completed','FAILED':'failed','CANCELLED':'cancelled'}[record['state']]
-            if receipt['status'] != expected:
-                raise HandsOutcomeUnknown('Hands state and receipt disagree', reconciliation_reason='protocol_integrity')
             if event_sink:
                 await self._emit_execution_events(execution_id, cursor, event_sink)
-            output = dict(receipt.get('output') or {})
-            if request.capability_id.value == 'fs.read' and 'text' in output:
-                output['content'] = output['text']  # Hands wire -> AgentOS file-tool observation.
-            if request.capability_id.value == 'fs.list' and isinstance(output.get('entries'), list):
-                # DSH 条目 {name,type,target:{displayPath}} -> python runtime 条目 {path,name,type}。
-                output['entries'] = [
-                    {
-                        'path': str((entry.get('target') or {}).get('displayPath') or entry.get('name') or ''),
-                        'name': entry.get('name'),
-                        'type': entry.get('type'),
-                        **({'size': entry['size']} if isinstance(entry.get('size'), int) else {}),
-                    }
-                    for entry in output['entries'] if isinstance(entry, dict)
-                ]
-            for channel in ('stdout','stderr'):
-                if isinstance(output.get(channel),dict):
-                    stream = output[channel]
-                    output[channel] = stream.get('text','')
-                    output[channel+'Truncated'] = bool(stream.get('truncated',False))
-            output.update(executionId=execution_id,receiptChecksum=receipt['checksum'],handsReceipt=receipt)
-            failure = None
-            if expected in {'failed','cancelled'}:
-                error = receipt.get('error') or {'code':'HANDS_CANCELLED','retryable':False,'message':'cancelled'}
-                failure = LocalRuntimeExecutionError(**error)
-                expected = 'failed'
-            return LocalRuntimeExecutionResult(requestId=request.request_id,invocationId=request.invocation_id,
-                status=expected,output=output,error=failure,startedAt=receipt['startedAt'],completedAt=receipt['completedAt'])
+            return self._settled_result(request, identity, record, wire)
         except HandsOutcomeUnknown:
             raise
         except HandsAdmissionRejected:
@@ -310,6 +273,79 @@ class HandsHttpTransport(HttpLocalRuntimeTransport):
         return write_result.model_copy(update={
             'request_id': request.request_id, 'invocation_id': request.invocation_id,
         })
+
+    @staticmethod
+    def _settled_result(request, identity, record, wire):
+        execution_id = record['executionId']
+        receipt = record.get('receipt')
+        if not isinstance(receipt, dict) or receipt_checksum(receipt) != receipt.get('checksum'):
+            raise HandsOutcomeUnknown('Hands terminal receipt is missing or invalid',
+                reconciliation_reason='protocol_integrity')
+        if any(receipt.get(key) != wire.get(key) for key in ['requestId','invocationId','capabilityId','idempotencyKey']):
+            raise HandsOutcomeUnknown('Hands receipt correlation mismatch', reconciliation_reason='protocol_integrity')
+        if receipt.get('identity',{}) != identity or receipt['grantId'] != request.authorization.grant_id:
+            raise HandsOutcomeUnknown('Hands receipt authority/identity mismatch', reconciliation_reason='protocol_integrity')
+        expected = {'COMPLETED':'completed','FAILED':'failed','CANCELLED':'cancelled'}[record['state']]
+        if receipt['status'] != expected:
+            raise HandsOutcomeUnknown('Hands state and receipt disagree', reconciliation_reason='protocol_integrity')
+        output = dict(receipt.get('output') or {})
+        if request.capability_id.value == 'fs.read' and 'text' in output:
+            output['content'] = output['text']  # Hands wire -> AgentOS file-tool observation.
+        if request.capability_id.value == 'fs.list' and isinstance(output.get('entries'), list):
+            # DSH 条目 {name,type,target:{displayPath}} -> python runtime 条目 {path,name,type}。
+            output['entries'] = [
+                {
+                    'path': str((entry.get('target') or {}).get('displayPath') or entry.get('name') or ''),
+                    'name': entry.get('name'),
+                    'type': entry.get('type'),
+                    **({'size': entry['size']} if isinstance(entry.get('size'), int) else {}),
+                }
+                for entry in output['entries'] if isinstance(entry, dict)
+            ]
+        for channel in ('stdout','stderr'):
+            if isinstance(output.get(channel),dict):
+                stream = output[channel]
+                output[channel] = stream.get('text','')
+                output[channel+'Truncated'] = bool(stream.get('truncated',False))
+        output.update(executionId=execution_id,receiptChecksum=receipt['checksum'],handsReceipt=receipt)
+        failure = None
+        if expected in {'failed','cancelled'}:
+            error = receipt.get('error') or {'code':'HANDS_CANCELLED','retryable':False,'message':'cancelled'}
+            failure = LocalRuntimeExecutionError(**error)
+            expected = 'failed'
+        return LocalRuntimeExecutionResult(requestId=request.request_id,invocationId=request.invocation_id,
+            status=expected,output=output,error=failure,startedAt=receipt['startedAt'],completedAt=receipt['completedAt'])
+
+    async def reconcile(self, *, invocation_id, capability_id, authorization, idempotency_key):
+        # Read-only lookup closes the crash window before an admission reply.
+        # Unified patches currently settle through a separately keyed write.
+        patch = capability_id == 'fs.patch'
+        key = idempotency_key + ':patch-write' if patch else idempotency_key
+        expected_invocation = invocation_id + ':patch-write' if patch else invocation_id
+        expected_capability = 'fs.write' if patch else capability_id
+        try:
+            record = await self._query('?idempotencyKey=' + quote(key, safe=''))
+        except HandsAdmissionRejected as exc:
+            if exc.status == 404:
+                return {'state': 'UNKNOWN', 'reason': 'ADMISSION_UNCONFIRMED'}
+            raise
+        summary = record.get('summary') or {}
+        if (record.get('idempotencyKey') != key or summary.get('invocationId') != expected_invocation
+                or summary.get('capabilityId') != expected_capability
+                or summary.get('workspaceId') != authorization.workspace_id
+                or summary.get('grantId') != authorization.grant_id):
+            raise HandsOutcomeUnknown('Hands reconciliation identity mismatch',
+                                      reconciliation_reason='protocol_integrity')
+        result = {'state': record['state'], 'executionId': record['executionId']}
+        if record['state'] in {'COMPLETED', 'FAILED', 'CANCELLED'}:
+            from types import SimpleNamespace
+            request = SimpleNamespace(request_id=str(uuid5(NAMESPACE_URL, key)),
+                invocation_id=invocation_id, capability_id=LocalRuntimeCapability(capability_id),
+                authorization=authorization)
+            wire = {'requestId': str(uuid5(NAMESPACE_URL, key)), 'invocationId': expected_invocation,
+                    'capabilityId': expected_capability, 'idempotencyKey': key}
+            result['result'] = self._settled_result(request, {}, record, wire)
+        return result
 
     async def query_execution(self, execution_id):
         return await self._query('/'+quote(execution_id, safe=''))

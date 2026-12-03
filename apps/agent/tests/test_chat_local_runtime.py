@@ -21,7 +21,7 @@ from components.resource.application.resource_plane import ResourcePlane
 from contracts.resource import Placement, RuntimeKind, RuntimeProfile
 
 
-def test_chat_composition_uses_the_authenticated_users_current_workspace(monkeypatch):
+def test_chat_composition_uses_the_authenticated_users_current_workspace(monkeypatch, tmp_path):
     from app.security import internal_auth
     from app.tools import runtime as tool_runtime
     template = _executor()
@@ -38,7 +38,11 @@ def test_chat_composition_uses_the_authenticated_users_current_workspace(monkeyp
         local_runtime_health_projector=template.health_projector,
         local_runtime_transport=template.health_transport,
         local_runtime_authorization=template.authorization,
-        workspace_authority=SimpleNamespace(resolve_current=resolve_current))
+        workspace_authority=SimpleNamespace(
+            resolve_context=lambda actor: ({
+                'workspaceId': selected.workspace_id, 'grantId': selected.grant_id,
+                'workspaceRoot': str(tmp_path), 'rootIdentity': 'fixture'}, resolve_current(actor)),
+            validate_context=lambda actor, binding: resolve_current(actor)))
     monkeypatch.setattr(internal_auth, 'current_trusted_user', lambda: actor)
     monkeypatch.setattr(tool_runtime, '_chat_runtime', None)
     catalog = tool_runtime.configure_chat_tool_runtime(execution).catalog

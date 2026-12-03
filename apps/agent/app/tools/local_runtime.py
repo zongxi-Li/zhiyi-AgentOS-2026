@@ -13,6 +13,7 @@ import asyncio
 import re
 import time
 import math
+import hashlib
 from typing import Any, Awaitable, Callable, Mapping
 
 from adapters.transport.local_runtime import LocalRuntimeClient
@@ -88,6 +89,26 @@ class LocalRuntimeToolExecutor:
         if not self.resource_id:
             raise ValueError("resource_id must not be empty")
         self._active: dict[str, tuple[str, str, str]] = {}
+        self.workspace_binding = None
+        self.workspace_validator = None
+        self.operation_scope = ''
+
+    def bind_operation_scope(self, route):
+        self.operation_scope = hashlib.sha256(
+            (route + ':' + self.authorization.workspace_id).encode()).hexdigest()
+
+    def _idempotency_key(self, call_id):
+        return f'chat:{self.operation_scope}:{call_id}' if self.operation_scope else f'chat:{call_id}'
+
+    def validate_workspace(self):
+        if self.workspace_validator:
+            self.workspace_validator()
+
+    async def reconcile(self, call_id, tool_name):
+        self.validate_workspace()
+        return await self.client.reconcile(invocation_id=call_id,
+            capability_id=TOOL_CAPABILITIES[tool_name].value, authorization=self.authorization,
+            idempotency_key=self._idempotency_key(call_id))
 
     async def execute(
         self,
@@ -98,6 +119,7 @@ class LocalRuntimeToolExecutor:
         request_id: str | None = None,
         event_sink: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None,
     ) -> ToolPayload:
+        self.validate_workspace()
         capability = TOOL_CAPABILITIES.get(tool_name)
         if capability is None:
             raise LocalRuntimeToolError("CAPABILITY_NOT_ALLOWED", "Chat file capability is not allowed")
@@ -147,7 +169,7 @@ class LocalRuntimeToolExecutor:
                 resource_id=self.resource_id,
                 authorization=self.authorization,
                 limits=self.limits,
-                idempotency_key=f"chat:{call_id}",
+                idempotency_key=self._idempotency_key(call_id),
             )
         except LocalRuntimeToolError as exc:
             if exc.activity is None:
@@ -272,7 +294,7 @@ class LocalRuntimeToolExecutor:
                 resource_id=self.resource_id,
                 authorization=self.authorization,
                 limits=limits,
-                idempotency_key=f"chat:{call_id}",
+                idempotency_key=self._idempotency_key(call_id),
             )
             if result.status == "failed":
                 error = result.error

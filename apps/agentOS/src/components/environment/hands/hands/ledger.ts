@@ -289,6 +289,11 @@ export class ExecutionLedger {
     record.updatedAt = ts
   }
 
+  findByIdempotency(callerId: string, key: string): ExecutionRecord | undefined {
+    const id = this.#byIdempotency.get(idempotencySlot(callerId, key))
+    return id === undefined ? undefined : this.#records.get(id)
+  }
+
   get(executionId: string): ExecutionRecord | undefined {
     return this.#records.get(executionId)
   }

@@ -491,7 +491,7 @@ class ReadOnlyToolCatalog:
             top_k,
             prefer_vectors=False,
         )
-        if not rows:
+        if not rows and not getattr(code_index_builder, 'refresh_on_search', False):
             await asyncio.to_thread(
                 code_index_builder.build_code_index,
                 str(base_root),
@@ -515,7 +515,7 @@ class ReadOnlyToolCatalog:
             content = str(item.get("content") or "")[:4000]
             reference = f"{file_path}:{line}"
             source = SourceReference(
-                citationId=_citation_id("codebase", reference),
+                citationId=_citation_id("codebase", str(base_root) + ':' + reference + ':' + str(metadata.get('fileVersion', ''))),
                 title=reference,
                 filename=file_path or None,
                 snippet=_trim(content, 600),
@@ -531,6 +531,7 @@ class ReadOnlyToolCatalog:
                 "score": item.get("score"),
                 "content": content,
                 "index_root": str(base_root),
+                **({"fileVersion": metadata["fileVersion"]} if metadata.get("fileVersion") else {}),
             })
         return ToolPayload(
             summary=f"Found {len(results)} real code index hit(s).",

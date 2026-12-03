@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import Any, Awaitable, Callable
 import asyncio
+from copy import copy
+import hashlib
+import json
+from pathlib import Path
 
 from app.config import settings
 from app.tools.catalog import ReadOnlyToolCatalog
@@ -66,6 +70,196 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
         # Keep the class-level tuple for compatibility, but let production
         # composition explicitly remove the legacy tool from this catalog.
         self.TOOL_NAMES = tuple(names)
+        self.workspace_rules = ''
+        self._rules_seen = set()
+        self._journal = None
+        self._protocol_session = None
+        self._restore_executor = workspace_executor_factory
+
+    def bind_workspace(self):
+        bound = copy(self)
+        bound._local_runtime_executor = (
+            self._workspace_executor_factory() if self._workspace_executor_factory else self._local_runtime_executor)
+        bound._workspace_executor_factory = None
+        if bound._local_runtime_executor is not None:
+            bound._workspace_id = bound._local_runtime_executor.authorization.workspace_id
+        bound._rules_seen = set()
+        bound._journal = None
+        bound._protocol_session = None
+        return bound
+
+    def _binding(self):
+        executor = self._local_runtime_executor
+        binding = getattr(executor, 'workspace_binding', None)
+        if not binding:
+            raise ToolUnavailableError('Select an authorized workspace before workspace search')
+        executor.validate_workspace()
+        return binding
+
+    async def _ensure_code_index(self):
+        from app.rag.code_index_builder import code_index_builder
+        from app.tools.workspace_context import WorkspaceCodeIndex
+        from app.security.internal_auth import current_trusted_user
+        actor = current_trusted_user()
+        binding = self._binding()
+        identity = [getattr(actor, 'user_id', ''), getattr(actor, 'tenant_id', ''), binding]
+        key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+        root = Path(binding['workspaceRoot']).resolve()
+        builder = WorkspaceCodeIndex(root=root, cache_dir=code_index_builder.cache_dir / 'workspaces' / key,
+                                     validate=self._local_runtime_executor.validate_workspace)
+        return builder, root, {'workspaceId': binding['workspaceId']}
+
+    async def warmup(self):
+        return {'codebase_search': {'status': 'workspace-scoped'}}
+
+    async def _rules(self, path='.'):
+        from app.tools.workspace_context import project_instructions
+        binding = self._binding()
+        records = await asyncio.to_thread(project_instructions, binding, path)
+        self._local_runtime_executor.validate_workspace()
+        return records
+
+    async def prepare_session(self, session):
+        self._protocol_session = session
+        executor = self._local_runtime_executor
+        if getattr(executor, 'workspace_binding', None):
+            rules = await self._rules()
+            binding = executor.workspace_binding
+            visible_binding = {key: binding[key] for key in ('workspaceId', 'workspaceRoot', 'rootIdentity')}
+            self.workspace_rules = ('Active workspace: ' + json.dumps(visible_binding, ensure_ascii=False)
+                + '\nHistorical file evidence can belong to another workspace or an older file version. '
+                  'Read files again in this workspace before relying on that evidence for changes.\n\n'
+                + '\n\n'.join(record['path'] + '\n' + record['content'] for record in rules))
+            self._rules_seen.update((record['path'], record['sha256']) for record in rules)
+        if session is None:
+            return
+        from app.tools.operation_journal import OperationJournal
+        self._journal = OperationJournal(Path(session.db_path))
+        if getattr(executor, 'workspace_binding', None):
+            executor.bind_operation_scope(session.session_id)
+        await asyncio.to_thread(self._journal.initialize)
+        await self._reconcile_session(session)
+
+    def _executor_for(self, binding):
+        if self._restore_executor:
+            return self._restore_executor(binding)
+        executor = self._local_runtime_executor
+        if getattr(executor, 'workspace_binding', None) != binding:
+            raise PermissionError('Stored operation belongs to a different workspace')
+        executor.validate_workspace()
+        return executor
+
+    @staticmethod
+    def _annotate_workspace(payload, binding):
+        payload.data['workspace'] = {key: binding[key] for key in ('workspaceId', 'rootIdentity')}
+        result = payload.data.get('result')
+        if isinstance(result, dict) and isinstance(result.get('content'), str):
+            result['fileVersion'] = hashlib.sha256(result['content'].encode('utf-8')).hexdigest()
+        return payload
+
+    async def _recover_command_output(self, row, arguments):
+        after = arguments.get('after', 0)
+        if isinstance(after, bool) or not isinstance(after, int) or after < 0:
+            raise ValueError('COMMAND_CURSOR_INVALID')
+        CommandJobs._wait(arguments.get('wait_ms', 0))
+        payload = await self._recover_operation(row)
+        # Volatile event cursors do not survive an AI process restart. Return an
+        # explicit full snapshot; never claim the old cursor was continued.
+        payload.data.update(outputCursor=0, cursorReset=True, changed=True)
+        return payload
+
+    async def _recover_operation(self, row):
+        from app.tools.operation_journal import OperationJournal
+        payload = OperationJournal.payload(row)
+        if payload:
+            payload.data.setdefault('executionId', row['execution_id'])
+            payload.data.setdefault('status', (payload.data.get('activity') or {}).get('status', 'completed'))
+            return payload
+        binding = json.loads(row['binding'])
+        executor = self._executor_for(binding)
+        executor.bind_operation_scope(row['route'])
+        recovery = await asyncio.wait_for(executor.reconcile(row['call_id'], row['tool']), timeout=10)
+        if recovery.get('executionId'):
+            await asyncio.to_thread(self._journal.admitted, row['route'], row['call_id'], recovery['executionId'])
+        result = recovery.get('result')
+        if result is None:
+            if row['tool'] == 'run_command' and recovery.get('state') in {'RECEIVED', 'AUTHORIZED', 'STARTED'}:
+                return ToolPayload(summary='Command is still running', data={
+                    'executionId': recovery.get('executionId'), 'status': 'running',
+                    'activity': {'kind': 'terminal', 'status': 'running',
+                                 'executionId': recovery.get('executionId')}})
+            raise LocalRuntimeToolError('TOOL_OUTCOME_UNKNOWN',
+                'The previous operation is unconfirmed; inspect its receipt before retrying')
+        output = dict(result.output)
+        status = recovery['state'].lower()
+        payload = ToolPayload(summary='Reconciled ' + status, data={
+            'result': output, 'terminal': output if row['tool'] == 'run_command' else None,
+            'workspace': {key: binding[key] for key in ('workspaceId', 'rootIdentity')},
+            'executionId': recovery.get('executionId'), 'status': status,
+            'error': result.error.model_dump(mode='json') if result.error else None,
+            'activity': {'status': status, 'tool': row['tool'],
+                         'executionId': recovery.get('executionId'), 'reconciled': True}})
+        self._annotate_workspace(payload, binding)
+        await asyncio.to_thread(self._journal.settle, row['route'], row['call_id'], payload)
+        return payload
+
+    async def _reconcile_session(self, session):
+        from agents import SQLiteSession
+        pending = await asyncio.to_thread(self._journal.pending, session.session_id)
+        if not pending:
+            return
+        raw = await SQLiteSession.get_items(session)
+        calls = {item.get('call_id') for item in raw if item.get('type') == 'function_call'}
+        outputs = {item.get('call_id') for item in raw if item.get('type') == 'function_call_output'}
+        for row in pending:
+            call_id = row['call_id']
+            if call_id in outputs:
+                await asyncio.to_thread(self._journal.mark_journalized, session.session_id, call_id)
+                continue
+            if call_id not in calls:
+                await session.add_items([{'type': 'function_call', 'call_id': call_id,
+                    'name': row['tool'], 'arguments': row['arguments']}])
+                calls.add(call_id)
+            try:
+                payload = await self._recover_operation(row)
+            except (RuntimeError, PermissionError, ValueError, TimeoutError):
+                # balanced_view supplies an explicit unknown outcome. No execution is replayed.
+                continue
+            from app.context_compaction.protocol import model_tool_data
+            failed = payload.data.get('status') in {'failed', 'cancelled'}
+            await session.add_items([{'type': 'function_call_output', 'call_id': call_id,
+                'output': json.dumps({'ok': not failed, 'tool': row['tool'], 'summary': payload.summary,
+                    'data': model_tool_data(row['tool'], payload.data),
+                    'sources': [source.public_dict() for source in payload.sources]}, ensure_ascii=False)}])
+            await asyncio.to_thread(self._journal.mark_journalized, session.session_id, call_id)
+
+    async def _execute_recorded(self, executor, name, arguments, executor_kwargs):
+        journal, session = self._journal, self._protocol_session
+        binding = getattr(executor, 'workspace_binding', None)
+        if journal is None or session is None or not binding:
+            return await executor.execute(name, arguments, **executor_kwargs)
+        route, call_id = session.session_id, executor_kwargs['call_id']
+        row, created = await asyncio.to_thread(journal.begin, route, call_id, binding, name,
+            arguments, executor_kwargs.get('request_id', call_id))
+        if not created:
+            return await self._recover_operation(row)
+        sink = executor_kwargs.get('event_sink')
+        async def record_event(event, data):
+            if data.get('executionId'):
+                await asyncio.to_thread(journal.admitted, route, call_id, data['executionId'])
+            if sink:
+                await sink(event, data)
+        kwargs = dict(executor_kwargs)
+        if name == 'run_command':
+            kwargs['event_sink'] = record_event
+        payload = await executor.execute(name, arguments, **kwargs)
+        if isinstance(payload.data, dict):
+            self._annotate_workspace(payload, binding)
+        execution_id = (payload.data.get('result') or {}).get('executionId') if isinstance(payload.data, dict) else None
+        if execution_id:
+            await asyncio.to_thread(journal.admitted, route, call_id, execution_id)
+        await asyncio.to_thread(journal.settle, route, call_id, payload)
+        return payload
 
     def availability(self, provider: str | None = None) -> dict[str, dict[str, Any]]:
         result = super().availability(provider)
@@ -142,6 +336,11 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
         protocol_session=None,
         permission_event_sink: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None,
     ) -> ToolPayload:
+        if self._workspace_executor_factory:
+            return await self.bind_workspace().execute(name, arguments, role_id=role_id,
+                provider=provider, call_id=call_id, session_id=session_id, request_id=request_id,
+                approval_mode=approval_mode, protocol_session=protocol_session,
+                permission_event_sink=permission_event_sink)
         if name == 'read_archived_tool_result':
             from app.llm.chat_session import conversation_scope
             session = protocol_session
@@ -167,15 +366,49 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
             actor = current_trusted_user()
             owner = (getattr(actor, 'user_id', ''), getattr(actor, 'tenant_id', ''), workspace_id, str(session_id or ''))
             if name == 'get_command_output':
-                return await self._command_jobs.output(str(arguments.get('execution_id') or ''), owner=owner,
-                    after=arguments.get('after', 0), wait_ms=arguments.get('wait_ms', 0))
+                try:
+                    return await self._command_jobs.output(str(arguments.get('execution_id') or ''), owner=owner,
+                        after=arguments.get('after', 0), wait_ms=arguments.get('wait_ms', 0))
+                except ValueError as exc:
+                    if not str(exc).startswith('COMMAND_JOB_UNKNOWN') or self._journal is None:
+                        raise
+                    row = await asyncio.to_thread(self._journal.owned_execution,
+                        self._protocol_session.session_id, workspace_id, str(arguments.get('execution_id') or ''))
+                    return await self._recover_command_output(row, arguments)
             if name == 'cancel_command':
-                job = self._command_jobs.owned(str(arguments.get('execution_id') or ''), owner)
+                execution_id = str(arguments.get('execution_id') or '')
+                try:
+                    job = self._command_jobs.owned(execution_id, owner)
+                except ValueError as exc:
+                    if not str(exc).startswith('COMMAND_JOB_UNKNOWN') or self._journal is None:
+                        raise
+                    row = await asyncio.to_thread(self._journal.owned_execution,
+                        self._protocol_session.session_id, workspace_id, execution_id)
+                    bound = self._executor_for(json.loads(row['binding']))
+                    bound.bind_operation_scope(row['route'])
+                    state = await bound.reconcile(row['call_id'], row['tool'])
+                    if state.get('executionId') != execution_id:
+                        raise PermissionError('Command execution identity changed')
+                    if state.get('state') in {'RECEIVED', 'AUTHORIZED', 'STARTED'}:
+                        await bound.client.cancel(execution_id=execution_id,
+                            request_id=row['request_id'], invocation_id=row['call_id'])
+                    payload = await self._recover_operation(row)
+                    payload.data['cancellationRequested'] = True
+                    return payload
                 if not job.task.done():
                     await executor.cancel(f'{job.request_id}:{job.call_id}')
                 result = await self._command_jobs.output(job.execution_id, owner=owner, after=job.cursor, wait_ms=1000)
                 result.data['cancellationRequested'] = True
                 return result
+            if getattr(executor, 'workspace_binding', None):
+                path = str(arguments.get('cwd' if name == 'run_command' else 'path') or '.')
+                rules = await self._rules(path)
+                unseen = [rule for rule in rules if (rule['path'], rule['sha256']) not in self._rules_seen]
+                self._rules_seen.update((rule['path'], rule['sha256']) for rule in rules)
+                if unseen:
+                    return ToolPayload(summary='Read updated project instructions before continuing',
+                        data={'operationExecuted': False, 'projectInstructions': unseen,
+                              'workspaceId': workspace_id})
             if self.permission_service is not None:
                 await self.permission_service.authorize(
                     tool_name=name,
@@ -195,15 +428,12 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
                 })
             if name == 'run_command':
                 async def execute(sink):
-                    return await executor.execute(name, arguments, **{**executor_kwargs, 'event_sink': sink})
+                    return await self._execute_recorded(executor, name, arguments,
+                        {**executor_kwargs, 'event_sink': sink})
                 return await self._command_jobs.start(execute, owner=owner,
                     request_id=executor_kwargs['request_id'], call_id=str(call_id or ''),
                     sink=permission_event_sink, yield_ms=arguments.get('yield_time_ms', 1000))
-            return await executor.execute(
-                name,
-                arguments,
-                **executor_kwargs,
-            )
+            return await self._execute_recorded(executor, name, arguments, executor_kwargs)
         if name == "terminal" and not self._legacy_terminal_enabled:
             raise ToolUnavailableError("legacy container terminal is disabled")
         return await super().execute(
