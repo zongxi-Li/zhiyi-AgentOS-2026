@@ -6,7 +6,9 @@
           <Suspense>
             <template #default>
               <router-view v-slot="{ Component }">
-                <component :is="Component" :key="route.path" />
+                <Transition name="view-fade" mode="out-in">
+                  <component :is="Component" :key="route.path" />
+                </Transition>
               </router-view>
             </template>
             <template #fallback>

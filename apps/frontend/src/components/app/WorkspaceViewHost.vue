@@ -39,16 +39,22 @@ watch(() => props.viewRoute, (route, previous) => {
 </script>
 
 <style scoped>
+/* Route swap: the old view is removed synchronously (see finishRouteLeave) so two
+   full-height views never share the layout; only the arriving view animates. The
+   offset is small and the opacity floor high — a full fade would flash the app
+   background behind every navigation. */
 :global(.shell-route-enter-active) {
-  animation: shell-route-arrive 160ms ease-out;
+  animation: shell-route-arrive var(--dur-view) var(--ease-out) both;
 }
 
 @keyframes shell-route-arrive {
-  from { opacity: .74; }
-  to { opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :global(.shell-route-enter-active) { animation: none; }
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--enter-offset-sm), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 </style>
