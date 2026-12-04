@@ -2,13 +2,18 @@
 <template>
   <div class="conversation-list-container">
     <!-- 对话列表 -->
-    <div v-if="!loading && filteredConversations.length > 0" class="list-content">
-      <div
-        v-for="conversation in filteredConversations"
-        :key="conversation.id"
-        class="conversation-item"
-        @click="$emit('select', conversation)"
-      >
+    <TransitionGroup
+      v-if="!loading && filteredConversations.length > 0"
+      name="list-item"
+      tag="div"
+      class="list-content"
+    >
+        <div
+          v-for="conversation in filteredConversations"
+          :key="conversation.id"
+          class="conversation-item"
+          @click="$emit('select', conversation)"
+        >
         <div class="item-left">
           <div class="avatar-wrapper">
             <el-icon v-if="!conversation.avatar"><User /></el-icon>
@@ -47,16 +52,16 @@
             </div>
           </div>
         </div>
-      </div>
-    </div>
+        </div>
+      </TransitionGroup>
     
     <!-- 加载状态 -->
     <div v-if="loading" class="loading-state">
       <div v-for="i in 3" :key="i" class="skeleton-item">
-        <div class="skeleton-avatar"></div>
+        <div class="skeleton-avatar skeleton-shimmer"></div>
         <div class="skeleton-content">
-          <div class="skeleton-line skeleton-title"></div>
-          <div class="skeleton-line skeleton-text"></div>
+          <div class="skeleton-line skeleton-title skeleton-shimmer"></div>
+          <div class="skeleton-line skeleton-text skeleton-shimmer"></div>
         </div>
       </div>
     </div>
@@ -503,7 +508,9 @@ $shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.06);
 
 /* Compact history list aligned with the app workbench. */
 .conversation-list-container { min-height: 0; }
-.list-content { display: flex; flex-direction: column; gap: 0; }
+/* position: relative anchors the absolutely-positioned leaving row (see
+   .list-item-leave-active in animations.css) so rows below glide up in place. */
+.list-content { display: flex; flex-direction: column; gap: 0; position: relative; }
 .conversation-item {
   align-items: center;
   gap: 10px;

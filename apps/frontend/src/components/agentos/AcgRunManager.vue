@@ -35,6 +35,7 @@
           <span>{{ group.label }}</span>
           <span>{{ group.items.length }}</span>
         </header>
+        <TransitionGroup name="list-item" tag="div" class="acg-run-group__items">
         <div
           v-for="run in group.items"
           :key="run.runId"
@@ -86,6 +87,7 @@
             <el-icon><MoreFilled /></el-icon>
           </button>
         </div>
+        </TransitionGroup>
       </section>
     </div>
 
@@ -438,6 +440,9 @@ onUnmounted(() => {
 .acg-run-groups::-webkit-scrollbar { width: 4px; }
 .acg-run-groups::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--scrollbar-thumb); }
 .acg-run-group + .acg-run-group { margin-top: 8px; }
+/* position: relative anchors the absolutely-positioned leaving row (see
+   .list-item-leave-active in animations.css) so rows below glide up in place. */
+.acg-run-group__items { position: relative; }
 .acg-run-group__head { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 5px 8px 4px; color: var(--text-disabled); font-size: 11px; font-weight: 700; }
 .acg-run-group__head span:last-child { min-width: 16px; height: 16px; display: inline-grid; place-items: center; padding: 0 4px; border-radius: 999px; background: var(--primary-fade); color: var(--primary-color); font-size: 10px; }
 .acg-run-item { position: relative; width: 100%; border-radius: var(--radius-control); background: transparent; color: var(--text-secondary); transition: background-color 160ms ease, color 160ms ease; }

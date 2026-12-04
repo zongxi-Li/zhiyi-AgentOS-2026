@@ -750,7 +750,6 @@ const formatTime = (date: Date) => {
   justify-content: center;
   box-sizing: border-box;
   margin: 0;
-  animation: fadeIn 180ms var(--ease-out);
   padding: 0 28px;
 }
 
@@ -1594,11 +1593,6 @@ const formatTime = (date: Date) => {
     color: var(--text-color-secondary);
     margin-top: 2px;
   }
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes thinkingPulse {

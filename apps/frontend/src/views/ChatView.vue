@@ -102,7 +102,7 @@
             </template>
           </section>
 
-          <div v-else class="message-list">
+          <TransitionGroup v-else name="list-item" tag="div" class="message-list">
             <div
               v-for="msg in chatStore.messages"
               :key="msg.id"
@@ -142,7 +142,7 @@
                 }"
               />
             </div>
-          </div>
+          </TransitionGroup>
           </div>
 
           <nav
@@ -3238,10 +3238,14 @@ const handleHeroLogoPointerUp = () => {
   margin: 0;
 }
 
+/* position: relative anchors the absolutely-positioned leaving row (see
+   .list-item-leave-active in animations.css) so the rows below glide up
+   instead of snapping once a message is removed. */
 .message-list {
   display: flex;
   flex-direction: column;
   gap: 26px;
+  position: relative;
 }
 
 .messages-shell {
