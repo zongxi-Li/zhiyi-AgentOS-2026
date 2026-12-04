@@ -33,7 +33,7 @@
             <div class="workspace-pane-placeholder__lines"><i></i><i></i><i></i></div>
           </div>
           <template v-else>
-            <img class="workspace-loading-pane__watermark" src="/logo-mark.svg" alt="" aria-hidden="true" />
+            <img class="workspace-loading-pane__watermark" src="/logo.svg" alt="" aria-hidden="true" />
             <span class="workspace-loading-pane__mark">MISSION</span>
             <strong>项目导航不可用</strong>
             <span>{{ loadError || '等待 Mission 投影。' }}</span>
@@ -87,7 +87,7 @@
           <p>正在打开工作台…</p>
         </section>
         <section v-else class="workspace-main-state" role="status">
-          <img class="workspace-main-state__watermark" src="/logo-mark.svg" alt="" aria-hidden="true" />
+          <img class="workspace-main-state__watermark" src="/logo.svg" alt="" aria-hidden="true" />
           <strong>工作台不可用</strong>
           <span>{{ loadError || '请从 Mission 导航进入一个 Project Workspace。' }}</span>
           <button v-if="loadError" type="button" @click="loadWorkspace()">重新加载</button>

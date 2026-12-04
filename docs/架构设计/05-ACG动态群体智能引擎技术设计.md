@@ -74,7 +74,7 @@ ACGBlueprint（节点+边+约束的统一计算图）
 **边（2 类）**：`DEPENDENCY`（任务依赖，执行器据此算就绪集）和 `CONTROL_FLOW`。
 
 Kernel 图只承载执行拓扑。通信、记忆、证据和逻辑 Agent 绑定通过编译包中的运行时
-Manifest 提供。编译包 V5 的 `IF` 控制规则记录可选的 `joinNodeId`，执行器据此
+Manifest 提供。ACG 编译包的 `IF` 控制规则记录可选的 `joinNodeId`，执行器据此
 重建条件分支和汇合行为。
 
 ### 2.1 线性工作流自动升格（向下兼容基石）

@@ -1,6 +1,6 @@
 // 品牌标三选一的资产清单。三套标的现役来源：
 // - ember（焰标，默认）：2026-11-09 提交 9f96644d 换上的橙色三角标，沿用 public 根路径
-//   （/logo.svg、/logo-mark.svg、/logo.webp），保证默认视觉与既有部署逐字节一致。
+//   （/logo.svg、/logo.webp），保证默认视觉与既有部署逐字节一致。
 // - ink（弈章）：2026-11-11 换装用户提供的篆书「弈」位图，SVG 版全数退役。
 //   themeAssets 按主题直接切换透明底变体：浅色主题显示黑线 logo-light.png、深色主题
 //   显示白线 logo-dark.png（useBrand 跟踪当前配色即时换图，无滤镜反相）；
@@ -33,7 +33,7 @@ export const BRAND_PACKS: BrandPack[] = [
     label: '焰标',
     description: '橙色三角焰形标，当前默认品牌标。',
     main: '/logo.svg',
-    mark: '/logo-mark.svg',
+    mark: '/logo.svg',
     landing: '/logo.webp',
     favicon: '/logo.webp',
     faviconType: 'image/webp'

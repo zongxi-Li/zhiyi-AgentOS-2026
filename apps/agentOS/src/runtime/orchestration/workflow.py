@@ -1429,12 +1429,6 @@ class RuntimeApplication(CollaboratorAccess):
             self._assert_runtime_planning_current(run)
             return self.runtime_planning_application.apply(run, state, observation, decision, loop)
 
-    def _project_acg_event(
-        self, run: RuntimeRunRecord, state: ACGExecutionState, event: dict
-    ) -> None:
-        """委托执行服务投影单个图事件；保留既有调用点的稳定接缝。"""
-        self.acg_execution_service._project_event(run, state, event)
-
     def _validate_acg_state_references(
         self,
         *,

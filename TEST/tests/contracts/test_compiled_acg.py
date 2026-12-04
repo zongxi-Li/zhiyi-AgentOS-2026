@@ -1,4 +1,4 @@
-"""Canonical V5 Compiled ACG package contract and fail-closed version tests."""
+"""Compiled ACG package contract and fail-closed version tests."""
 
 from copy import deepcopy
 

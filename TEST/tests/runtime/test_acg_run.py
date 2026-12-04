@@ -146,9 +146,9 @@ def test_runtime_executes_prepared_acg_with_reference_state() -> None:
         assert metrics["totalMs"] >= metrics["executionMs"]
 
 
-def test_runtime_rejects_persisted_v4_package() -> None:
+def test_runtime_rejects_incompatible_persisted_package() -> None:
     runtime = _runtime()
-    task = runtime.create_mission("v4 persisted package", workflow_id="acg-run")
+    task = runtime.create_mission("incompatible persisted package", workflow_id="acg-run")
     _, run = runtime.prepare_run(task.mission_id)
     persisted = runtime.workflow_store.get_run(run.run_id)
     package = persisted.execution_state["compiledACGPackage"]
@@ -726,7 +726,7 @@ def test_runtime_persists_completed_node_without_tool_calls_before_run_end() -> 
     _, run = runtime.prepare_run(task.mission_id)
     state = ACGExecutionState(runId=run.run_id, completedStepIds=["extract"])
 
-    runtime._project_acg_event(
+    runtime.acg_execution_service._project_event(
         run,
         state,
         {"type": "node_completed", "stepId": "extract", "outputSummary": "done"},
@@ -766,7 +766,7 @@ def test_runtime_persists_incremental_projection_and_replays_commit_idempotently
         }],
     }
 
-    runtime._project_acg_event(run, state, event)
+    runtime.acg_execution_service._project_event(run, state, event)
     first = runtime.workflow_store.get_run(run.run_id)
     first_revision = first.runtime_revision
     first_updated_at = first.updated_at
@@ -781,7 +781,7 @@ def test_runtime_persists_incremental_projection_and_replays_commit_idempotently
     ) == {"answer": "complete"}
     assert len(first_model_calls) == 1
 
-    runtime._project_acg_event(run, state, event)
+    runtime.acg_execution_service._project_event(run, state, event)
     second = runtime.workflow_store.get_run(run.run_id)
 
     assert second.runtime_revision == first_revision
@@ -801,7 +801,7 @@ def test_runtime_projection_revision_and_updated_at_survive_sqlite_round_trip(tm
     initial = sqlite_store.get_run(run.run_id)
     state = ACGExecutionState(runId=run.run_id, completedStepIds=["extract"])
 
-    runtime._project_acg_event(
+    runtime.acg_execution_service._project_event(
         run,
         state,
         {"type": "node_completed", "stepId": "extract", "commitId": "commit:sqlite:1"},
@@ -825,7 +825,7 @@ def test_runtime_marks_parallel_failed_and_cancelled_steps_before_run_failure() 
     run.steps[1].status = StepStatus.RUNNING
     runtime.workflow_store.save_run(run)
 
-    runtime._project_acg_event(
+    runtime.acg_execution_service._project_event(
         run,
         ACGExecutionState(runId=run.run_id),
         {"type": "superstep_failed", "failedStepIds": ["failed"], "cancelledStepIds": ["cancelled"]},
@@ -1115,8 +1115,8 @@ def test_runtime_does_not_duplicate_trace_for_replayed_node_commit() -> None:
         "provenanceEvents": [{"eventType": "data_produced", "payload": {"eventId": "prod_000001", "fieldNames": ["title"]}}],
     }
 
-    runtime._project_acg_event(run, state, event)
-    runtime._project_acg_event(run, state, event)
+    runtime.acg_execution_service._project_event(run, state, event)
+    runtime.acg_execution_service._project_event(run, state, event)
 
     assert len([item for item in run.trace if item.event_type.value == "step_succeeded"]) == 1
     assert len([item for item in run.trace if item.observation == "Step memory policy applied"]) == 1
