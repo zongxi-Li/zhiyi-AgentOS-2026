@@ -60,13 +60,22 @@ const edges = computed(() => props.blueprint.edges.map((edge, index) => {
   const change = changes.value.edges.get(edge.edgeId)
   const stroke = change ? graphChangeColor[change]
     : 'color-mix(in srgb, var(--wb-text, #26332f) 55%, var(--wb-text-secondary, #8590a3))'
+  // An edge is "live" while its source has produced output and its target is
+  // still consuming it — that is the only window where work is actually moving
+  // across the wire, so it is the only window we animate. Historical snapshots
+  // and removed edges never flow.
+  const sourceStatus = props.statuses[edge.sourceId]?.status
+  const targetStatus = props.statuses[edge.targetId]?.status
+  const flowing = !props.historical && !change
+    && (sourceStatus === 'completed' || sourceStatus === 'running')
+    && targetStatus === 'running'
   return {
     id: edge.edgeId || `execution-edge-${index}`, source: edge.sourceId, target: edge.targetId,
     type: 'default', markerEnd: MarkerType.ArrowClosed,
     style: { stroke, strokeWidth: change ? 2 : emphasized ? 1.6 : 1.1, opacity: change ? 0.95 : emphasized ? 0.9 : 0.45,
       ...(change === 'removed' ? { strokeDasharray: '6 5' } : {}) },
     label: change ? graphChangeLabel[change] : undefined,
-    class: [change ? `difference-${change}` : '', !props.historical && edge.activation === 'inactive' ? 'is-inactive' : ''].filter(Boolean).join(' ')
+    class: [change ? `difference-${change}` : '', !props.historical && edge.activation === 'inactive' ? 'is-inactive' : '', flowing ? 'is-flowing' : ''].filter(Boolean).join(' ')
   }
 }))
 const close = () => { expandedId.value = '' }
@@ -182,7 +191,19 @@ defineExpose({ actualSize, overview, zoomBy, close })
 <style scoped>
 :deep(.vue-flow__node-execution) { border: 0; padding: 0; background: transparent; }
 :deep(.vue-flow__edge.is-inactive path) { stroke-dasharray: 6 5; }
-:deep(.vue-flow__edge-path) { transition: opacity 160ms ease; }
+:deep(.vue-flow__edge-path) { transition: opacity 160ms ease, stroke 200ms var(--ease-out); }
+
+/* Live edge: a dash pattern marches source → target so the reader can see which
+   direction work is travelling. stroke-dashoffset is compositor-cheap and keeps
+   the solid base stroke underneath, so the edge never looks broken. */
+:deep(.vue-flow__edge.is-flowing .vue-flow__edge-path) {
+  stroke-dasharray: 5 7;
+  animation: acg-edge-flow 620ms linear infinite;
+}
+@keyframes acg-edge-flow {
+  to { stroke-dashoffset: -12; }
+}
+
 :deep(.vue-flow__node.difference-added .execution-node) { border-color: var(--sem-success, #8bcb78); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sem-success, #8bcb78) 15%, transparent); }
 :deep(.vue-flow__node.difference-updated .execution-node) { border-color: var(--sem-waiting, #d9b86c); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sem-waiting, #d9b86c) 15%, transparent); }
 :deep(.vue-flow__node.difference-removed .execution-node) { border-color: var(--sem-failed, #e06c75); border-style: dashed; background: color-mix(in srgb, var(--sem-failed, #e06c75) 7%, var(--wb-surface-2, #e6edf2)); }

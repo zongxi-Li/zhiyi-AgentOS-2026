@@ -16,27 +16,27 @@
         </div>
         <div class="saved-summary">
           <span class="metric-label">累计节省</span>
-          <strong>{{ formatNum(metrics.tokensSaved) }}</strong>
+          <strong>{{ formatNum(tokensSaved) }}</strong>
           <span class="saved-unit">Token</span>
         </div>
       </div>
       <div class="delivery-summary">
         <span class="metric-label">投递 / 可获取</span>
-        <strong>{{ formatNum(metrics.tokensDelivered) }} <i>/</i> {{ formatNum(metrics.tokensAvailable) }}</strong>
+        <strong>{{ formatNum(tokensDelivered) }} <i>/</i> {{ formatNum(tokensAvailable) }}</strong>
       </div>
     </div>
 
     <div class="signal-grid" aria-label="运行质量信号">
       <div class="signal-card" :class="{ warn: metrics.recoveryCount > 0 }">
-        <span class="metric-value">{{ metrics.recoveryCount }}</span>
+        <span class="metric-value">{{ formatCount(recoveryCount) }}</span>
         <span class="metric-label">自愈恢复次数</span>
       </div>
       <div class="signal-card">
-        <span class="metric-value">{{ metrics.interactionCount }}</span>
+        <span class="metric-value">{{ formatCount(interactionCount) }}</span>
         <span class="metric-label">运行时交互</span>
       </div>
       <div class="signal-card" :class="{ danger: metrics.contractViolationCount > 0 }">
-        <span class="metric-value">{{ metrics.contractViolationCount }}</span>
+        <span class="metric-value">{{ formatCount(contractViolationCount) }}</span>
         <span class="metric-label">契约异常</span>
       </div>
     </div>
@@ -66,6 +66,7 @@
 import { computed } from 'vue'
 import { DataLine } from '@element-plus/icons-vue'
 import type { AcgLowEntropyMetrics } from '@/services/api/agentos'
+import { useCountUp } from '@/composables/useCountUp'
 
 const props = withDefaults(defineProps<{
   metrics?: AcgLowEntropyMetrics
@@ -83,18 +84,31 @@ const props = withDefaults(defineProps<{
   })
 })
 
-const savingPercent = computed(() => `${((props.metrics.effectiveSavingRatio ?? props.metrics.averageSavingRatio) * 100).toFixed(1)}%`)
+// Counters tween toward their target so a polling update reads as movement
+// rather than a silent repaint. See useCountUp for the reduced-motion path.
+const savingRatio = useCountUp(() => (props.metrics.effectiveSavingRatio ?? props.metrics.averageSavingRatio) * 100)
+const tokensSaved = useCountUp(() => props.metrics.tokensSaved)
+const tokensDelivered = useCountUp(() => props.metrics.tokensDelivered)
+const tokensAvailable = useCountUp(() => props.metrics.tokensAvailable)
+const recoveryCount = useCountUp(() => props.metrics.recoveryCount, 450)
+const interactionCount = useCountUp(() => props.metrics.interactionCount, 450)
+const contractViolationCount = useCountUp(() => props.metrics.contractViolationCount, 450)
+
+const savingPercent = computed(() => `${savingRatio.value.toFixed(1)}%`)
 
 const deliveredPercent = computed(() => {
-  const { tokensAvailable, tokensDelivered } = props.metrics
-  if (!tokensAvailable) return '0%'
-  return `${Math.min(100, (tokensDelivered / tokensAvailable) * 100).toFixed(1)}%`
+  const { tokensAvailable: available } = props.metrics
+  if (!available) return '0%'
+  return `${Math.min(100, (tokensDelivered.value / available) * 100).toFixed(1)}%`
 })
 
 const formatNum = (n: number) => {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}k`
-  return String(n ?? 0)
+  return String(Math.round(n ?? 0))
 }
+
+// Whole-count metrics must not show fractional digits mid-tween.
+const formatCount = (n: number) => String(Math.round(n))
 </script>
 
 <style scoped>
@@ -168,7 +182,8 @@ const formatNum = (n: number) => {
 .bar-fill {
   height: 100%; border-radius: inherit;
   background: linear-gradient(90deg, color-mix(in srgb, var(--bg-card) 30%, var(--primary-color)), var(--primary-color));
-  transition: width .4s ease;
+  /* Matches the useCountUp tween so the bar and its label settle together. */
+  transition: width 600ms var(--ease-out);
 }
 .bar-caption { color: var(--text-muted); font-size: 9px; }
 

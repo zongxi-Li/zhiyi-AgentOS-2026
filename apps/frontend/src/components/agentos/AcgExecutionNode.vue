@@ -12,6 +12,21 @@ const emit = defineEmits<{
 const content = ref<HTMLElement | null>(null)
 const contentHeight = ref(300)
 const progress = ref(0)
+// Terminal transitions (completed / failed) get a one-shot ring so a state change
+// reads as an event even when the reader is looking at a different part of the
+// graph. Driven by a class rather than a keyframe restart so it never replays on
+// unrelated re-renders.
+const flash = ref(false)
+let flashTimer: number | undefined
+watch(() => props.status, (status, previous) => {
+  if (!previous || status === previous) return
+  if (status !== 'completed' && status !== 'failed') return
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  flash.value = false
+  void nextTick(() => { flash.value = true })
+  if (flashTimer !== undefined) window.clearTimeout(flashTimer)
+  flashTimer = window.setTimeout(() => { flash.value = false }, 900)
+})
 const spring = useSpring(0, { stiffness: 230, damping: 32, mass: 1 })
 const width = computed(() => 320 + 60 * progress.value)
 const height = computed(() => 44 + (contentHeight.value - 44) * progress.value)
@@ -44,11 +59,15 @@ onMounted(() => {
   if (content.value) observer.observe(content.value)
   measure()
 })
-onBeforeUnmount(() => { observer?.disconnect(); spring.stop() })
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  spring.stop()
+  if (flashTimer !== undefined) window.clearTimeout(flashTimer)
+})
 </script>
 
 <template>
-  <div class="execution-node" :class="[{ 'is-open': progress > 0.01 }, status]"
+  <div class="execution-node" :class="[{ 'is-open': progress > 0.01, 'is-flash': flash }, status]"
     :style="{ width: `${width}px`, height: `${height}px`, borderRadius: `${22 - 6 * progress}px` }">
     <Handle type="target" :position="Position.Left" :connectable="false" />
     <button class="execution-node__capsule" type="button" :title="name" :aria-label="`${name} · ${statusLabel}`"
@@ -69,8 +88,10 @@ onBeforeUnmount(() => { observer?.disconnect(); spring.stop() })
 </template>
 
 <style scoped>
-/* 卡片底色在主题面上向文字色提亮一档，边框同步提亮：暗色画布上不再沉入背景。 */
-.execution-node { position: relative; box-sizing: border-box; overflow: hidden; border: 1px solid color-mix(in srgb, var(--wb-text, #26332f) 18%, var(--wb-border, #64748b)); background: color-mix(in srgb, var(--wb-text, #26332f) 8%, var(--wb-surface-2, #e6edf2)); color: var(--wb-text, #26332f); box-shadow: 0 2px 7px #00000014; }
+/* 卡片底色在主题面上向文字色提亮一档，边框同步提亮：暗色画布上不再沉入背景。
+   border-color / background / box-shadow 过渡让 running → completed 这类状态切换
+   渐变到位，而不是在同一帧里硬切；宽度高度仍由 spring 驱动，不参与过渡。 */
+.execution-node { position: relative; box-sizing: border-box; overflow: hidden; border: 1px solid color-mix(in srgb, var(--wb-text, #26332f) 18%, var(--wb-border, #64748b)); background: color-mix(in srgb, var(--wb-text, #26332f) 8%, var(--wb-surface-2, #e6edf2)); color: var(--wb-text, #26332f); box-shadow: 0 2px 7px #00000014; transition: border-color var(--dur-slow) var(--ease-out), background-color var(--dur-slow) var(--ease-out), box-shadow var(--dur-slow) var(--ease-out); }
 .execution-node.is-open { border-color: var(--wb-accent, #6ea8fe); background: var(--wb-surface-1, #fff); box-shadow: 0 10px 28px #00000026; }
 .execution-node.running { border-color: var(--sem-running, #6ea8fe); background: color-mix(in srgb, var(--sem-running, #6ea8fe) 8%, var(--wb-surface-2, #e6edf2)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sem-running, #6ea8fe) 16%, transparent); }
 .execution-node.completed { border-color: var(--sem-success, #8bcb78); }
@@ -95,7 +116,14 @@ onBeforeUnmount(() => { observer?.disconnect(); spring.stop() })
 .running .execution-node__status { color: var(--sem-running, #6ea8fe); font-weight: 600; }
 .execution-node__activity { width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: currentColor; animation: execution-activity 1.6s ease-in-out infinite; }
 @keyframes execution-activity { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 18%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .execution-node__activity { animation: none; } }
+/* Terminal-state ring: expands outward and fades, so the eye catches the change
+   without the card itself moving. Colour follows the node's own status token. */
+.execution-node.is-flash::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; border: 2px solid var(--node-focus-color, var(--wb-accent, #6ea8fe)); pointer-events: none; animation: execution-flash 900ms var(--ease-out) forwards; }
+@keyframes execution-flash {
+  0% { opacity: 0.95; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.06, 1.28); }
+}
+@media (prefers-reduced-motion: reduce) { .execution-node__activity { animation: none; } .execution-node.is-flash::after { animation: none; opacity: 0; } }
 .execution-node__measure { position: absolute; top: 0; left: 0; width: 378px; }
 .execution-node :deep(.vue-flow__handle) { width: 1px; height: 1px; min-width: 0; min-height: 0; opacity: 0; border: 0; pointer-events: none; }
 .execution-node__capsule:focus-visible { outline: 2px solid var(--wb-accent, #6ea8fe); outline-offset: -4px; border-radius: 22px; }
