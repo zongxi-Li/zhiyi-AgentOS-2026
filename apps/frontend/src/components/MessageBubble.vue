@@ -226,6 +226,7 @@
         <div
           v-else-if="message.content"
           class="message-text markdown-body"
+          :class="{ 'is-streaming': isStreamingText }"
           v-html="renderedMessageHtml"
         />
 
@@ -596,6 +597,10 @@ const showContinuationStatus = computed(() => {
     && Boolean(props.message.content)
     && (props.message.streamActivity === 'receiving' || props.message.streamActivity === 'waiting')
 })
+
+// Drives the trailing caret on the markdown body. Only 'receiving' means tokens
+// are arriving; 'waiting' is a stalled stream and should not look like typing.
+const isStreamingText = computed(() => props.message.streamActivity === 'receiving')
 
 const continuationLabel = computed(() => {
   if (props.message.streamPhase) return props.message.streamPhase
@@ -1032,6 +1037,29 @@ const formatTime = (date: Date) => {
 
 .message-text.markdown-body {
   white-space: normal;
+}
+
+/* Streaming caret. The body is re-rendered through v-html on every chunk, which
+   recreates every child node — so a per-chunk entrance animation on the content
+   would restart across the whole message and flicker. A caret on the container
+   survives that, and reads as "still generating" without touching the text. */
+.message-text.is-streaming::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  background: currentColor;
+  animation: stream-caret 1s steps(1) infinite;
+}
+@keyframes stream-caret {
+  0%, 49% { opacity: 0.85; }
+  50%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .message-text.is-streaming::after { animation: none; opacity: 0.85; }
 }
 
 /* 元素排版（标题/列表/代码块/引用/表格）交给 global.css 引入的
