@@ -147,6 +147,32 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), transform 180ms var(--ease-out);
 
+  /* Motion tokens — brand-spec pins interactive motion to 160-220ms on --ease-out.
+     Duration scale: fast for hover/focus feedback, base for state changes,
+     slow for layout moves and view transitions. Never exceed --dur-slow for UI
+     feedback; longer curves belong to the landing page only. */
+  --dur-fast: 140ms;
+  --dur-base: 180ms;
+  --dur-slow: 220ms;
+  --dur-view: 320ms;
+  /* Entrance/exit pairs: elements leaving accelerate (ease-in) so they clear
+     the stage before the incoming element settles. */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Overshoot curve for discrete affordances (toggle knob, chip, node expand).
+     Kept subtle: the workbench is an audit console, not a marketing page. */
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  /* Stagger step for list entrances; cap the total so long lists stay snappy. */
+  --stagger-step: 28ms;
+  --stagger-max: 8;
+  /* Distance tokens keep entrances consistent instead of ad-hoc px values. */
+  --enter-offset-sm: 6px;
+  --enter-offset-md: 12px;
+  --enter-scale: 0.98;
+  /* Standard entrance used by <Transition> / <TransitionGroup> wrappers. */
+  --transition-enter: opacity var(--dur-base) var(--ease-out), transform var(--dur-slow) var(--ease-out);
+  --transition-leave: opacity var(--dur-fast) var(--ease-in), transform var(--dur-fast) var(--ease-in);
+
   /* Workbench visual language — derived from the active product theme. */
   --wb-bg: var(--bg-app);
   --wb-surface-shell: color-mix(in srgb, var(--bg-app) 90%, var(--bg-sidebar));
@@ -1194,14 +1220,21 @@ html[data-workbench-status-bar='on'] .app-shell-body {
   -webkit-text-fill-color: transparent;
 }
 
+/* Single global fallback for reduced motion. Components should NOT re-declare
+   this query for plain CSS transitions — add a local override only when a
+   behaviour must change (e.g. a JS-driven spring that needs useReducedMotion).
+   transition-delay is zeroed alongside duration: staggered list entrances would
+   otherwise hold items invisible long after the animation itself is disabled. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
   }
 }
 

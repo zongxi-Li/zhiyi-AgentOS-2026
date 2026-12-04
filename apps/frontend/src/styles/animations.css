@@ -1,134 +1,137 @@
-/* 动画样式 */
+/* Motion utilities — shared transition classes and keyframes.
 
-/* 淡入动画 */
+   This file used to hold ad-hoc global animations plus `.el-button:hover` /
+   `.el-card:hover` transforms that made every button and card in the audit
+   console drift on hover. Those are gone. What remains is opt-in: components
+   reference these classes from <Transition> / <TransitionGroup>, or apply the
+   keyframes directly.
+
+   Timing comes from the motion tokens in global.css (--dur-*, --ease-*). The
+   global prefers-reduced-motion block already collapses durations and delays,
+   so nothing here needs its own media query. */
+
+/* ── View / route transitions ─────────────────────────────────────────── */
+
+.view-fade-enter-active {
+  transition: opacity var(--dur-view) var(--ease-out), transform var(--dur-view) var(--ease-out);
+}
+.view-fade-leave-active {
+  transition: opacity var(--dur-fast) var(--ease-in), transform var(--dur-fast) var(--ease-in);
+}
+.view-fade-enter-from {
+  opacity: 0;
+  transform: translate3d(0, var(--enter-offset-sm), 0);
+}
+.view-fade-leave-to {
+  opacity: 0;
+}
+
+/* ── List item transitions (messages, conversations, runs, timeline rows) ── */
+
+.list-item-enter-active {
+  transition: var(--transition-enter);
+}
+.list-item-leave-active {
+  transition: var(--transition-leave);
+}
+/* Leaving rows are taken out of flow so the rows below glide up instead of
+   jumping once the element is removed from the DOM. */
+.list-item-leave-active {
+  position: absolute;
+  width: 100%;
+}
+.list-item-enter-from {
+  opacity: 0;
+  transform: translate3d(0, var(--enter-offset-md), 0) scale(var(--enter-scale));
+}
+.list-item-leave-to {
+  opacity: 0;
+  transform: translate3d(0, calc(var(--enter-offset-sm) * -1), 0) scale(var(--enter-scale));
+}
+/* Reordering (drag, filter, status-driven resort) glides instead of snapping. */
+.list-item-move {
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
+/* ── Panel / disclosure ───────────────────────────────────────────────── */
+
+.panel-collapse-enter-active {
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-slow) var(--ease-out);
+}
+.panel-collapse-leave-active {
+  transition: opacity var(--dur-fast) var(--ease-in), transform var(--dur-fast) var(--ease-in);
+}
+.panel-collapse-enter-from,
+.panel-collapse-leave-to {
+  opacity: 0;
+  transform: translate3d(0, calc(var(--enter-offset-sm) * -1), 0);
+}
+
+/* ── Popover / menu origin-aware scale ────────────────────────────────── */
+
+.pop-scale-enter-active {
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-spring);
+}
+.pop-scale-leave-active {
+  transition: opacity var(--dur-fast) var(--ease-in), transform var(--dur-fast) var(--ease-in);
+}
+.pop-scale-enter-from,
+.pop-scale-leave-to {
+  opacity: 0;
+  transform: scale(0.94);
+}
+
+/* ── Keyframes ────────────────────────────────────────────────────────── */
+
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translate3d(0, var(--enter-offset-sm), 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-.fade-in {
-  animation: fadeIn 0.3s ease-in-out;
-}
-
-/* 滑入动画 */
-@keyframes slideIn {
+@keyframes shimmer {
   from {
-    transform: translateX(-100%);
-    opacity: 0;
+    background-position: 200% 0;
   }
   to {
-    transform: translateX(0);
-    opacity: 1;
+    background-position: -200% 0;
   }
 }
 
-.slide-in {
-  animation: slideIn 0.3s ease-out;
-}
-
-/* 消息气泡动画 */
-@keyframes messageAppear {
-  from {
-    opacity: 0;
-    transform: scale(0.9) translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-.message-bubble {
-  animation: messageAppear 0.3s ease-out;
-}
-
-/* 加载动画 */
 @keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
   to {
     transform: rotate(360deg);
   }
 }
 
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-/* 脉冲动画 */
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.7;
-    transform: scale(1.05);
-  }
-}
-
-.pulse {
-  animation: pulse 2s ease-in-out infinite;
-}
-
-/* 状态点脉冲动画 */
+/* Breathing halo for live/active indicators. Opacity + scale only, so the
+   compositor handles it without repainting the surrounding surface. */
 @keyframes statusPulse {
   0%, 100% {
     opacity: 1;
     transform: scale(1);
-    box-shadow: 0 0 8px rgba(103, 194, 58, 0.5);
   }
   50% {
-    opacity: 0.8;
-    transform: scale(1.1);
-    box-shadow: 0 0 12px rgba(103, 194, 58, 0.8);
+    opacity: 0.55;
+    transform: scale(1.18);
   }
 }
 
-/* 按钮悬停效果 */
-.el-button {
-  transition: all 0.3s ease;
+/* Skeleton placeholder — a moving highlight reads as "loading" far better than
+   a static grey block, and stays cheap because it only shifts a background. */
+.skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--text-primary) 7%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.6s var(--ease-in-out) infinite;
 }
-
-.el-button:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--box-shadow-hover);
-}
-
-/* 卡片悬停效果 */
-.el-card {
-  transition: var(--transition-base);
-}
-
-.el-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--box-shadow-hover);
-}
-
-/* 输入框焦点效果 */
-.el-input__wrapper {
-  transition: all 0.3s ease;
-}
-
-.el-input__wrapper.is-focus {
-  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
-}
-
-/* 页面切换动画 */
-.page-transition-enter-active,
-.page-transition-leave-active {
-  transition: opacity 0.3s ease;
-}
-
-.page-transition-enter-from,
-.page-transition-leave-to {
-  opacity: 0;
-}
-
