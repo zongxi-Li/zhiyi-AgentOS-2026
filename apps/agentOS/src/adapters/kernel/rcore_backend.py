@@ -52,6 +52,10 @@ class RCoreBackend:
     def boot_id(self) -> str | None:
         return self._boot_id
 
+    @property
+    def connected(self) -> bool:
+        return self._transport is not None
+
     def _request_id(self) -> str:
         session = self.session_id or uuid.uuid4().hex
         return f"{session}:{uuid.uuid4().hex[:24]}"
@@ -103,6 +107,12 @@ class RCoreBackend:
                 raise KernelAdapterError("AOB_HELLO_INVALID", "Guest feature manifest is invalid")
             self.features = tuple(features)
             self._last_event_seq = 0
+        except (TimeoutError, asyncio.TimeoutError) as exc:
+            await transport.close()
+            self._transport = None
+            raise KernelAdapterError(
+                "KERNEL_TIMEOUT", "rCore Guest did not complete the AOB hello handshake", retryable=True
+            ) from exc
         except BaseException:
             await transport.close()
             self._transport = None
@@ -129,7 +139,16 @@ class RCoreBackend:
             if remaining <= 0:
                 raise TimeoutError
             raw = await asyncio.wait_for(self._transport.read_frame(), remaining)
-            for message in self.codec.feed(raw):
+            try:
+                decoded = self.codec.feed(raw)
+            except KernelAdapterError as exc:
+                raise KernelAdapterError(
+                    exc.code,
+                    "Guest returned an invalid AOB frame; operation outcome may be unknown",
+                    outcome_unknown=True,
+                    request_id=request_id,
+                ) from exc
+            for message in decoded:
                 if message["kind"] == "event":
                     self._accept_event(message)
                     continue
