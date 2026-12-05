@@ -291,7 +291,7 @@ class RCoreBackend:
                 }
             if self._transport is None:
                 await self._connect()
-            if record.get("boot_id") != self.boot_id or self.last_boot_changed:
+            if record.get("boot_id") != self.boot_id:
                 record.update(status="invalidated", result_code="GUEST_REBOOTED")
                 self._remember_completed(request_id, record)
                 return {"request_id": request_id, "status": "invalidated", "boot_id": self.boot_id}
