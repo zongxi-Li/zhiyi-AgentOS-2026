@@ -46,9 +46,9 @@ class QemuSerialTcpClient:
             raise KernelAdapterError("KERNEL_UNAVAILABLE", "serial client is not connected", retryable=True)
         try:
             frame = await asyncio.wait_for(self._reader.readline(), self.timeout_seconds)
-        except asyncio.LimitOverrunError as exc:
+        except (asyncio.LimitOverrunError, ValueError) as exc:
             raise KernelAdapterError("FRAME_TOO_LARGE", "serial frame exceeds the configured limit") from exc
-        except (OSError, TimeoutError, ValueError) as exc:
+        except (OSError, TimeoutError) as exc:
             raise KernelAdapterError(
                 "KERNEL_DISCONNECTED", "QEMU serial read failed", outcome_unknown=True
             ) from exc
