@@ -15,6 +15,7 @@ class MockGuest:
         self,
         *,
         boot_id: str = "mock-boot-1",
+        bridge_pid: int = 7,
         abi: dict[str, int] | None = None,
         features: tuple[str, ...] = (
             "system.ping", "system.capabilities", "agent.create",
@@ -23,6 +24,7 @@ class MockGuest:
         handlers: dict[str, Callable[[dict[str, Any]], Any]] | None = None,
     ) -> None:
         self.boot_id = boot_id
+        self.bridge_pid = bridge_pid
         self.abi = dict(abi or {"agent": 1, "domain": 1, "capability": 1})
         self.features = features
         self.handlers = handlers or {}
@@ -39,12 +41,19 @@ class MockGuest:
     def transport(self) -> "MockGuestTransport":
         return MockGuestTransport(self)
 
-    def reboot(self, boot_id: str) -> None:
+    def reboot(self, boot_id: str, *, bridge_pid: int | None = None) -> None:
         self.boot_id = boot_id
+        self.bridge_pid = bridge_pid or (self.bridge_pid + 1)
         self._session_id = None
         self._by_id.clear()
         self._by_key.clear()
         self.effects.clear()
+
+    def restart_bridge(self, *, bridge_pid: int | None = None) -> None:
+        self.bridge_pid = bridge_pid or (self.bridge_pid + 1)
+        self._session_id = None
+        self._by_id.clear()
+        self._by_key.clear()
 
     @staticmethod
     def _signature(request: dict[str, Any]) -> str:
@@ -97,6 +106,7 @@ class MockGuest:
                 "protocol": "aob.rpc.v1",
                 "guest_os": "zhiyi-rCore",
                 "boot_id": self.boot_id,
+                "bridge_pid": self.bridge_pid,
                 "bridge_version": "0.1.0",
                 "abi": dict(self.abi),
                 "features": list(self.features),
