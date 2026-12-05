@@ -310,14 +310,15 @@ class RCoreBackend:
         async with self._lock:
             record = self.pending.get(request_id) or self.completed.get(request_id)
             if record is None:
-                return {"request_id": request_id, "status": "not_found", "boot_id": self.boot_id}
+                return {"request_id": request_id, "status": "not_found", "boot_id": self.boot_id, "bridge_pid": self._bridge_pid}
             if record.get("boot_id") != self.boot_id or record.get("bridge_pid") != self._bridge_pid:
-                return {"request_id": request_id, "status": "invalidated", "boot_id": self.boot_id}
+                return {"request_id": request_id, "status": "invalidated", "boot_id": self.boot_id, "bridge_pid": self._bridge_pid}
             if record.get("status") != "unknown":
                 return {
                     "request_id": request_id,
                     "status": record.get("status"),
                     "boot_id": self.boot_id,
+                    "bridge_pid": self._bridge_pid,
                     **({"result": record["result"]} if "result" in record else {}),
                 }
             if self._transport is None:
@@ -325,18 +326,18 @@ class RCoreBackend:
             if record.get("boot_id") != self.boot_id or record.get("bridge_pid") != self._bridge_pid:
                 record.update(status="invalidated", result_code="GUEST_OR_BRIDGE_RESTARTED")
                 self._remember_completed(request_id, record)
-                return {"request_id": request_id, "status": "invalidated", "boot_id": self.boot_id}
+                return {"request_id": request_id, "status": "invalidated", "boot_id": self.boot_id, "bridge_pid": self._bridge_pid}
             try:
                 result = await self._exchange(
                     deepcopy(record["envelope"]), timeout_seconds=self.timeout_seconds
                 )
             except KernelAdapterError as exc:
                 if exc.code == "OUTCOME_UNKNOWN":
-                    return {"request_id": request_id, "status": "unknown", "boot_id": self.boot_id}
+                    return {"request_id": request_id, "status": "unknown", "boot_id": self.boot_id, "bridge_pid": self._bridge_pid}
                 raise
             record.update(status="completed", result=result, result_code="OK")
             self._remember_completed(request_id, record)
-            return {"request_id": request_id, "status": "completed", "result": result, "boot_id": self.boot_id}
+            return {"request_id": request_id, "status": "completed", "result": result, "boot_id": self.boot_id, "bridge_pid": self._bridge_pid}
 
     async def close(self) -> None:
         if self._transport is not None:
