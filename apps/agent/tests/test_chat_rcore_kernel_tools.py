@@ -180,3 +180,19 @@ async def test_oscode_only_offers_kernel_methods_advertised_by_guest():
     assert "kernel_agent_create" not in names
     assert "kernel_capability_create" not in names
     await provider.backend.close()
+
+
+def test_rCore_guest_mutations_require_explicit_host_approval():
+    from app.tools.permissions import PermissionDecision, PermissionPolicy, PermissionScope, SessionPermissionStore
+
+    policy = PermissionPolicy()
+    grants = SessionPermissionStore()
+    read_scope = PermissionScope(
+        capability_id="rcore.read", workspace_id="rcore-guest", relative_path="."
+    )
+    mutate_scope = PermissionScope(
+        capability_id="rcore.mutate", workspace_id="rcore-guest", relative_path="."
+    )
+
+    assert policy.evaluate(read_scope, session_id="s", session_grants=grants) is PermissionDecision.ALLOW
+    assert policy.evaluate(mutate_scope, session_id="s", session_grants=grants) is PermissionDecision.ASK
