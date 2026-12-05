@@ -232,3 +232,76 @@ async def test_disabled_guest_reports_unavailable_instead_of_falling_back(monkey
     with pytest.raises(HTTPException) as caught:
         await chat.chat_text(chat.ChatRequest(text="inspect Guest", workspace_target="rcore"))
     assert caught.value.detail["code"] == "GUEST_WORKSPACE_UNAVAILABLE"
+
+
+@pytest.mark.asyncio
+async def test_guest_file_routes_read_only_proxy_root_listing_and_content(monkeypatch):
+    from app.api import chat
+    from app.tools.runtime import AgentsToolRuntime
+
+    guest = MockGuest(
+        features=("system.ping", "system.capabilities", "fs.list", "fs.read"),
+        handlers={
+            "fs.list": lambda params: {
+                "path": ".", "offset": params.get("offset", 0), "next_offset": 1,
+                "has_more": False, "entries": [{"name": "patrol.txt", "type": "file"}],
+            },
+            "fs.read": lambda params: {
+                "path": params["path"], "offset": params["offset"],
+                "next_offset": 18, "eof": True, "content": "patrol complete\nready",
+            },
+        },
+    )
+    runtime = AgentsToolRuntime(ChatToolCatalog(kernel_tool_provider=_provider(guest), legacy_terminal_enabled=False))
+    monkeypatch.setattr(chat, "get_chat_tool_runtime", lambda: runtime)
+
+    listing = await chat.guest_files(offset=0)
+    preview = await chat.guest_file(path="patrol.txt", offset=0, limit=256)
+
+    assert listing["entries"] == [{"name": "patrol.txt", "type": "file"}]
+    assert preview["content"] == "patrol complete\nready"
+    assert [request["method"] for request in guest.requests if request["method"].startswith("fs.")] == ["fs.list", "fs.read"]
+    assert all(request["params"].get("path") != "C:/" for request in guest.requests)
+    await runtime.catalog._kernel_tool_provider.backend.close()
+
+
+@pytest.mark.asyncio
+async def test_guest_file_route_rejects_paths_outside_root():
+    from fastapi import HTTPException
+
+    from app.api import chat
+
+    with pytest.raises(HTTPException) as caught:
+        await chat.guest_file(path="../outside.txt")
+    assert caught.value.status_code == 400
+    assert caught.value.detail["code"] == "GUEST_FILE_PATH_INVALID"
+
+
+@pytest.mark.asyncio
+async def test_guest_file_route_reports_binary_content_as_unsupported_media(monkeypatch):
+    from fastapi import HTTPException
+
+    from adapters.kernel.protocols import KernelAdapterError
+    from app.api import chat
+    from app.tools.runtime import AgentsToolRuntime
+
+    def read_binary(_params):
+        raise KernelAdapterError("FILE_BINARY", "Guest file is not UTF-8 text")
+
+    guest = MockGuest(
+        features=("system.ping", "system.capabilities", "fs.read"),
+        handlers={"fs.read": read_binary},
+    )
+    provider = _provider(guest)
+    runtime = AgentsToolRuntime(ChatToolCatalog(kernel_tool_provider=provider, legacy_terminal_enabled=False))
+    monkeypatch.setattr(chat, "get_chat_tool_runtime", lambda: runtime)
+
+    with pytest.raises(HTTPException) as caught:
+        await chat.guest_file(path="initproc", offset=0, limit=128)
+
+    assert caught.value.status_code == 415
+    assert caught.value.detail == {
+        "code": "FILE_BINARY",
+        "message": "Guest 文件不是 UTF-8 文本，暂不支持预览",
+    }
+    await provider.backend.close()

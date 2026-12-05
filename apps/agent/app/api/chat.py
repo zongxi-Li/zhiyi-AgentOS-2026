@@ -31,6 +31,7 @@ from app.tools.permissions import (
     ApprovalResolutionError,
     get_chat_permission_service,
 )
+from adapters.kernel.protocols import KernelAdapterError
 
 router = APIRouter()
 
@@ -168,6 +169,48 @@ async def chat_capabilities():
 @router.get("/chat/guest-workspace")
 async def guest_workspace():
     return {"status": await get_chat_tool_runtime().catalog.guest_workspace_status()}
+
+
+def _guest_kernel_provider():
+    provider = getattr(get_chat_tool_runtime().catalog, "_kernel_tool_provider", None)
+    if provider is None:
+        raise HTTPException(503, detail={"code": "GUEST_WORKSPACE_DISABLED", "message": "rCore 桥接未启用"})
+    return provider
+
+
+@router.get("/chat/guest-files")
+async def guest_files(offset: int = 0):
+    """Read the Guest root directory through the AOB bridge (never the host filesystem)."""
+    if offset < 0 or offset > 4096:
+        raise HTTPException(400, detail={"code": "GUEST_FILE_OFFSET_INVALID", "message": "目录偏移无效"})
+    provider = _guest_kernel_provider()
+    try:
+        response = await provider.backend.call("fs.list", {"offset": offset}, tool_name="guest.files.list")
+    except KernelAdapterError as exc:
+        raise HTTPException(503, detail={"code": exc.code, "message": str(exc)}) from exc
+    return response.get("result", {})
+
+
+@router.get("/chat/guest-file")
+async def guest_file(path: str, offset: int = 0, limit: int = 256):
+    """Read a bounded UTF-8 Guest file preview through the AOB bridge."""
+    if not path or len(path) > 127 or path in {".", ".."} or "/" in path or "\\" in path:
+        raise HTTPException(400, detail={"code": "GUEST_FILE_PATH_INVALID", "message": "仅支持 Guest 根目录文件"})
+    if offset < 0 or offset > 1_048_576 or limit < 1 or limit > 256:
+        raise HTTPException(400, detail={"code": "GUEST_FILE_RANGE_INVALID", "message": "读取范围无效"})
+    provider = _guest_kernel_provider()
+    try:
+        response = await provider.backend.call(
+            "fs.read", {"path": path, "offset": offset, "limit": limit}, tool_name="guest.files.read"
+        )
+    except KernelAdapterError as exc:
+        status = {
+            "FILE_NOT_FOUND": 404,
+            "FILE_BINARY": 415,
+        }.get(exc.code, 503)
+        message = "Guest 文件不是 UTF-8 文本，暂不支持预览" if exc.code == "FILE_BINARY" else str(exc)
+        raise HTTPException(status, detail={"code": exc.code, "message": message}) from exc
+    return response.get("result", {})
 
 
 def _workspace_runtime(request: ChatRequest):
