@@ -238,6 +238,7 @@ class RCoreKernelToolProvider:
             "request_id": raw.get("request_id"),
             "session_id": raw.get("session_id"),
             "boot_id": raw.get("boot_id"),
+            "bridge_pid": raw.get("bridge_pid"),
         }
         return ToolResult(name=name, source="kernel", status="succeeded", output=output)
 
