@@ -152,8 +152,9 @@ class RCoreKernelToolProvider:
 
     def list_tools(self) -> tuple[ToolDefinition, ...]:
         definitions = []
-        for name, (_, model, _) in _SPECS.items():
-            if name in self._allowed:
+        guest_features = set(getattr(self.backend, "features", ()))
+        for name, (method, model, _) in _SPECS.items():
+            if name in self._allowed and (not guest_features or method in guest_features):
                 definitions.append(ToolDefinition(
                     name=name,
                     source="kernel",
