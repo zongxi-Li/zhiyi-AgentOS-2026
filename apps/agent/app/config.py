@@ -106,6 +106,11 @@ class Settings(BaseSettings):
     }
     OSCODE_CONTEXT_COMPACTION_NODE: str = ""
     TOOL_RUNTIME_ENABLED: bool = True
+    # Optional OScode control plane for a local rCore QEMU Guest. Disabled by default.
+    RCORE_KERNEL_BRIDGE_ENABLED: bool = False
+    RCORE_KERNEL_BRIDGE_HOST: str = "127.0.0.1"
+    RCORE_KERNEL_BRIDGE_PORT: int = 4321
+    RCORE_KERNEL_BRIDGE_TIMEOUT_SECONDS: float = 5.0
     TAVILY_API_KEY: str = ""
     # 0 = 不限制：agent 循环跑到模型自己收尾为止（对齐 DSH 的 no built-in turn budget）。
     # 需要收紧时在 .env 写正整数，例如 TOOL_MAX_TURNS=12 / TOOL_MAX_CALLS=20。
