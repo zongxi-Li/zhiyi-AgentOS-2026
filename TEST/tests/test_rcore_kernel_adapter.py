@@ -182,6 +182,21 @@ async def test_reconnect_detects_guest_reboot_and_invalidates_pending_request():
 
 
 @pytest.mark.asyncio
+async def test_reconcile_never_sends_mutation_that_guest_did_not_record():
+    guest = MockGuest()
+    backend = _backend(guest, timeout=0.02)
+    await backend.call("system.ping")
+    guest.drop_next_request = True
+    with pytest.raises(KernelAdapterError) as caught:
+        await backend.call("agent.create", {"path": "sleep"}, side_effect=True)
+    request_id = caught.value.request_id
+    assert request_id
+    assert (await backend.reconcile(request_id))["status"] == "unknown"
+    assert all(request["method"] != "agent.create" for request in guest.requests)
+    await backend.close()
+
+
+@pytest.mark.asyncio
 async def test_reconcile_invalidates_unknown_mutation_if_bridge_process_restarts():
     calls = []
     guest = MockGuest(handlers={"agent.create": lambda params: calls.append(dict(params)) or {"pid": 61}})

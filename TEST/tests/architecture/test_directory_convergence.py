@@ -21,7 +21,7 @@ COMPONENTS = {
 }
 RUNTIME_GROUPS = {"composition", "orchestration", "projections", "events", "compatibility"}
 ORCHESTRATION_GROUPS = {"planning", "graph", "execution", "identity", "review"}
-ADAPTER_GROUPS = {"model", "agent", "tool", "retrieval", "transport"}
+ADAPTER_GROUPS = {"model", "agent", "tool", "retrieval", "transport", "kernel"}
 CACHE_DIRECTORIES = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
 
 

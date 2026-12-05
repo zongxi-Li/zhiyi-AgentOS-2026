@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from itertools import chain
 from collections import deque
 from collections.abc import Callable
 from copy import deepcopy
@@ -14,9 +15,7 @@ from adapters.kernel.rpc_v1 import RpcV1Codec
 
 _PROTOCOL_ID = "aob.rpc.v1"
 _DEFAULT_ABI = {"agent": 1, "domain": 1, "capability": 1}
-_TRANSPORT_FAILURES = {
-    "KERNEL_UNAVAILABLE", "KERNEL_DISCONNECTED", "AOB_INCOMPLETE_FRAME",
-}
+_TRANSPORT_FAILURES = {"KERNEL_UNAVAILABLE", "KERNEL_DISCONNECTED", "AOB_INCOMPLETE_FRAME"}
 
 
 class RCoreBackend:
@@ -71,62 +70,66 @@ class RCoreBackend:
             self._transport = transport
             if self.session_id is None:
                 self.session_id = uuid.uuid4().hex
-            hello_id = f"{self.session_id}:hello"
-            hello = await self._exchange(
-                {
-                    "v": 1,
-                    "kind": "request",
-                    "id": hello_id,
-                    "session_id": self.session_id,
-                    "method": "system.hello",
-                    "params": {},
-                },
-                timeout_seconds=self.timeout_seconds,
-            )
-            if not isinstance(hello, dict):
-                raise KernelAdapterError("AOB_HELLO_INVALID", "Guest hello response is invalid")
-            if hello.get("protocol") != _PROTOCOL_ID:
-                raise KernelAdapterError("AOB_PROTOCOL_MISMATCH", "Guest protocol version is incompatible")
-            abi = hello.get("abi")
-            if not isinstance(abi, dict):
-                raise KernelAdapterError("AOB_HELLO_INVALID", "Guest hello omitted ABI versions")
-            for name, expected in self.abi_versions.items():
-                actual = abi.get(name)
-                if isinstance(actual, bool) or actual != expected:
-                    raise KernelAdapterError("AOB_ABI_MISMATCH", f"Guest {name} ABI version is incompatible")
-            new_boot = hello.get("boot_id")
-            if not isinstance(new_boot, str) or not new_boot:
-                raise KernelAdapterError("AOB_HELLO_INVALID", "Guest hello omitted boot_id")
-            bridge_pid = hello.get("bridge_pid")
-            if isinstance(bridge_pid, bool) or not isinstance(bridge_pid, int) or bridge_pid <= 0:
-                raise KernelAdapterError("AOB_HELLO_INVALID", "Guest hello omitted bridge process identity")
+            # Sync the guest line reader after any partial request on a previous connection.
+            await transport.write_frame(b"\n")
+            hello = await self._hello()
+            new_boot, bridge_pid, features = self._validate_hello(hello)
             self.last_boot_changed = self._boot_id is not None and self._boot_id != new_boot
             self.last_bridge_changed = (
                 self._bridge_pid is not None and self._bridge_pid != bridge_pid
             )
             if self.last_boot_changed or self.last_bridge_changed:
+                self.session_id = uuid.uuid4().hex
+                confirmed = self._validate_hello(await self._hello())
+                if confirmed[:2] != (new_boot, bridge_pid):
+                    raise KernelAdapterError("AOB_HELLO_INVALID", "Guest identity changed during handshake")
+                new_boot, bridge_pid, features = confirmed
                 invalidation = "GUEST_REBOOTED" if self.last_boot_changed else "BRIDGE_RESTARTED"
                 for request_id, record in list(self.pending.items()):
                     record.update(status="invalidated", result_code=invalidation)
-                    self.completed[request_id] = record
-                self.pending.clear()
+                    self._remember_completed(request_id, record)
             self._boot_id = new_boot
             self._bridge_pid = bridge_pid
-            features = hello.get("features")
-            if not isinstance(features, list) or any(not isinstance(item, str) for item in features):
-                raise KernelAdapterError("AOB_HELLO_INVALID", "Guest feature manifest is invalid")
             self.features = tuple(features)
             self._last_event_seq = 0
-        except (TimeoutError, asyncio.TimeoutError) as exc:
-            await transport.close()
-            self._transport = None
+        except TimeoutError as exc:
+            await self._disconnect()
             raise KernelAdapterError(
                 "KERNEL_TIMEOUT", "rCore Guest did not complete the AOB hello handshake", retryable=True
             ) from exc
         except BaseException:
-            await transport.close()
-            self._transport = None
+            await self._disconnect()
             raise
+
+    async def _hello(self) -> Any:
+        return await self._exchange(
+            {"v": 1, "kind": "request", "id": self._request_id(),
+             "session_id": self.session_id, "method": "system.hello", "params": {}},
+            timeout_seconds=self.timeout_seconds,
+        )
+
+    def _validate_hello(self, hello: Any) -> tuple[str, int, list[str]]:
+        if not isinstance(hello, dict):
+            raise KernelAdapterError("AOB_HELLO_INVALID", "Guest hello response is invalid")
+        if hello.get("protocol") != _PROTOCOL_ID:
+            raise KernelAdapterError("AOB_PROTOCOL_MISMATCH", "Guest protocol version is incompatible")
+        abi = hello.get("abi")
+        if not isinstance(abi, dict):
+            raise KernelAdapterError("AOB_HELLO_INVALID", "Guest hello omitted ABI versions")
+        for name, expected in self.abi_versions.items():
+            actual = abi.get(name)
+            if type(actual) is not int or actual != expected:
+                raise KernelAdapterError("AOB_ABI_MISMATCH", f"Guest {name} ABI version is incompatible")
+        new_boot = hello.get("boot_id")
+        if not isinstance(new_boot, str) or not new_boot:
+            raise KernelAdapterError("AOB_HELLO_INVALID", "Guest hello omitted boot_id")
+        bridge_pid = hello.get("bridge_pid")
+        if isinstance(bridge_pid, bool) or not isinstance(bridge_pid, int) or bridge_pid <= 0:
+            raise KernelAdapterError("AOB_HELLO_INVALID", "Guest hello omitted bridge process identity")
+        features = hello.get("features")
+        if not isinstance(features, list) or any(not isinstance(item, str) for item in features):
+            raise KernelAdapterError("AOB_HELLO_INVALID", "Guest feature manifest is invalid")
+        return new_boot, bridge_pid, features
 
     def _accept_event(self, message: dict[str, Any]) -> None:
         if message.get("session_id") != self.session_id:
@@ -148,10 +151,12 @@ class RCoreBackend:
             remaining = deadline - asyncio.get_running_loop().time()
             if remaining <= 0:
                 raise TimeoutError
-            raw = await asyncio.wait_for(self._transport.read_frame(), remaining)
             try:
+                raw = await asyncio.wait_for(self._transport.read_frame(), remaining)
                 decoded = self.codec.feed(raw)
             except KernelAdapterError as exc:
+                if exc.code in _TRANSPORT_FAILURES:
+                    raise
                 raise KernelAdapterError(
                     exc.code,
                     "Guest returned an invalid AOB frame; operation outcome may be unknown",
@@ -161,7 +166,15 @@ class RCoreBackend:
             for message in decoded:
                 if message["kind"] == "event":
                     self._accept_event(message)
+                    if (message["event"] == "request.recorded"
+                            and message["session_id"] == envelope["session_id"]
+                            and message["data"].get("request_id") == request_id
+                            and request_id in self.pending):
+                        self.pending[request_id]["guest_recorded"] = True
                     continue
+                if message["kind"] != "response":
+                    raise KernelAdapterError("AOB_INVALID_MESSAGE", "Guest sent a request to the Host",
+                                             outcome_unknown=True, request_id=request_id)
                 if message["id"] != request_id:
                     continue
                 if message["ok"]:
@@ -207,6 +220,16 @@ class RCoreBackend:
                 raise KernelAdapterError("AOB_INVALID_REQUEST_ID", "request id is invalid")
             if side_effect and not idempotency_key:
                 idempotency_key = uuid.uuid4().hex
+            if side_effect:
+                for prior_id, prior in chain(self.pending.items(), self.completed.items()):
+                    if prior["idempotency_key"] == idempotency_key and (
+                        prior["status"] in {"unknown", "invalidated"}
+                        or prior["session_id"] != self.session_id
+                    ):
+                        raise KernelAdapterError(
+                            "OUTCOME_UNKNOWN", "Use the original request ID to reconcile",
+                            outcome_unknown=True, request_id=prior_id,
+                        )
             envelope: dict[str, Any] = {
                 "v": 1,
                 "kind": "request",
@@ -251,11 +274,8 @@ class RCoreBackend:
                     status="unknown" if side_effect else "cancelled",
                     result_code="OUTCOME_UNKNOWN" if side_effect else "CANCELLED",
                 )
-                if side_effect:
-                    if self._transport is not None:
-                        await self._transport.close()
-                        self._transport = None
-                else:
+                await self._disconnect()
+                if not side_effect:
                     self._remember_completed(request_id, record)
                 raise
             except (TimeoutError, asyncio.TimeoutError) as exc:
@@ -271,9 +291,7 @@ class RCoreBackend:
                     "session_id": self.session_id, "boot_id": self.boot_id,
                     "duration_ms": duration_ms, "result_code": record["result_code"],
                 })
-                if self._transport is not None:
-                    await self._transport.close()
-                    self._transport = None
+                await self._disconnect()
                 if unknown:
                     raise KernelAdapterError(
                         "OUTCOME_UNKNOWN", "Guest execution timed out; reconcile before retry",
@@ -294,9 +312,8 @@ class RCoreBackend:
                     "session_id": self.session_id, "boot_id": self.boot_id,
                     "duration_ms": duration_ms, "result_code": record["result_code"],
                 })
-                if self._transport is not None and exc.code in _TRANSPORT_FAILURES:
-                    await self._transport.close()
-                    self._transport = None
+                if exc.code in _TRANSPORT_FAILURES or (exc.outcome_unknown and exc.code != "OUTCOME_UNKNOWN"):
+                    await self._disconnect()
                 if unknown:
                     raise KernelAdapterError(
                         "OUTCOME_UNKNOWN", "Guest connection was lost; reconcile before retry",
@@ -311,6 +328,8 @@ class RCoreBackend:
             record = self.pending.get(request_id) or self.completed.get(request_id)
             if record is None:
                 return {"request_id": request_id, "status": "not_found", "boot_id": self.boot_id, "bridge_pid": self._bridge_pid}
+            if self._transport is None:
+                await self._connect()
             if record.get("boot_id") != self.boot_id or record.get("bridge_pid") != self._bridge_pid:
                 return {"request_id": request_id, "status": "invalidated", "boot_id": self.boot_id, "bridge_pid": self._bridge_pid}
             if record.get("status") != "unknown":
@@ -321,12 +340,10 @@ class RCoreBackend:
                     "bridge_pid": self._bridge_pid,
                     **({"result": record["result"]} if "result" in record else {}),
                 }
-            if self._transport is None:
-                await self._connect()
-            if record.get("boot_id") != self.boot_id or record.get("bridge_pid") != self._bridge_pid:
-                record.update(status="invalidated", result_code="GUEST_OR_BRIDGE_RESTARTED")
-                self._remember_completed(request_id, record)
-                return {"request_id": request_id, "status": "invalidated", "boot_id": self.boot_id, "bridge_pid": self._bridge_pid}
+            if not record.get("guest_recorded"):
+                # A cache miss for a request the Guest never saw would execute it.
+                return {"request_id": request_id, "status": "unknown", "boot_id": self.boot_id,
+                        "bridge_pid": self._bridge_pid}
             try:
                 result = await self._exchange(
                     deepcopy(record["envelope"]), timeout_seconds=self.timeout_seconds
@@ -334,15 +351,28 @@ class RCoreBackend:
             except KernelAdapterError as exc:
                 if exc.code == "OUTCOME_UNKNOWN":
                     return {"request_id": request_id, "status": "unknown", "boot_id": self.boot_id, "bridge_pid": self._bridge_pid}
+                if exc.code in _TRANSPORT_FAILURES or exc.outcome_unknown:
+                    await self._disconnect()
+                else:
+                    record.update(status="failed", result_code=exc.code)
+                    self._remember_completed(request_id, record)
+                raise
+            except (TimeoutError, asyncio.CancelledError):
+                await self._disconnect()
                 raise
             record.update(status="completed", result=result, result_code="OK")
             self._remember_completed(request_id, record)
             return {"request_id": request_id, "status": "completed", "result": result, "boot_id": self.boot_id, "bridge_pid": self._bridge_pid}
 
     async def close(self) -> None:
-        if self._transport is not None:
-            await self._transport.close()
-            self._transport = None
+        async with self._lock:
+            await self._disconnect()
+
+    async def _disconnect(self) -> None:
+        transport, self._transport = self._transport, None
+        self.codec.reset()
+        if transport is not None:
+            await transport.close()
 
 
 __all__ = ["RCoreBackend"]

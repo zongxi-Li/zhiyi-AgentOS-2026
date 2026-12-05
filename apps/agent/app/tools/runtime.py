@@ -280,6 +280,8 @@ class ToolInvocationContext:
                 )
             )
             response: dict[str, Any] = {"ok": False, "tool": name, "error": str(code)}
+            if name in ChatToolCatalog.KERNEL_TOOL_NAMES and type(getattr(exc, "errno", None)) is int:
+                response["errno"] = exc.errno
             if isinstance(terminal, dict):
                 response["terminal"] = terminal
             if isinstance(activity, dict):

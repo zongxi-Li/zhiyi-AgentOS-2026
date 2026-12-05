@@ -383,7 +383,7 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
                 "call_id": str(call_id or ""),
                 "timeout_seconds": float(settings.RCORE_KERNEL_BRIDGE_TIMEOUT_SECONDS),
             }
-            if not self._kernel_tool_provider.is_read_only(name):
+            if not self._kernel_tool_provider.is_read_only(name) and call_id:
                 call_options["idempotency_key"] = hashlib.sha256(
                     f"oscode:{session_id or ''}:{call_id or ''}:{name}".encode("utf-8")
                 ).hexdigest()

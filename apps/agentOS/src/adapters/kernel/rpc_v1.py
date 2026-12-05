@@ -28,7 +28,7 @@ def validate_message(message: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(message, dict):
         raise KernelAdapterError("AOB_INVALID_MESSAGE", "AOB message must be an object")
     kind = message.get("kind")
-    if message.get("v") != 1 or isinstance(message.get("v"), bool):
+    if type(message.get("v")) is not int or message["v"] != 1:
         raise KernelAdapterError("PROTOCOL_VERSION_MISMATCH", "expected AOB RPC version 1")
 
     if kind == "request":
@@ -163,6 +163,9 @@ class RpcV1Codec:
         if self._buffer:
             self._buffer.clear()
             raise KernelAdapterError("AOB_INCOMPLETE_FRAME", "serial stream ended in a partial frame")
+
+    def reset(self) -> None:
+        self._buffer.clear()
 
 
 __all__ = ["MAX_FRAME_BYTES", "PREFIX", "RpcV1Codec", "validate_message"]

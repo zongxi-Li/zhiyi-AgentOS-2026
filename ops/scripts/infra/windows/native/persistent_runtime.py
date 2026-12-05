@@ -384,11 +384,17 @@ def up(home, use_desktop):
         import psutil
         owner = native.identity(psutil.Process(os.getpid()))
         nonce = secrets.token_hex(16)
+        ai_env = dict(env)
+        # Forward only the explicit Guest bridge options, and only to the AI process.
+        for key in ('RCORE_KERNEL_BRIDGE_ENABLED', 'RCORE_KERNEL_BRIDGE_HOST',
+                    'RCORE_KERNEL_BRIDGE_PORT', 'RCORE_KERNEL_BRIDGE_TIMEOUT_SECONDS'):
+            if key in os.environ:
+                ai_env[key] = os.environ[key]
         with progress.stage('Launch gated AI preload'):
             ai = start('ai', [sys.executable, '-m', 'app.native_startup',
                               '--release-file', str(release_file), '--nonce', nonce,
                               '--owner-pid', str(owner['pid']), '--owner-created', str(owner['created']),
-                              '--port', str(ports(info)['ai'])])
+                              '--port', str(ports(info)['ai'])], ai_env)
 
         # Both database processes are now starting; readiness remains mandatory.
         with progress.stage('PostgreSQL readiness'):

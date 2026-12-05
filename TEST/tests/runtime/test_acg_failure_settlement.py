@@ -125,8 +125,8 @@ def test_sibling_failure_preserves_result_committed_before_wrapper_cleanup(monke
         service = runtime.acg_execution_service
         project = service._project_event
         stopping = asyncio.Event()
-        def observe(current, state, event):
-            project(current, state, event)
+        def observe(current, state, event, **kwargs):
+            project(current, state, event, **kwargs)
             if event["type"] == "superstep_stopping":
                 stopping.set()
         monkeypatch.setattr(service, "_project_event", observe)

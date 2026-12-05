@@ -37,6 +37,8 @@ class MockGuest:
         self._by_key: dict[str, tuple[str, str, dict[str, Any]]] = {}
         self.connected = False
         self.drop_next_response = False
+        self.drop_next_request = False
+        self._seq = 0
 
     def transport(self) -> "MockGuestTransport":
         return MockGuestTransport(self)
@@ -181,6 +183,11 @@ class MockGuest:
         if mutation and idempotency_key:
             self._by_key[idempotency_key] = (session_id, signature, response)
             self.effects[idempotency_key] = {"status": "completed", "result": result}
+            self._seq += 1
+            await self._responses.put(self._codec.encode({
+                "v": 1, "kind": "event", "session_id": session_id, "seq": self._seq,
+                "event": "request.recorded", "data": {"request_id": request_id},
+            }))
         return None if self._drop_response() else response
 
     def _drop_response(self) -> bool:
@@ -204,8 +211,13 @@ class MockGuestTransport:
         if self.closed:
             raise KernelAdapterError("KERNEL_DISCONNECTED", "mock connection closed", outcome_unknown=True)
         messages = self.codec.feed(frame)
+        if frame == b"\n":
+            return
         if len(messages) != 1:
             raise KernelAdapterError("AOB_INVALID_FRAME", "mock expected exactly one request frame")
+        if self.guest.drop_next_request and messages[0]["method"] != "system.hello":
+            self.guest.drop_next_request = False
+            return
         response = await self.guest.handle(messages[0])
         if response is not None:
             await self.guest._responses.put(self.codec.encode(response))
