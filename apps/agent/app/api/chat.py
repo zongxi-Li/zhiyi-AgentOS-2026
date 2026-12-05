@@ -55,6 +55,7 @@ class ChatRequest(BaseModel):
     reasoning_effort: Optional[str] = None
     tool_mode: Literal["auto", "disabled"] = "auto"
     approval_mode: ChatApprovalMode = "ask"
+    workspace_target: Literal["local", "rcore"] = "local"
     inbox_workspace: dict | None = None
     inbox_profile: str | None = None
 
@@ -163,16 +164,39 @@ async def chat_capabilities():
     models = await list_system_runtime_models()
     return {**models, "toolRuntime": get_chat_tool_runtime().capabilities()}
 
+
+@router.get("/chat/guest-workspace")
+async def guest_workspace():
+    return {"status": await get_chat_tool_runtime().catalog.guest_workspace_status()}
+
+
+def _workspace_runtime(request: ChatRequest):
+    runtime = get_chat_tool_runtime().for_workspace(request.workspace_target)
+    return runtime if request.tool_mode == "auto" else runtime.scoped([])
+
+
+async def _guest_workspace_error(request: ChatRequest) -> str | None:
+    if request.workspace_target != "rcore" or request.tool_mode != "auto":
+        return None
+    status = await get_chat_tool_runtime().catalog.guest_workspace_status()
+    if status == "disabled":
+        return "rCore 桥接未启用，请启用后重启 OScode 服务。"
+    if status != "connected":
+        return "无法连接 rCore Guest，请检查 Guest 是否正在运行，或切回本机工作区。"
+    return None
+
 @router.post("/chat/text", response_model=ChatResponse)
 async def chat_text(request: ChatRequest):
     """文本对话"""
+    if message := await _guest_workspace_error(request):
+        raise HTTPException(503, detail={"code": "GUEST_WORKSPACE_UNAVAILABLE", "message": message})
     requested_thinking_mode = request.resolved_thinking_mode()
     model = request.model or ""
     base_url = request.base_url or ""
     api_key = request.api_key or ""
     if model and not base_url and not api_key:
         model, base_url, api_key = resolve_system_runtime_config(model)
-    runtime = get_chat_tool_runtime() if request.tool_mode == "auto" else get_chat_tool_runtime().scoped([])
+    runtime = _workspace_runtime(request)
     session_id = request.context_id or f"chat_{uuid4().hex}"
     response = await runtime.run(
         request.text,
@@ -388,6 +412,11 @@ async def chat_text_stream(chat_request: ChatRequest, http_request: Request):
         preparation_started = time.perf_counter()
         request_id = f"chat_{uuid4().hex}"
         session_id = chat_request.context_id or request_id
+        if message := await _guest_workspace_error(chat_request):
+            failure = ChatStreamEvent(event=ChatStreamEventType.ERROR, request_id=request_id, sequence=1,
+                data={"code": "GUEST_WORKSPACE_UNAVAILABLE", "message": message})
+            yield f"event: error\ndata: {failure.sse_data()}\n\n"
+            return
         if chat_request.inbox_profile:
             from app.llm.profiles import get_profile_store
             if chat_request.inbox_profile == 'environment':
@@ -404,7 +433,7 @@ async def chat_text_stream(chat_request: ChatRequest, http_request: Request):
         if chat_request.model and not chat_request.base_url and not chat_request.api_key:
             chat_request.model, chat_request.base_url, chat_request.api_key = resolve_system_runtime_config(chat_request.model)
         config_resolved = time.perf_counter()
-        runtime = get_chat_tool_runtime() if chat_request.tool_mode == "auto" else get_chat_tool_runtime().scoped([])
+        runtime = _workspace_runtime(chat_request)
         chunks = runtime.stream(
             chat_request.text,
             history=chat_request.context,

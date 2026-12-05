@@ -196,3 +196,39 @@ def test_rCore_guest_mutations_require_explicit_host_approval():
 
     assert policy.evaluate(read_scope, session_id="s", session_grants=grants) is PermissionDecision.ALLOW
     assert policy.evaluate(mutate_scope, session_id="s", session_grants=grants) is PermissionDecision.ASK
+@pytest.mark.asyncio
+async def test_workspace_target_excludes_other_tools_and_never_binds_host_for_guest(monkeypatch):
+    from app.api import chat
+    from app.tools.runtime import AgentsToolRuntime
+
+    guest = MockGuest()
+    def bind_host():
+        raise AssertionError("Guest chat must not resolve a host directory")
+
+    runtime = AgentsToolRuntime(ChatToolCatalog(kernel_tool_provider=_provider(guest),
+        permission_service=_PermissionRecorder(), workspace_executor_factory=bind_host,
+        legacy_terminal_enabled=True))
+    monkeypatch.setattr(chat, "get_chat_tool_runtime", lambda: runtime)
+    local = chat._workspace_runtime(chat.ChatRequest(text="local"))
+    assert "terminal" in local.allowed_tools and "kernel.system.ping" not in local.allowed_tools
+    request = chat.ChatRequest(text="guest", workspace_target="rcore")
+    assert await chat._guest_workspace_error(request) is None
+    context = chat._workspace_runtime(request)._context(session_id="guest-turn")
+    assert {tool.name for tool in context.sdk_tools()} >= {"kernel_system_ping"}
+    assert all(tool.name.startswith("kernel_") for tool in context.sdk_tools())
+    assert json.loads(await context.invoke("terminal", {}))["ok"] is False
+    assert json.loads(await context.invoke("kernel.system.ping", {}))["data"]["result"]["pong"]
+    await context.catalog._kernel_tool_provider.backend.close()
+
+
+@pytest.mark.asyncio
+async def test_disabled_guest_reports_unavailable_instead_of_falling_back(monkeypatch):
+    from fastapi import HTTPException
+
+    from app.api import chat
+    from app.tools.runtime import AgentsToolRuntime
+
+    monkeypatch.setattr(chat, "get_chat_tool_runtime", lambda: AgentsToolRuntime(ChatToolCatalog()))
+    with pytest.raises(HTTPException) as caught:
+        await chat.chat_text(chat.ChatRequest(text="inspect Guest", workspace_target="rcore"))
+    assert caught.value.detail["code"] == "GUEST_WORKSPACE_UNAVAILABLE"

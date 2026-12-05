@@ -14,6 +14,10 @@ class _ChatToolRuntimeStub:
     def scoped(self, allowed_tools):
         return _ChatToolRuntimeStub(enabled=bool(list(allowed_tools)))
 
+    def for_workspace(self, target):
+        assert target == 'local'
+        return self
+
     async def run(self, text, **kwargs):
         if not self.enabled:
             return ToolRunResult(
@@ -51,6 +55,10 @@ class _CapturingChatToolRuntime:
         self.kwargs = {}
 
     def scoped(self, allowed_tools):
+        return self
+
+    def for_workspace(self, target):
+        assert target == 'local'
         return self
 
     async def run(self, text, **kwargs):

@@ -702,6 +702,15 @@ class AgentsToolRuntime:
     def scoped(self, allowed_tools: Iterable[str]) -> "AgentsToolRuntime":
         return AgentsToolRuntime(self.catalog, set(allowed_tools).intersection(self.allowed_tools))
 
+    def for_workspace(self, target: str) -> "AgentsToolRuntime":
+        """Freeze the selected OScode execution target for this turn."""
+        if target == "local":
+            return self.scoped(self.allowed_tools.difference(ChatToolCatalog.KERNEL_TOOL_NAMES))
+        if target != "rcore" or not isinstance(self.catalog, ChatToolCatalog):
+            raise ValueError("Invalid OScode workspace target")
+        catalog = self.catalog.for_guest_workspace()
+        return AgentsToolRuntime(catalog, self.allowed_tools.intersection(ChatToolCatalog.KERNEL_TOOL_NAMES))
+
     def list_tools(self):
         """Reuse executable SDK schemas for ACG discovery, never Chat-only tools."""
         from copy import deepcopy
@@ -862,10 +871,10 @@ class AgentsToolRuntime:
         instructions += f"\nCurrently available tools: {', '.join(visible_names) or 'none'}."
         if kernel_names:
             instructions += (
-                "\nThe kernel_ prefixed tools operate only in the QEMU rCore Guest. Use them for Guest "
-                "process, AgentDomain and Capability operations; use read_file/write_file/run_command "
-                "only for the host workspace. Guest authorization is enforced by rCore, independently "
-                "of Host approval."
+                "\nThe current execution workspace is the QEMU rCore Guest. Use the kernel_ tools "
+                "for Guest Agent, AgentDomain and Capability operations. Host paths and earlier host "
+                "tool results do not identify current Guest objects. Guest authorization is enforced "
+                "by rCore independently of OScode approval."
             )
         if local_runtime_names:
             instructions += (

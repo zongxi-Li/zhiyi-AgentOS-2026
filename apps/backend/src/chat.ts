@@ -26,6 +26,12 @@ export async function prepareChat(db: Database, actorId: string, input: unknown,
   const roleId = uuidValue(data.role_id ?? data.roleId, true);
   const fileUrl = textValue(data.file_url ?? data.fileUrl, 255);
   const body: Record<string, unknown> = { text };
+  const workspaceTarget = data.workspace_target ?? data.workspaceTarget;
+  if (workspaceTarget !== undefined) {
+    if (workspaceTarget !== 'local' && workspaceTarget !== 'rcore') invalid('执行工作区无效');
+    if (workspaceTarget === 'rcore' && mode !== 'chat') invalid('rCore Guest 仅用于 OScode 对话');
+    body.workspace_target = workspaceTarget;
+  }
   const clientRequestId = persistent ? uuidValue(data.clientRequestId) : null;
   const fingerprint = createHash('sha256').update(JSON.stringify(data)).digest('hex');
   for (const [snake, camel] of [['model', 'model'], ['base_url', 'baseUrl'], ['api_key', 'apiKey'],
@@ -170,6 +176,7 @@ export async function registerChat(app: FastifyInstance, db: Database, gateway: 
   };
   const executions = new ChatExecutions(db, gateway, config, () => app.beginActivity?.() ?? (() => undefined),
     async (prepared, identity, completed) => {
+      if (prepared.body.workspace_target === 'rcore') return;
       if (completed) await drain(identity, prepared.contextId);
       else {
         const snapshot = await inbox(identity, prepared.contextId, {action:'list'});
