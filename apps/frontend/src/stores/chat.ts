@@ -12,7 +12,7 @@ import { mergeExecutionSummary, normalizeExecutionSummary } from '@/features/cha
 import { conversationLaunchCommand, matchesConversationLaunchContext } from '@/features/mission/command'
 import { createMissionLaunchAttempt, MissionLaunchStateError } from '@/features/mission/launchAttempt'
 import type { MissionLaunchResult } from '@/features/mission/launch'
-import { chatApi, type ChatRequest } from '@/services/api/chat'
+import { chatApi, type ChatRequest, type ChatWorkspaceTarget } from '@/services/api/chat'
 import { loadModelSettings, MODEL_SETTINGS_EVENT, toModelRequestSettings, type ModelSettings } from '@/config/modelSettings'
 import { useWorkflowRunsStore } from '@/stores/workflowRuns'
 import { conversationApi } from '@/services/api/conversation'
@@ -193,6 +193,7 @@ export interface ChatWorkflowStartResult {
 
 export const useChatStore = defineStore('chat', () => {
   const approvalMode = ref<ChatApprovalMode>('ask')
+  const workspaceTarget = ref<ChatWorkspaceTarget>('local')
   const WORKFLOW_BINDINGS_KEY = 'chat.workflow_bindings.v1'
   const loadWorkflowBindings = (): Record<string, ChatWorkflowBinding[]> => {
     try {
@@ -520,6 +521,7 @@ export const useChatStore = defineStore('chat', () => {
         roleId: currentRoleId.value || undefined,
         contextId: contextId.value || undefined,
         workspaceMode: contextId.value ? conversationWorkspaceMode.value || workspaceMode : workspaceMode,
+        workspaceTarget: workspaceMode === 'chat' ? workspaceTarget.value : 'local',
         fileUrl: fileUrl || undefined,
         ...toModelRequestSettings(runtimeSettings || loadModelSettings())
       }
@@ -974,6 +976,7 @@ export const useChatStore = defineStore('chat', () => {
           api_key: runtimeSettings.provider === 'system' ? undefined : runtimeSettings.apiKey,
           thinking_mode: runtimeSettings.thinkingMode, reasoning_effort: modelRequestSettings.reasoningEffort,
           tool_mode: 'auto', approval_mode: approvalMode.value,
+          workspace_target: workspaceMode === 'chat' ? workspaceTarget.value : 'local',
           context_id: contextId.value || undefined,
           workspace_mode: contextId.value ? conversationWorkspaceMode.value || workspaceMode : workspaceMode
         }, streamController.signal)
@@ -1336,6 +1339,7 @@ export const useChatStore = defineStore('chat', () => {
     compactionStatus,
     compactContext,
     approvalMode,
+    workspaceTarget,
     messages,
     loading,
     isStreaming,

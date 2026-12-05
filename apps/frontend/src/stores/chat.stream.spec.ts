@@ -20,6 +20,16 @@ const respond = (chunks: string[], status = 200) => {
   }), {status}))))
 }
 describe('Chat stream termination', () => {
+  it('sends the selected execution workspace when starting an OScode turn', async () => {
+    const fetch = chatExecutionFetch(() => new Response(frame('done', { status: 'completed' })))
+    vi.stubGlobal('fetch', fetch)
+    const store = useChatStore()
+    store.workspaceTarget = 'rcore'
+    await store.sendMessageStream('inspect Guest', 'default', settings)
+    const [, init] = fetch.mock.calls.find(([url]) => String(url).endsWith('/api/chat/executions'))!
+    expect(JSON.parse(init.body)).toMatchObject({ workspace_mode: 'chat', workspace_target: 'rcore' })
+  })
+
   const approvalSummary = (status: string) => ({ stage: 'tool:unknown:undefined',
     status: status === 'pending' ? 'approval_required' : 'running', description: 'approval',
     approval: { approvalId: 'approval', sessionId: 'session', toolCallId: 'call', invocationId: 'call',

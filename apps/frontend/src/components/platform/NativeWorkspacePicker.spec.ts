@@ -75,6 +75,33 @@ describe('NativeWorkspacePicker', () => {
     expect(triggerButton(wrapper).attributes('aria-expanded')).toBe('false')
   })
 
+  it('switches to the Guest and back without changing the trusted directory', async () => {
+    fetchMock.mockResolvedValueOnce(response(trusted)).mockResolvedValueOnce(response({ status: 'connected' }))
+    wrapper = mount(NativeWorkspacePicker, {
+      props: { target: 'local', 'onUpdate:target': target => { void wrapper?.setProps({ target }) } }
+    })
+    await flushPromises()
+    await triggerButton(wrapper).trigger('click')
+    panelButton('.workspace-trust__targets button:nth-child(2)')?.click()
+    await flushPromises()
+
+    expect(triggerButton(wrapper).text()).toBe('rCore Guest')
+    expect(document.querySelector('[role="status"]')?.textContent).toBe('已连接')
+    expect(panelButton('.workspace-trust__action')).toBeNull()
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/agentos/v2/workspaces/current', '/ai/chat/guest-workspace'
+    ])
+    await wrapper.setProps({ switchLocked: true })
+    const local = panelButton('.workspace-trust__targets button:first-child')!
+    expect(local.disabled).toBe(true)
+    local.click()
+    expect(triggerButton(wrapper).text()).toBe('rCore Guest')
+    await wrapper.setProps({ switchLocked: false })
+    local.click()
+    await flushPromises()
+    expect(triggerButton(wrapper).text()).toBe('已信任 · demo')
+  })
+
   it('selects a directory, then trusts it from the expanded panel', async () => {
     fetchMock.mockResolvedValueOnce(response(unselected))
     wrapper = mount(NativeWorkspacePicker)

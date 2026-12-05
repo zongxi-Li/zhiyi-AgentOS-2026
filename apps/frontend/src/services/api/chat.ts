@@ -17,12 +17,15 @@ export interface CompactResponse {
   metrics: Record<string, string | number | boolean>
 }
 
+export type ChatWorkspaceTarget = 'local' | 'rcore'
+
 export interface ChatRequest {
   text?: string
   message?: string
   roleId?: string
   contextId?: string
   workspaceMode?: 'agent' | 'chat'
+  workspaceTarget?: ChatWorkspaceTarget
   fileUrl?: string
   emotionTag?: string
   context?: Array<{ role: string; content: string }>
@@ -85,6 +88,7 @@ export const chatApi = {
       roleId: chatRequest.roleId,
       contextId: chatRequest.contextId,
       workspaceMode: chatRequest.workspaceMode,
+      workspaceTarget: chatRequest.workspaceTarget,
       fileUrl: chatRequest.fileUrl,
       context: chatRequest.context,
       model: chatRequest.model,

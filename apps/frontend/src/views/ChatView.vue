@@ -274,7 +274,8 @@
 
           <div class="composer-missions" :class="{ 'is-conversation': !showHeroMode }">
             <button v-if="pendingLaunchForView" type="button" :disabled="isSubmittingWorkflow" @click="resumePendingConversationLaunch">核对并恢复原提交</button>
-            <NativeWorkspacePicker class="composer-missions__workspace" />
+            <NativeWorkspacePicker v-model:target="chatStore.workspaceTarget"
+              :switch-locked="loading || isStreamingChat" class="composer-missions__workspace" />
           </div>
 
           <!-- Slash-command panel floating above the composer, per the Codex/ZCode reference. -->
@@ -331,7 +332,7 @@
                 <span v-if="chatStore.compactionStatus.detail" class="compaction-row__detail">{{ chatStore.compactionStatus.detail }}</span>
               </span>
             </div>
-              <OScodeInbox ref="inboxRef" :context-id="chatStore.contextId" :busy="isStreamingChat" :draft="inputText" :approval-mode="chatStore.approvalMode"
+              <OScodeInbox v-if="chatStore.workspaceTarget !== 'rcore'" ref="inboxRef" :context-id="chatStore.contextId" :busy="isStreamingChat" :draft="inputText" :approval-mode="chatStore.approvalMode"
                 @accepted="text => { if (inputText.trim() === text) inputText = '' }"
                 @edit="text => { inputText = text }"
                 @execution-changed="refreshQueuedExecution" />
