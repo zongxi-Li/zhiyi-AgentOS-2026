@@ -156,3 +156,27 @@ def test_oscode_kernel_sdk_names_are_api_safe_and_catalog_is_opt_in(monkeypatch)
     assert not set(ChatToolCatalog.KERNEL_TOOL_NAMES).intersection(catalog.TOOL_NAMES)
     assert SDK_TOOLS["kernel.agent.create"].name == "kernel_agent_create"
     assert SDK_TOOLS["kernel.request.reconcile"].name == "kernel_request_reconcile"
+
+
+@pytest.mark.asyncio
+async def test_oscode_only_offers_kernel_methods_advertised_by_guest():
+    guest = MockGuest(features=("system.ping", "system.capabilities"))
+    provider = _provider(guest)
+    await provider.backend.call("system.ping")
+    catalog = ChatToolCatalog(
+        kernel_tool_provider=provider,
+        permission_service=_PermissionRecorder(),
+        legacy_terminal_enabled=False,
+    )
+    context = ToolInvocationContext(
+        catalog=catalog,
+        allowed_tools=frozenset(catalog.TOOL_NAMES),
+        session_id="feature-session",
+    )
+    names = {tool.name for tool in context.sdk_tools()}
+
+    assert "kernel_system_ping" in names
+    assert "kernel_system_capabilities" in names
+    assert "kernel_agent_create" not in names
+    assert "kernel_capability_create" not in names
+    await provider.backend.close()
