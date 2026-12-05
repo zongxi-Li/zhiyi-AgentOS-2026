@@ -553,25 +553,61 @@ export default { name: 'GlassConstellation' }
 </script>
 
 <style scoped lang="scss">
-.agent-constellation { position: relative; width: min(46vw, 680px); height: min(50vw, 720px); min-width: 420px; min-height: 470px; margin-left: auto; transform: translateX(clamp(0px, 1.8vw, 28px)); isolation: isolate; color: #426286; }
+.agent-constellation { position: relative; width: min(46vw, 680px); height: min(50vw, 720px); min-width: 420px; min-height: 470px; margin-left: auto; transform: translateX(clamp(0px, 1.8vw, 28px)); isolation: isolate; color: #426286;
+  /* 角色舞台尺寸。原先按 slot 的 74% 撑满（1440×810 下实测 blob 直径 433px）：
+     既盖住背景里的行星与环，也把纯平矢量放大到失真、读起来像一张贴纸。
+     改为有上限的固定尺寸，让角色回到「场景里的一个核心」该有的比例。 */
+  --orb: clamp(200px, 21vw, 280px);
+  --orb-gap: clamp(14px, 1.6vw, 22px);
+  --ring-r: calc(var(--orb) / 2 + var(--orb-gap) + 26px);
+}
 .agent-stage { position: absolute; inset: 0; display: grid; place-items: center; }
-.agent-stage::before { content: ''; position: absolute; width: 58%; height: 15%; bottom: 13%; border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--agent-deep, #5c39a1) 22%, transparent), transparent 72%); filter: blur(20px); opacity: .72; }
-.agent-stage__halo { position: absolute; inset: 11%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--agent-glow, #cdb6ff) 36%, transparent), color-mix(in srgb, var(--agent-main, #a97efe) 12%, transparent) 38%, transparent 72%); filter: blur(32px); animation: agent-halo 5s ease-in-out infinite; }
-.agent-stage__orbit-light { position: absolute; top: 14%; right: 17%; width: 9px; height: 9px; border: 1px solid rgba(255,255,255,.8); border-radius: 50%; background: var(--agent-glow, #cdb6ff); box-shadow: 0 0 16px 3px color-mix(in srgb, var(--agent-glow, #cdb6ff) 66%, transparent); animation: orbit-light 4.8s ease-in-out infinite; }
-.agent-avatar-trigger { position: relative; z-index: 2; width: 74%; height: 74%; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; transition: width 360ms cubic-bezier(.2, .8, .2, 1), height 360ms cubic-bezier(.2, .8, .2, 1), transform 360ms cubic-bezier(.2, .8, .2, 1), filter 360ms ease; }
-.agent-constellation.is-controls-open .agent-stage { box-sizing: border-box; padding-bottom: clamp(250px, 31vh, 320px); }
-.agent-constellation.is-controls-open .agent-avatar-trigger { width: 56%; height: 56%; transform: translateY(-8px); }
-.agent-constellation.is-controls-open .agent-stage__halo { inset: 3% 16% 38%; }
-.agent-avatar-trigger:hover { transform: translateY(-4px) scale(1.018); filter: drop-shadow(0 30px 26px color-mix(in srgb, var(--agent-deep, #5c39a1) 30%, transparent)); }
+
+/* 装饰与角色共用同一个网格单元：控制台展开时 stage 的 padding-bottom 会把它们整体
+   上移。若各自用 `top: 50%` 绝对定位，百分比参照的是 padding box，不受 padding 影响，
+   展开时就会与角色错位。 */
+.agent-stage::before,
+.agent-stage::after,
+.agent-stage__halo,
+.agent-stage__orbit-light,
+.agent-avatar-trigger { grid-area: 1 / 1; place-self: center; }
+
+/* 地面接触影 + 光池：紧贴球体下方，让球「落」在场景里而不是悬空贴图。 */
+.agent-stage::before { content: ''; width: calc(var(--orb) * 1.3); height: calc(var(--orb) * .22); border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--agent-deep, #5c39a1) 52%, transparent), transparent 70%); filter: blur(18px); opacity: .8; transform: translateY(calc(var(--orb) / 2 + var(--orb-gap) + 10px)); pointer-events: none; }
+
+/* 轨道光环：一道缓慢旋转的弧光，暗示「执行图上的节点在跑」。conic-gradient 画出弧，
+   径向遮罩只留最外圈 2px，于是弧光成为一条细环而不是实心圆盘。 */
+.agent-stage::after { content: ''; width: calc(var(--ring-r) * 2); height: calc(var(--ring-r) * 2); border-radius: 50%; background: conic-gradient(from 20deg, color-mix(in srgb, var(--agent-glow, #cdb6ff) 16%, transparent) 0deg, color-mix(in srgb, var(--agent-glow, #cdb6ff) 16%, transparent) 235deg, color-mix(in srgb, var(--agent-glow, #cdb6ff) 82%, transparent) 335deg, color-mix(in srgb, var(--agent-glow, #cdb6ff) 16%, transparent) 360deg); -webkit-mask-image: radial-gradient(circle closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 1.5px)); mask-image: radial-gradient(circle closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 1.5px)); opacity: .85; animation: agent-orbit-spin 26s linear infinite; pointer-events: none; }
+
+.agent-stage__halo { width: calc(var(--orb) * 2.1); height: calc(var(--orb) * 2.1); border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--agent-glow, #cdb6ff) 44%, transparent) 0%, color-mix(in srgb, var(--agent-main, #a97efe) 18%, transparent) 42%, transparent 70%); filter: blur(30px); animation: agent-halo 5s ease-in-out infinite; pointer-events: none; }
+/* 卫星光点：落在轨道环的右上 45° 处。位置用 transform 给出，所以它的 keyframes
+   只允许动 opacity——一旦关键帧里出现 transform 就会覆盖这个定位。 */
+.agent-stage__orbit-light { width: 9px; height: 9px; border: 1px solid rgba(255,255,255,.8); border-radius: 50%; background: var(--agent-glow, #cdb6ff); box-shadow: 0 0 16px 3px color-mix(in srgb, var(--agent-glow, #cdb6ff) 66%, transparent); transform: translate(calc(var(--ring-r) * .7071), calc(var(--ring-r) * -.7071)); animation: orbit-light 4.8s ease-in-out infinite; pointer-events: none; }
+.agent-avatar-trigger { position: relative; z-index: 2; width: var(--orb); height: var(--orb); padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; transition: width 360ms cubic-bezier(.2, .8, .2, 1), height 360ms cubic-bezier(.2, .8, .2, 1), transform 360ms cubic-bezier(.2, .8, .2, 1), filter 360ms ease; }
+
+/* 玻璃球体：比角色大一圈，角色成为球内的「核」。用伪元素而不是新增节点——既不改动
+   模板与测试契约，也不受引擎重置 svg 内容影响。 */
+.agent-avatar-trigger::before { content: ''; position: absolute; inset: calc(var(--orb-gap) * -1); border-radius: 50%; background: radial-gradient(130% 130% at 28% 18%, color-mix(in srgb, #fff 30%, transparent) 0%, transparent 44%), radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--agent-main, #a97efe) 14%, transparent) 0%, color-mix(in srgb, var(--agent-deep, #5c39a1) 30%, transparent) 72%, color-mix(in srgb, var(--agent-deep, #5c39a1) 48%, transparent) 100%); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 46%, transparent), inset 0 -20px 36px color-mix(in srgb, var(--agent-deep, #5c39a1) 36%, transparent), 0 0 0 1px color-mix(in srgb, var(--agent-glow, #cdb6ff) 30%, transparent), 0 26px 60px color-mix(in srgb, var(--agent-deep, #5c39a1) 42%, transparent); backdrop-filter: blur(12px) saturate(125%); pointer-events: none; }
+
+/* 球面高光与体积暗部：盖在角色之上（::after 绘制在内容之后），把纯平填充的矢量拉出
+   体积——左上受光、右下收暗，边缘一道内发光。角色本身是引擎画的单色 path，这里不改
+   引擎，只在它上面叠一层光影。 */
+.agent-avatar-trigger::after { content: ''; position: absolute; inset: calc(var(--orb-gap) * -1); border-radius: 50%; background: radial-gradient(46% 34% at 30% 20%, color-mix(in srgb, #fff 42%, transparent) 0%, transparent 70%), linear-gradient(158deg, color-mix(in srgb, #fff 10%, transparent) 0%, transparent 38%, color-mix(in srgb, #000 30%, transparent) 100%); box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 14%, transparent); pointer-events: none; }
+
+.agent-constellation.is-controls-open .agent-stage { box-sizing: border-box; padding-bottom: clamp(300px, 38vh, 360px); }
+.agent-constellation.is-controls-open .agent-avatar-trigger { transform: translateY(-6px) scale(.84); }
+.agent-avatar-trigger:hover { transform: translateY(-5px) scale(1.02); filter: brightness(1.05); }
 .agent-avatar-trigger:focus-visible { outline: 3px solid color-mix(in srgb, var(--agent-main, #a97efe) 62%, white); outline-offset: 8px; }
-.agent-avatar { display: block; width: 100%; height: 100%; overflow: visible; color-scheme: light; }
+/* 角色只占球体的七成：引擎的 body path 会比 svg 盒宽出约 11%，再加上 followPointer
+   的注视位移，不留余量的话角色会贴到球壁上，球就退化成「一圈厚边」。 */
+.agent-avatar { position: absolute; left: 10%; top: 10%; display: block; width: 80%; height: 80%; overflow: visible; color-scheme: light; filter: drop-shadow(0 8px 16px color-mix(in srgb, var(--agent-deep, #5c39a1) 55%, transparent)); }
 /* 引擎把 fill 写成 presentation attribute（fill="var(--fg, #000)"）；
    部分内核对 attribute 里的 var() 不做替换，这里用 CSS 规则兜底（规则优先级恒高于 presentation attribute）。 */
 .agent-avatar :deep([fill='var(--fg, #000)']) { fill: var(--fg, #000); }
 .agent-avatar :deep([fill='var(--bg, #f3efe6)']) { fill: var(--bg, #f3efe6); }
-.agent-stage__prompt { position: absolute; top: 12%; z-index: 3; padding: 6px 10px; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; color: color-mix(in srgb, var(--agent-deep, #5c39a1) 66%, #587698); background: rgba(255,255,255,.26); opacity: 0; transform: translateY(5px); transition: opacity 240ms ease, transform 240ms ease; backdrop-filter: blur(10px); font-size: 10px; letter-spacing: .06em; pointer-events: none; }
+.agent-stage__prompt { position: absolute; top: calc(50% - var(--orb) / 2 - var(--orb-gap) - 46px); z-index: 3; padding: 6px 10px; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; color: color-mix(in srgb, var(--agent-deep, #5c39a1) 66%, #587698); background: rgba(255,255,255,.26); opacity: 0; transform: translateY(5px); transition: opacity 240ms ease, transform 240ms ease; backdrop-filter: blur(10px); font-size: 10px; letter-spacing: .06em; pointer-events: none; }
 .agent-constellation.is-hovered .agent-stage__prompt, .agent-constellation.is-controls-open .agent-stage__prompt { opacity: 1; transform: translateY(0); }
-.agent-stage__status { position: absolute; bottom: 19%; z-index: 3; display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1px solid color-mix(in srgb, var(--agent-main, #a97efe) 22%, white); border-radius: 999px; color: #5d7ba1; background: rgba(255, 255, 255, .42); box-shadow: 0 8px 20px rgba(75, 129, 181, .08), inset 0 1px 0 rgba(255,255,255,.7); backdrop-filter: blur(12px); font-size: 10px; letter-spacing: .08em; }
+.agent-stage__status { position: absolute; top: calc(50% + var(--orb) / 2 + var(--orb-gap) + 46px); z-index: 3; display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1px solid color-mix(in srgb, var(--agent-main, #a97efe) 22%, white); border-radius: 999px; color: #5d7ba1; background: rgba(255, 255, 255, .42); box-shadow: 0 8px 20px rgba(75, 129, 181, .08), inset 0 1px 0 rgba(255,255,255,.7); backdrop-filter: blur(12px); font-size: 10px; letter-spacing: .08em; }
 .agent-stage__status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--agent-main, #a97efe); box-shadow: 0 0 10px var(--agent-glow, #cdb6ff); }
 .agent-stage--awake .agent-stage__status { border-color: color-mix(in srgb, var(--agent-main, #a97efe) 58%, white); color: color-mix(in srgb, var(--agent-deep, #5c39a1) 86%, #173963); box-shadow: 0 0 0 5px color-mix(in srgb, var(--agent-glow, #cdb6ff) 12%, transparent), 0 10px 24px rgba(75, 129, 181, .14), inset 0 1px 0 rgba(255,255,255,.8); }
 .agent-stage--awake .agent-stage__status-dot { animation: awake-pulse 1s ease-in-out infinite; }
@@ -655,13 +691,13 @@ export default { name: 'GlassConstellation' }
 @keyframes agent-halo { 0%, 100% { opacity: .62; transform: scale(.96); } 50% { opacity: .9; transform: scale(1.04); } }
 @keyframes conversation-in { from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.96); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
 @keyframes agent-panel-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes orbit-light { 0%, 100% { transform: translate(0, 0) scale(.85); opacity: .55; } 50% { transform: translate(-12px, 9px) scale(1.18); opacity: 1; } }
+@keyframes orbit-light { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@keyframes agent-orbit-spin { to { transform: rotate(360deg); } }
 @keyframes awake-pulse { 0%, 100% { transform: scale(.8); box-shadow: 0 0 8px var(--agent-glow, #cdb6ff); } 50% { transform: scale(1.35); box-shadow: 0 0 16px var(--agent-glow, #cdb6ff); } }
 @media (max-width: 760px) {
-  .agent-constellation { width: min(100%, 560px); min-width: 0; height: min(118vw, 650px); min-height: 430px; margin-left: 0; transform: none; }
-  .agent-avatar-trigger { width: 68%; height: 68%; }
-  .agent-constellation.is-controls-open .agent-stage { padding-bottom: clamp(220px, 28vh, 280px); }
-  .agent-constellation.is-controls-open .agent-avatar-trigger { width: 32%; height: 32%; transform: translate(50%, -45px); }
+  .agent-constellation { width: min(100%, 560px); min-width: 0; height: min(118vw, 650px); min-height: 430px; margin-left: 0; transform: none; --orb: clamp(150px, 40vw, 210px); --orb-gap: 12px; }
+  .agent-constellation.is-controls-open .agent-stage { padding-bottom: clamp(240px, 30vh, 300px); }
+  .agent-constellation.is-controls-open .agent-avatar-trigger { transform: translateY(-4px) scale(.8); }
   .agent-controls { bottom: 1%; width: min(100%, 520px); padding: 12px; }
   .agent-controls__summary { max-width: 112px; overflow: hidden; text-overflow: ellipsis; }
   .agent-controls__color-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -670,7 +706,7 @@ export default { name: 'GlassConstellation' }
   .agent-controls__hint { text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .agent-stage__halo, .agent-stage__orbit-light, .agent-stage--awake .agent-stage__status-dot { animation: none; }
+  .agent-stage__halo, .agent-stage__orbit-light, .agent-stage::after, .agent-stage--awake .agent-stage__status-dot { animation: none; }
   .agent-avatar-trigger, .agent-controls, .agent-controls__panel.is-current, .agent-stage__prompt { transition: none; animation: none; }
 }
 </style>
