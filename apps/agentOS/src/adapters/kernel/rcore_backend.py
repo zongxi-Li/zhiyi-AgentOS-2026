@@ -39,6 +39,7 @@ class RCoreBackend:
         self._lock = asyncio.Lock()
         self.session_id: str | None = None
         self._boot_id: str | None = None
+        self._bridge_pid: int | None = None
         self.features: tuple[str, ...] = ()
         self.pending: dict[str, dict[str, Any]] = {}
         self.completed: dict[str, dict[str, Any]] = {}
@@ -46,6 +47,7 @@ class RCoreBackend:
         self.events: deque[dict[str, Any]] = deque(maxlen=history_limit)
         self._last_event_seq = 0
         self.last_boot_changed = False
+        self.last_bridge_changed = False
         self._history_limit = history_limit
 
     @property
@@ -95,13 +97,21 @@ class RCoreBackend:
             new_boot = hello.get("boot_id")
             if not isinstance(new_boot, str) or not new_boot:
                 raise KernelAdapterError("AOB_HELLO_INVALID", "Guest hello omitted boot_id")
+            bridge_pid = hello.get("bridge_pid")
+            if isinstance(bridge_pid, bool) or not isinstance(bridge_pid, int) or bridge_pid <= 0:
+                raise KernelAdapterError("AOB_HELLO_INVALID", "Guest hello omitted bridge process identity")
             self.last_boot_changed = self._boot_id is not None and self._boot_id != new_boot
-            if self.last_boot_changed:
+            self.last_bridge_changed = (
+                self._bridge_pid is not None and self._bridge_pid != bridge_pid
+            )
+            if self.last_boot_changed or self.last_bridge_changed:
+                invalidation = "GUEST_REBOOTED" if self.last_boot_changed else "BRIDGE_RESTARTED"
                 for request_id, record in list(self.pending.items()):
-                    record.update(status="invalidated", result_code="GUEST_REBOOTED")
+                    record.update(status="invalidated", result_code=invalidation)
                     self.completed[request_id] = record
                 self.pending.clear()
             self._boot_id = new_boot
+            self._bridge_pid = bridge_pid
             features = hello.get("features")
             if not isinstance(features, list) or any(not isinstance(item, str) for item in features):
                 raise KernelAdapterError("AOB_HELLO_INVALID", "Guest feature manifest is invalid")
@@ -214,6 +224,7 @@ class RCoreBackend:
                 "status": "pending",
                 "session_id": self.session_id,
                 "boot_id": self.boot_id,
+                "bridge_pid": self._bridge_pid,
                 "idempotency_key": idempotency_key,
             }
             self.pending[request_id] = record
@@ -299,7 +310,7 @@ class RCoreBackend:
             record = self.pending.get(request_id) or self.completed.get(request_id)
             if record is None:
                 return {"request_id": request_id, "status": "not_found", "boot_id": self.boot_id}
-            if record.get("boot_id") != self.boot_id:
+            if record.get("boot_id") != self.boot_id or record.get("bridge_pid") != self._bridge_pid:
                 return {"request_id": request_id, "status": "invalidated", "boot_id": self.boot_id}
             if record.get("status") != "unknown":
                 return {
@@ -310,8 +321,8 @@ class RCoreBackend:
                 }
             if self._transport is None:
                 await self._connect()
-            if record.get("boot_id") != self.boot_id:
-                record.update(status="invalidated", result_code="GUEST_REBOOTED")
+            if record.get("boot_id") != self.boot_id or record.get("bridge_pid") != self._bridge_pid:
+                record.update(status="invalidated", result_code="GUEST_OR_BRIDGE_RESTARTED")
                 self._remember_completed(request_id, record)
                 return {"request_id": request_id, "status": "invalidated", "boot_id": self.boot_id}
             try:
