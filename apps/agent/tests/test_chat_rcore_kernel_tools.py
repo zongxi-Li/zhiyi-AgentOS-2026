@@ -121,8 +121,9 @@ async def test_oscode_tool_invocation_context_passes_session_and_call_identity()
 async def test_oscode_unknown_guest_mutation_exposes_reconcile_request_id(monkeypatch):
     monkeypatch.setattr(settings, "RCORE_KERNEL_BRIDGE_TIMEOUT_SECONDS", 0.02)
     guest = MockGuest()
-    guest.drop_next_response = True
     provider = _provider(guest, timeout=0.02)
+    await provider.backend.call("system.ping")
+    guest.drop_next_response = True
     catalog = ChatToolCatalog(
         kernel_tool_provider=provider,
         permission_service=_PermissionRecorder(),
