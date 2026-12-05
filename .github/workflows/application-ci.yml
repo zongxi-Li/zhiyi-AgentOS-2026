@@ -1,9 +1,9 @@
 name: application-ci
 on:
   push:
-    branches: [master]
+    branches: [master, fix/aob-01-protocol-conformance]
   pull_request:
-    branches: [master]
+    branches: [master, fix/aob-01-protocol-conformance]
 concurrency:
   group: application-ci-${{ github.ref }}
   cancel-in-progress: true
