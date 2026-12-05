@@ -283,6 +283,8 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
                     "provider": "rcore-agent-os-bridge",
                     "readOnly": read_only,
                     "scope": "QEMU rCore Guest",
+                    "connected": bool(getattr(self._kernel_tool_provider.backend, "connected", False)),
+                    "bootId": getattr(self._kernel_tool_provider.backend, "boot_id", None),
                     "approvalRequired": not read_only,
                 }
         result['read_archived_tool_result'] = {'available': bool(settings.TOOL_RUNTIME_ENABLED),
