@@ -156,6 +156,8 @@ class ToolInvocationContext:
         for name in sorted(self.allowed_tools):
             if name not in SDK_TOOLS:
                 continue
+            if name in ChatToolCatalog.KERNEL_TOOL_NAMES and not self.catalog.is_available(name, self.provider):
+                continue
             tool = SDK_TOOLS[name]
             if name in (*ChatToolCatalog.COMMAND_TOOL_NAMES, 'terminal'):
                 tools.append(replace(tool, timeout_seconds=None))
