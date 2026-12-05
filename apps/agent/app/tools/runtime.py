@@ -54,6 +54,12 @@ When run_command is available, it executes through the managed Windows Local Run
 HOST_APPROVED: the current Windows user's permissions, Job Object process-tree cleanup,
 CommandPolicy, filtered environment, timeout and cancellation. It is not a filesystem sandbox;
 the command may access files outside the workspace; the selected Chat approval mode determines whether to ask first.
+The kernel.* tools operate only inside the connected QEMU rCore Guest. Host file tools continue to
+operate on the selected Windows workspace; never confuse Host paths, Host PIDs and Guest paths,
+Guest PIDs or AgentDomain IDs. Host approval is only a request gate: rCore Capability checks are
+the final authority for Guest operations. If a kernel operation returns OUTCOME_UNKNOWN, call
+kernel.request.reconcile with the returned request_id before considering any retry. Never repeat a
+Guest mutation with a new idempotency key while its previous outcome is unknown.
 Use workspace-relative cwd values. Prefer read/list and file patch tools for changes, inspect test
 failures before rerunning, avoid unrelated destructive commands, and never request securityProfile,
 grantId, resourceId, endpoint, credential, host root, or approval fields from the user-facing tool.
@@ -130,6 +136,14 @@ class ToolInvocationContext:
     def invocation_timeout(self, name: str) -> float | None:
         if name in (*ChatToolCatalog.COMMAND_TOOL_NAMES, 'terminal'):
             return None  # Process deadlines belong to the accepted command request.
+        if name in ChatToolCatalog.KERNEL_TOOL_NAMES:
+            execution = max(0.1, float(settings.RCORE_KERNEL_BRIDGE_TIMEOUT_SECONDS))
+            provider = getattr(self.catalog, "_kernel_tool_provider", None)
+            service = getattr(self.catalog, "permission_service", None)
+            ttl = getattr(service, "approval_ttl", None)
+            if provider is not None and not provider.is_read_only(name) and ttl is not None:
+                return execution + float(ttl.total_seconds())
+            return execution
         execution = max(0.1, float(settings.TOOL_TIMEOUT_SECONDS))
         service = getattr(self.catalog, "permission_service", None)
         ttl = getattr(service, "approval_ttl", None)
@@ -183,7 +197,7 @@ class ToolInvocationContext:
             if self.provider:
                 catalog_kwargs["provider"] = self.provider
             invocation_timeout = self.invocation_timeout(name)
-            if name in (*ChatToolCatalog.FILE_TOOL_NAMES, *ChatToolCatalog.COMMAND_TOOL_NAMES) and getattr(self.catalog, "supports_call_id", False):
+            if name in (*ChatToolCatalog.FILE_TOOL_NAMES, *ChatToolCatalog.COMMAND_TOOL_NAMES, *ChatToolCatalog.KERNEL_TOOL_NAMES) and getattr(self.catalog, "supports_call_id", False):
                 catalog_kwargs["call_id"] = call_id
                 catalog_kwargs["request_id"] = self.request_id or self.session_id
             if getattr(self.catalog, "supports_permission_events", False):
@@ -240,6 +254,13 @@ class ToolInvocationContext:
             if isinstance(activity, dict):
                 activity = dict(activity)
                 activity.setdefault("errorCode", str(code)[:120])
+            elif code == "OUTCOME_UNKNOWN" and getattr(exc, "request_id", None):
+                activity = {
+                    "kind": "kernel_operation",
+                    "status": "unknown",
+                    "requestId": str(exc.request_id)[:96],
+                    "errorCode": "OUTCOME_UNKNOWN",
+                }
             self.records.append(
                 ToolExecutionRecord(
                     callId=call_id,
@@ -469,6 +490,156 @@ async def patch_file(
     )
 
 
+@function_tool(name_override="kernel.system.ping", strict_mode=False, timeout=None)
+async def kernel_system_ping(context: ToolContext[ToolInvocationContext]) -> str:
+    """Check the rCore Guest bridge and kernel control plane."""
+    return await context.context.invoke("kernel.system.ping", {}, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.system.capabilities", strict_mode=False, timeout=None)
+async def kernel_system_capabilities(context: ToolContext[ToolInvocationContext]) -> str:
+    """Inspect the rCore Guest ABI versions and supported kernel methods."""
+    return await context.context.invoke("kernel.system.capabilities", {}, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.agent.create", strict_mode=False, timeout=None)
+async def kernel_agent_create(
+    context: ToolContext[ToolInvocationContext],
+    path: str,
+    agent_type: Literal["general", "monitor", "worker", "coordinator", "auditor"] = "general",
+    context_pages: int = 0,
+) -> str:
+    """Create an Agent process from an ELF application already present in the Guest filesystem."""
+    return await context.context.invoke("kernel.agent.create", {
+        "path": path, "agent_type": agent_type, "context_pages": context_pages,
+    }, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.agent.info", strict_mode=False, timeout=None)
+async def kernel_agent_info(context: ToolContext[ToolInvocationContext], pid: int) -> str:
+    """Inspect one rCore Agent process by Guest PID."""
+    return await context.context.invoke("kernel.agent.info", {"pid": pid}, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.domain.info", strict_mode=False, timeout=None)
+async def kernel_domain_info(
+    context: ToolContext[ToolInvocationContext],
+    pid: int | None = None,
+    domain_id: int | None = None,
+) -> str:
+    """Inspect an AgentDomain by exactly one of Guest PID or Domain ID."""
+    return await context.context.invoke("kernel.domain.info", {
+        "pid": pid, "domain_id": domain_id,
+    }, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.domain.release", strict_mode=False, timeout=None)
+async def kernel_domain_release(context: ToolContext[ToolInvocationContext], domain_id: int) -> str:
+    """Release an AgentDomain when the Guest kernel permits it."""
+    return await context.context.invoke("kernel.domain.release", {"domain_id": domain_id}, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.capability.create", strict_mode=False, timeout=None)
+async def kernel_capability_create(
+    context: ToolContext[ToolInvocationContext],
+    domain_id: int,
+    generation: int,
+    rights: int,
+    lease_ms: int,
+) -> str:
+    """Create a kernel-enforced Capability for an AgentDomain."""
+    return await context.context.invoke("kernel.capability.create", {
+        "domain_id": domain_id, "generation": generation, "rights": rights, "lease_ms": lease_ms,
+    }, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.capability.info", strict_mode=False, timeout=None)
+async def kernel_capability_info(context: ToolContext[ToolInvocationContext], handle: int) -> str:
+    """Inspect a Capability using its Guest-local handle."""
+    return await context.context.invoke("kernel.capability.info", {"handle": handle}, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.capability.delegate", strict_mode=False, timeout=None)
+async def kernel_capability_delegate(
+    context: ToolContext[ToolInvocationContext],
+    handle: int,
+    rights: int,
+    lease_ms: int,
+    target_pid: int,
+    target_instance: int,
+) -> str:
+    """Delegate a restricted Capability to a target Guest process."""
+    return await context.context.invoke("kernel.capability.delegate", {
+        "handle": handle, "rights": rights, "lease_ms": lease_ms,
+        "target_pid": target_pid, "target_instance": target_instance,
+    }, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.capability.restrict", strict_mode=False, timeout=None)
+async def kernel_capability_restrict(
+    context: ToolContext[ToolInvocationContext], handle: int, rights: int, lease_ms: int = 0
+) -> str:
+    """Restrict rights or lease duration on a Guest Capability."""
+    return await context.context.invoke("kernel.capability.restrict", {
+        "handle": handle, "rights": rights, "lease_ms": lease_ms,
+    }, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.capability.revoke", strict_mode=False, timeout=None)
+async def kernel_capability_revoke(context: ToolContext[ToolInvocationContext], handle: int) -> str:
+    """Revoke a Guest Capability."""
+    return await context.context.invoke("kernel.capability.revoke", {"handle": handle}, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.capability.query_domain", strict_mode=False, timeout=None)
+async def kernel_capability_query_domain(
+    context: ToolContext[ToolInvocationContext], handle: int, domain_id: int, generation: int
+) -> str:
+    """Check whether a Capability is valid for a specified Domain generation."""
+    return await context.context.invoke("kernel.capability.query_domain", {
+        "handle": handle, "domain_id": domain_id, "generation": generation,
+    }, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.capability.subject", strict_mode=False, timeout=None)
+async def kernel_capability_subject(
+    context: ToolContext[ToolInvocationContext], domain_id: int, target_pid: int
+) -> str:
+    """Inspect the Capability subject relationship for a Guest process."""
+    return await context.context.invoke("kernel.capability.subject", {
+        "domain_id": domain_id, "target_pid": target_pid,
+    }, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.capability.next", strict_mode=False, timeout=None)
+async def kernel_capability_next(context: ToolContext[ToolInvocationContext], handle: int = 0) -> str:
+    """Inspect the next Capability entry available to the caller."""
+    return await context.context.invoke("kernel.capability.next", {"handle": handle}, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.capability.rotate", strict_mode=False, timeout=None)
+async def kernel_capability_rotate(
+    context: ToolContext[ToolInvocationContext],
+    domain_id: int,
+    generation: int,
+    handle: int = 0,
+) -> str:
+    """Rotate a Capability or Domain generation through the Guest kernel ABI."""
+    return await context.context.invoke("kernel.capability.rotate", {
+        "handle": handle, "domain_id": domain_id, "generation": generation,
+    }, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel.request.reconcile", strict_mode=False, timeout=None)
+async def kernel_request_reconcile(
+    context: ToolContext[ToolInvocationContext], request_id: str
+) -> str:
+    """Reconcile an earlier unknown Guest operation without issuing a new mutation."""
+    return await context.context.invoke("kernel.request.reconcile", {
+        "request_id": request_id,
+    }, call_id=context.tool_call_id)
+
+
 @function_tool
 async def read_archived_tool_result(context: ToolContext[ToolInvocationContext], reference: str, offset: int = 0, limit: int = 8192) -> str:
     """Read an original result referenced as journal:CALL_ID in this conversation. Bounded characters, limit <=16384; use nextOffset to continue."""
@@ -477,6 +648,22 @@ async def read_archived_tool_result(context: ToolContext[ToolInvocationContext],
 
 SDK_TOOLS = {
     'read_archived_tool_result': read_archived_tool_result,
+    "kernel.system.ping": kernel_system_ping,
+    "kernel.system.capabilities": kernel_system_capabilities,
+    "kernel.agent.create": kernel_agent_create,
+    "kernel.agent.info": kernel_agent_info,
+    "kernel.domain.info": kernel_domain_info,
+    "kernel.domain.release": kernel_domain_release,
+    "kernel.capability.create": kernel_capability_create,
+    "kernel.capability.info": kernel_capability_info,
+    "kernel.capability.delegate": kernel_capability_delegate,
+    "kernel.capability.restrict": kernel_capability_restrict,
+    "kernel.capability.revoke": kernel_capability_revoke,
+    "kernel.capability.query_domain": kernel_capability_query_domain,
+    "kernel.capability.subject": kernel_capability_subject,
+    "kernel.capability.next": kernel_capability_next,
+    "kernel.capability.rotate": kernel_capability_rotate,
+    "kernel.request.reconcile": kernel_request_reconcile,
     "web_search": web_search,
     "web_extract": web_extract,
     "knowledge_search": knowledge_search,
@@ -664,6 +851,13 @@ class AgentsToolRuntime:
                 "access only to the tools listed below.",
             )
         instructions += f"\nCurrently available tools: {', '.join(available_names) or 'none'}."
+        kernel_names = set(ChatToolCatalog.KERNEL_TOOL_NAMES).intersection(available_names)
+        if kernel_names:
+            instructions += (
+                "\\nKernel tools operate only in the QEMU rCore Guest. Use kernel.* for Guest process, "
+                "Domain and Capability operations; use read_file/write_file/run_command only for the "
+                "host workspace. Guest authorization is enforced by rCore, independently of Host approval."
+            )
         if local_runtime_names:
             instructions += (
                 "\nWorkspace file tools are available through the managed Local Runtime."
@@ -1280,7 +1474,10 @@ def get_chat_tool_runtime() -> AgentsToolRuntime:
         _chat_runtime = AgentsToolRuntime(
             catalog=ChatToolCatalog(
                 permission_service=get_chat_permission_service(),
-                legacy_terminal_enabled=settings.CHAT_LEGACY_CONTAINER_TERMINAL_ENABLED
+                legacy_terminal_enabled=settings.CHAT_LEGACY_CONTAINER_TERMINAL_ENABLED,
+                kernel_tool_provider=__import__(
+                    "app.tools.rcore_bridge", fromlist=["build_rcore_kernel_tool_provider"]
+                ).build_rcore_kernel_tool_provider(),
             )
         )
     return _chat_runtime
@@ -1347,6 +1544,9 @@ def configure_chat_tool_runtime(execution_runtime: object) -> AgentsToolRuntime:
             permission_service=get_chat_permission_service(),
             legacy_terminal_enabled=settings.CHAT_LEGACY_CONTAINER_TERMINAL_ENABLED,
             workspace_executor_factory=workspace_executor_factory,
+            kernel_tool_provider=__import__(
+                "app.tools.rcore_bridge", fromlist=["build_rcore_kernel_tool_provider"]
+            ).build_rcore_kernel_tool_provider(),
         )
     )
     return _chat_runtime
