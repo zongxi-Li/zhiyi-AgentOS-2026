@@ -334,7 +334,11 @@ class ChatPermissionService:
             operationSummary=_operation_summary(tool_name, relative_path, arguments),
             createdAt=now,
             sessionId=session_id,
-            operation="Run command" if tool_name == "run_command" else "File operation",
+            operation=(
+                "Kernel operation" if tool_name.startswith("kernel.")
+                else "Run command" if tool_name == "run_command"
+                else "File operation"
+            ),
             command=(
                 str(arguments.get("command") or "")
                 if tool_name == "run_command" and str(arguments.get("mode") or "shell") != "direct"
@@ -344,6 +348,8 @@ class ChatPermissionService:
             riskNotice=(
                 "该命令将在当前 Windows 用户权限下运行，可能访问工作区外的文件或系统资源。"
                 if tool_name == "run_command"
+                else "该操作将修改 QEMU rCore Guest 状态；宿主审批不替代 rCore 内核 Capability 校验。"
+                if tool_name.startswith("kernel.") and CAPABILITY_BY_TOOL.get(tool_name) == "rcore.mutate"
                 else None
             ),
         )
