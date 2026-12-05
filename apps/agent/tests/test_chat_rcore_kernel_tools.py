@@ -1,0 +1,157 @@
+import json
+
+import pytest
+
+from adapters.kernel import MockGuest, RCoreBackend, RCoreKernelToolProvider
+from app.config import settings
+from app.tools.chat_catalog import ChatToolCatalog
+from app.tools.runtime import SDK_TOOLS, ToolInvocationContext
+
+
+class _PermissionRecorder:
+    def __init__(self):
+        self.calls = []
+
+    async def authorize(self, **kwargs):
+        self.calls.append(kwargs)
+        return None
+
+
+def _provider(guest, *, timeout=0.2):
+    backend = RCoreBackend(guest.transport, timeout_seconds=timeout)
+    return RCoreKernelToolProvider(backend)
+
+
+@pytest.mark.asyncio
+async def test_oscode_catalog_registers_and_executes_guest_read_tools():
+    guest = MockGuest()
+    permissions = _PermissionRecorder()
+    provider = _provider(guest)
+    catalog = ChatToolCatalog(
+        kernel_tool_provider=provider,
+        permission_service=permissions,
+        legacy_terminal_enabled=False,
+    )
+
+    assert "kernel.system.ping" in catalog.TOOL_NAMES
+    before = catalog.availability()["kernel.system.ping"]
+    assert before["available"] is True
+    assert before["connected"] is False
+
+    payload = await catalog.execute(
+        "kernel.system.ping",
+        {},
+        call_id="chat-call-1",
+        session_id="chat-session-1",
+        approval_mode="ask",
+    )
+
+    assert payload.data["result"]["pong"] is True
+    assert payload.data["activity"]["kind"] == "kernel_operation"
+    assert permissions.calls[0]["tool_name"] == "kernel.system.ping"
+    assert permissions.calls[0]["workspace_id"] == "rcore-guest"
+    assert permissions.calls[0]["arguments"] == {"path": "."}
+    assert catalog.availability()["kernel.system.ping"]["connected"] is True
+    await provider.backend.close()
+
+
+@pytest.mark.asyncio
+async def test_oscode_mutating_guest_tool_uses_stable_call_idempotency_key():
+    calls = []
+    guest = MockGuest(handlers={"agent.create": lambda params: calls.append(dict(params)) or {"pid": 91}})
+    permissions = _PermissionRecorder()
+    provider = _provider(guest)
+    catalog = ChatToolCatalog(
+        kernel_tool_provider=provider,
+        permission_service=permissions,
+        legacy_terminal_enabled=False,
+    )
+    args = {"path": "initproc", "agent_type": "worker", "context_pages": 2}
+
+    first = await catalog.execute(
+        "kernel.agent.create", args, call_id="stable-tool-call",
+        session_id="oscode-session", approval_mode="ask",
+    )
+    second = await catalog.execute(
+        "kernel.agent.create", args, call_id="stable-tool-call",
+        session_id="oscode-session", approval_mode="ask",
+    )
+
+    assert first.data["result"]["pid"] == 91
+    assert second.data["result"]["pid"] == 91
+    assert calls == [{"path": "initproc", "agent_type": 2, "context_pages": 2}]
+    requests = [item for item in guest.requests if item["method"] == "agent.create"]
+    assert len(requests) == 2
+    assert requests[0]["idempotency_key"] == requests[1]["idempotency_key"]
+    assert requests[0]["params"] == requests[1]["params"]
+    await provider.backend.close()
+
+
+@pytest.mark.asyncio
+async def test_oscode_tool_invocation_context_passes_session_and_call_identity():
+    guest = MockGuest()
+    provider = _provider(guest)
+    catalog = ChatToolCatalog(
+        kernel_tool_provider=provider,
+        permission_service=_PermissionRecorder(),
+        legacy_terminal_enabled=False,
+    )
+    context = ToolInvocationContext(
+        catalog=catalog,
+        allowed_tools=frozenset({"kernel.agent.info"}),
+        session_id="oscode-session",
+        request_id="oscode-request",
+    )
+
+    output = json.loads(await context.invoke(
+        "kernel.agent.info", {"pid": 42}, call_id="model-call-42"
+    ))
+
+    assert output["ok"] is True
+    assert output["tool"] == "kernel.agent.info"
+    assert output["data"]["result"]["pid"] == 42
+    request = next(item for item in guest.requests if item["method"] == "agent.info")
+    assert request["session_id"]
+    assert request["params"] == {"pid": 42}
+    assert context.records[0].status == "completed"
+    await provider.backend.close()
+
+
+@pytest.mark.asyncio
+async def test_oscode_unknown_guest_mutation_exposes_reconcile_request_id(monkeypatch):
+    monkeypatch.setattr(settings, "RCORE_KERNEL_BRIDGE_TIMEOUT_SECONDS", 0.02)
+    guest = MockGuest()
+    guest.drop_next_response = True
+    provider = _provider(guest, timeout=0.02)
+    catalog = ChatToolCatalog(
+        kernel_tool_provider=provider,
+        permission_service=_PermissionRecorder(),
+        legacy_terminal_enabled=False,
+    )
+    context = ToolInvocationContext(
+        catalog=catalog,
+        allowed_tools=frozenset({"kernel.agent.create"}),
+        session_id="oscode-session",
+    )
+
+    output = json.loads(await context.invoke(
+        "kernel.agent.create",
+        {"path": "initproc", "agent_type": "worker", "context_pages": 1},
+        call_id="unknown-call",
+    ))
+
+    assert output["ok"] is False
+    assert output["error"] == "OUTCOME_UNKNOWN"
+    request_id = output["activity"]["requestId"]
+    assert request_id
+    outcome = await provider.backend.reconcile(request_id)
+    assert outcome["status"] == "completed"
+    await provider.backend.close()
+
+
+def test_oscode_kernel_sdk_names_are_api_safe_and_catalog_is_opt_in(monkeypatch):
+    monkeypatch.setattr(settings, "RCORE_KERNEL_BRIDGE_ENABLED", False)
+    catalog = ChatToolCatalog(legacy_terminal_enabled=False)
+    assert not set(ChatToolCatalog.KERNEL_TOOL_NAMES).intersection(catalog.TOOL_NAMES)
+    assert SDK_TOOLS["kernel.agent.create"].name == "kernel_agent_create"
+    assert SDK_TOOLS["kernel.request.reconcile"].name == "kernel_request_reconcile"
