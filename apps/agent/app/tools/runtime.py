@@ -851,12 +851,15 @@ class AgentsToolRuntime:
                 "access only to the read-only tools listed below.",
                 "access only to the tools listed below.",
             )
-        instructions += f"\nCurrently available tools: {', '.join(available_names) or 'none'}."
+        visible_names = [getattr(SDK_TOOLS[name], "name", name) for name in available_names if name in SDK_TOOLS]
+        visible_unavailable_names = [getattr(SDK_TOOLS[name], "name", name) for name in unavailable_names if name in SDK_TOOLS]
+        instructions += f"\nCurrently available tools: {', '.join(visible_names) or 'none'}."
         if kernel_names:
             instructions += (
-                "\\nKernel tools operate only in the QEMU rCore Guest. Use kernel.* for Guest process, "
-                "Domain and Capability operations; use read_file/write_file/run_command only for the "
-                "host workspace. Guest authorization is enforced by rCore, independently of Host approval."
+                "\nThe kernel_ prefixed tools operate only in the QEMU rCore Guest. Use them for Guest "
+                "process, AgentDomain and Capability operations; use read_file/write_file/run_command "
+                "only for the host workspace. Guest authorization is enforced by rCore, independently "
+                "of Host approval."
             )
         if local_runtime_names:
             instructions += (
