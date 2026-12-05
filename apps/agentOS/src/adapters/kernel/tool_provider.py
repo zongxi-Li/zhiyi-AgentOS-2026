@@ -172,6 +172,13 @@ class RCoreKernelToolProvider:
     def describe(self, name: str) -> ToolDefinition | None:
         return next((tool for tool in self.list_tools() if tool.name == name), None)
 
+    @staticmethod
+    def is_read_only(name: str) -> bool:
+        if name == "kernel.request.reconcile":
+            return True
+        spec = _SPECS.get(name)
+        return bool(spec is not None and not spec[2])
+
     def scoped(self, allowed_tools: Iterable[str]) -> "RCoreKernelToolProvider":
         return RCoreKernelToolProvider(self.backend, allowed_tools=self._allowed.intersection(allowed_tools))
 
