@@ -179,3 +179,26 @@ async def test_reconnect_detects_guest_reboot_and_invalidates_pending_request():
     assert old_boot != backend.boot_id
     assert backend.last_boot_changed is True
     await backend.close()
+
+
+@pytest.mark.asyncio
+async def test_reconcile_invalidates_unknown_mutation_if_bridge_process_restarts():
+    calls = []
+    guest = MockGuest(handlers={"agent.create": lambda params: calls.append(dict(params)) or {"pid": 61}})
+    backend = _backend(guest, timeout=0.02)
+    await backend.call("system.ping")
+    guest.drop_next_response = True
+    with pytest.raises(KernelAdapterError) as caught:
+        await backend.call(
+            "agent.create", {"path": "initproc", "agent_type": 2, "context_pages": 1},
+            side_effect=True, idempotency_key="bridge-restart-key",
+        )
+    request_id = caught.value.request_id
+    assert request_id
+    guest.restart_bridge(bridge_pid=8)
+
+    outcome = await backend.reconcile(request_id)
+
+    assert outcome["status"] == "invalidated"
+    assert calls == [{"path": "initproc", "agent_type": 2, "context_pages": 1}]
+    await backend.close()
