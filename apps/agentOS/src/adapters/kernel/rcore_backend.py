@@ -243,6 +243,7 @@ class RCoreBackend:
                     "request_id": request_id,
                     "session_id": self.session_id,
                     "boot_id": self.boot_id,
+                    "bridge_pid": self._bridge_pid,
                     "result": result,
                 }
             except asyncio.CancelledError:
