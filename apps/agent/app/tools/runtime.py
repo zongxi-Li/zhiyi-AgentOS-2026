@@ -142,8 +142,10 @@ class ToolInvocationContext:
             service = getattr(self.catalog, "permission_service", None)
             ttl = getattr(service, "approval_ttl", None)
             if provider is not None and not provider.is_read_only(name) and ttl is not None:
-                return execution + float(ttl.total_seconds())
-            return execution
+                return execution + float(ttl.total_seconds()) + 1.0
+            # Leave a small envelope so the backend's own deadline can classify
+            # a transport timeout as OUTCOME_UNKNOWN before the outer task cancels it.
+            return execution + 1.0
         execution = max(0.1, float(settings.TOOL_TIMEOUT_SECONDS))
         service = getattr(self.catalog, "permission_service", None)
         ttl = getattr(service, "approval_ttl", None)
