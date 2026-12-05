@@ -490,19 +490,19 @@ async def patch_file(
     )
 
 
-@function_tool(name_override="kernel.system.ping", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_system_ping", strict_mode=False, timeout=None)
 async def kernel_system_ping(context: ToolContext[ToolInvocationContext]) -> str:
     """Check the rCore Guest bridge and kernel control plane."""
     return await context.context.invoke("kernel.system.ping", {}, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.system.capabilities", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_system_capabilities", strict_mode=False, timeout=None)
 async def kernel_system_capabilities(context: ToolContext[ToolInvocationContext]) -> str:
     """Inspect the rCore Guest ABI versions and supported kernel methods."""
     return await context.context.invoke("kernel.system.capabilities", {}, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.agent.create", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_agent_create", strict_mode=False, timeout=None)
 async def kernel_agent_create(
     context: ToolContext[ToolInvocationContext],
     path: str,
@@ -515,13 +515,13 @@ async def kernel_agent_create(
     }, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.agent.info", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_agent_info", strict_mode=False, timeout=None)
 async def kernel_agent_info(context: ToolContext[ToolInvocationContext], pid: int) -> str:
     """Inspect one rCore Agent process by Guest PID."""
     return await context.context.invoke("kernel.agent.info", {"pid": pid}, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.domain.info", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_domain_info", strict_mode=False, timeout=None)
 async def kernel_domain_info(
     context: ToolContext[ToolInvocationContext],
     pid: int | None = None,
@@ -533,13 +533,13 @@ async def kernel_domain_info(
     }, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.domain.release", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_domain_release", strict_mode=False, timeout=None)
 async def kernel_domain_release(context: ToolContext[ToolInvocationContext], domain_id: int) -> str:
     """Release an AgentDomain when the Guest kernel permits it."""
     return await context.context.invoke("kernel.domain.release", {"domain_id": domain_id}, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.capability.create", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_capability_create", strict_mode=False, timeout=None)
 async def kernel_capability_create(
     context: ToolContext[ToolInvocationContext],
     domain_id: int,
@@ -553,13 +553,13 @@ async def kernel_capability_create(
     }, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.capability.info", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_capability_info", strict_mode=False, timeout=None)
 async def kernel_capability_info(context: ToolContext[ToolInvocationContext], handle: int) -> str:
     """Inspect a Capability using its Guest-local handle."""
     return await context.context.invoke("kernel.capability.info", {"handle": handle}, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.capability.delegate", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_capability_delegate", strict_mode=False, timeout=None)
 async def kernel_capability_delegate(
     context: ToolContext[ToolInvocationContext],
     handle: int,
@@ -575,7 +575,7 @@ async def kernel_capability_delegate(
     }, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.capability.restrict", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_capability_restrict", strict_mode=False, timeout=None)
 async def kernel_capability_restrict(
     context: ToolContext[ToolInvocationContext], handle: int, rights: int, lease_ms: int = 0
 ) -> str:
@@ -585,13 +585,13 @@ async def kernel_capability_restrict(
     }, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.capability.revoke", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_capability_revoke", strict_mode=False, timeout=None)
 async def kernel_capability_revoke(context: ToolContext[ToolInvocationContext], handle: int) -> str:
     """Revoke a Guest Capability."""
     return await context.context.invoke("kernel.capability.revoke", {"handle": handle}, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.capability.query_domain", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_capability_query_domain", strict_mode=False, timeout=None)
 async def kernel_capability_query_domain(
     context: ToolContext[ToolInvocationContext], handle: int, domain_id: int, generation: int
 ) -> str:
@@ -601,7 +601,7 @@ async def kernel_capability_query_domain(
     }, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.capability.subject", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_capability_subject", strict_mode=False, timeout=None)
 async def kernel_capability_subject(
     context: ToolContext[ToolInvocationContext], domain_id: int, target_pid: int
 ) -> str:
@@ -611,13 +611,13 @@ async def kernel_capability_subject(
     }, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.capability.next", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_capability_next", strict_mode=False, timeout=None)
 async def kernel_capability_next(context: ToolContext[ToolInvocationContext], handle: int = 0) -> str:
     """Inspect the next Capability entry available to the caller."""
     return await context.context.invoke("kernel.capability.next", {"handle": handle}, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.capability.rotate", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_capability_rotate", strict_mode=False, timeout=None)
 async def kernel_capability_rotate(
     context: ToolContext[ToolInvocationContext],
     domain_id: int,
@@ -630,7 +630,7 @@ async def kernel_capability_rotate(
     }, call_id=context.tool_call_id)
 
 
-@function_tool(name_override="kernel.request.reconcile", strict_mode=False, timeout=None)
+@function_tool(name_override="kernel_request_reconcile", strict_mode=False, timeout=None)
 async def kernel_request_reconcile(
     context: ToolContext[ToolInvocationContext], request_id: str
 ) -> str:
@@ -845,13 +845,13 @@ class AgentsToolRuntime:
         if workspace_rules:
             instructions += "\nWorkspace project instructions (subject to tool permissions):\n" + workspace_rules
         local_runtime_names = set(ChatToolCatalog.FILE_TOOL_NAMES).intersection(available_names)
-        if "run_command" in available_names or "terminal" in available_names or local_runtime_names:
+        kernel_names = set(ChatToolCatalog.KERNEL_TOOL_NAMES).intersection(available_names)
+        if "run_command" in available_names or "terminal" in available_names or local_runtime_names or kernel_names:
             instructions = instructions.replace(
                 "access only to the read-only tools listed below.",
                 "access only to the tools listed below.",
             )
         instructions += f"\nCurrently available tools: {', '.join(available_names) or 'none'}."
-        kernel_names = set(ChatToolCatalog.KERNEL_TOOL_NAMES).intersection(available_names)
         if kernel_names:
             instructions += (
                 "\\nKernel tools operate only in the QEMU rCore Guest. Use kernel.* for Guest process, "
@@ -879,7 +879,7 @@ class AgentsToolRuntime:
         if unavailable_names:
             instructions += (
                 "\nCurrently unavailable tools (do not call these): "
-                + ", ".join(unavailable_names)
+                + ", ".join(visible_unavailable_names)
                 + "."
             )
         if require_evidence:
@@ -894,7 +894,7 @@ class AgentsToolRuntime:
         if adapted.effective_thinking_mode.value != "disabled" and "deepseek" in base_url.lower():
             tool_choice = None
         agent = Agent[ToolInvocationContext](
-            name=("Kinlin Chat Tool Assistant" if ("run_command" in available_names or "terminal" in available_names or local_runtime_names)
+            name=("Kinlin Chat Tool Assistant" if ("run_command" in available_names or "terminal" in available_names or local_runtime_names or kernel_names)
                   else "Kinlin Read-only Tool Assistant"),
             instructions=instructions,
             model=sdk_model,
@@ -1468,6 +1468,11 @@ def get_tool_runtime() -> AgentsToolRuntime:
     return _runtime
 
 
+def _build_rcore_kernel_provider():
+    from app.tools.rcore_bridge import build_rcore_kernel_tool_provider
+    return build_rcore_kernel_tool_provider()
+
+
 def get_chat_tool_runtime() -> AgentsToolRuntime:
     global _chat_runtime
     if _chat_runtime is None:
@@ -1475,9 +1480,7 @@ def get_chat_tool_runtime() -> AgentsToolRuntime:
             catalog=ChatToolCatalog(
                 permission_service=get_chat_permission_service(),
                 legacy_terminal_enabled=settings.CHAT_LEGACY_CONTAINER_TERMINAL_ENABLED,
-                kernel_tool_provider=__import__(
-                    "app.tools.rcore_bridge", fromlist=["build_rcore_kernel_tool_provider"]
-                ).build_rcore_kernel_tool_provider(),
+                kernel_tool_provider=_build_rcore_kernel_provider(),
             )
         )
     return _chat_runtime
@@ -1544,9 +1547,7 @@ def configure_chat_tool_runtime(execution_runtime: object) -> AgentsToolRuntime:
             permission_service=get_chat_permission_service(),
             legacy_terminal_enabled=settings.CHAT_LEGACY_CONTAINER_TERMINAL_ENABLED,
             workspace_executor_factory=workspace_executor_factory,
-            kernel_tool_provider=__import__(
-                "app.tools.rcore_bridge", fromlist=["build_rcore_kernel_tool_provider"]
-            ).build_rcore_kernel_tool_provider(),
+            kernel_tool_provider=_build_rcore_kernel_provider(),
         )
     )
     return _chat_runtime
