@@ -397,7 +397,7 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
                     "result": output,
                     "activity": {
                         "kind": "kernel_operation",
-                        "status": "unknown" if status == "unknown" else "completed",
+                        "status": status,
                         "tool": name,
                         "guest": "rCore",
                     },
