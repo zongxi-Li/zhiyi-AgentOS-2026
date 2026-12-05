@@ -485,12 +485,13 @@
                 <div class="chat-info-usage__heading"><span>{{ contextUsage.label }}</span><span class="chat-info-usage__tag">{{ contextUsage.historicalNote ? '未测量' : contextUsage.estimated ? '估算' : '容量' }}</span></div>
                 <div class="chat-info-usage__reading">
                   <strong>{{ contextUsage.hasUsage ? `${contextUsage.estimated ? '≈ ' : ''}${contextUsage.percent}%` : '待统计' }}</strong>
-                  <span>{{ contextUsage.usedLabel }} / {{ contextUsage.windowLabel }} Token</span>
+                  <span>{{ contextUsage.hasUsage ? `${contextUsage.usedLabel} / ${contextUsage.windowLabel} Token` : `窗口 ${contextUsage.windowLabel} Token` }}</span>
                 </div>
                 <div v-if="contextUsage.hasUsage" class="chat-info-usage__track" :class="contextUsage.level" role="progressbar"
                   :aria-label="contextUsage.label" :aria-valuenow="contextUsage.percent" :aria-valuemin="0" :aria-valuemax="100">
                   <span :style="{ width: `${contextUsage.percent}%` }"></span>
                 </div>
+                <div v-else class="chat-info-usage__track is-empty" aria-hidden="true"></div>
                 <p v-if="contextUsage.historicalNote" class="chat-info-usage__measurement-note">{{ contextUsage.historicalNote }}</p>
               </section>
 
@@ -554,6 +555,9 @@
             <div v-show="chatInfoTab === 'work'" class="chat-info-dock__work" role="tabpanel" aria-label="命令与执行">
               <ConversationWorkFeed :items="conversationWorkItems" />
             </div>
+            <div v-if="chatStore.workspaceTarget === 'rcore'" v-show="chatInfoTab === 'files'" class="chat-info-dock__files" role="tabpanel" aria-label="Guest 文件预览">
+              <GuestFileExplorer />
+            </div>
         </template>
 
         <div v-else class="chat-info-dock__rail">
@@ -605,6 +609,7 @@ import {
 import { ElMessage } from 'element-plus'
 import MessageBubble from '@/components/MessageBubble.vue'
 import ConversationWorkFeed from '@/components/ConversationWorkFeed.vue'
+const GuestFileExplorer = defineAsyncComponent(() => import('@/components/GuestFileExplorer.vue'))
 import ModelRuntimeControls from '@/components/ModelRuntimeControls.vue'
 import OScodeInbox from '@/components/OScodeInbox.vue'
 import PermissionSelector from '@/components/PermissionSelector.vue'
@@ -1422,12 +1427,17 @@ const pendingWorkApprovalCount = computed(() => conversationWorkItems.value
   .filter(item => item.approval?.status === 'pending').length)
 
 // 信息栏顶部选择栏（RuntimeInspector 同款页签）：信息 / 命令与执行
-type ChatInfoTab = 'info' | 'work'
-const chatInfoTabs: Array<{ id: ChatInfoTab; label: string }> = [
+type ChatInfoTab = 'info' | 'work' | 'files'
+const chatInfoTabs = computed<Array<{ id: ChatInfoTab; label: string }>>(() => [
   { id: 'info', label: '信息' },
-  { id: 'work', label: '命令与执行' }
-]
-const chatInfoTab = ref<ChatInfoTab>('info')
+  { id: 'work', label: '命令与执行' },
+  ...(chatStore.workspaceTarget === 'rcore' ? [{ id: 'files' as const, label: '文件' }] : [])
+])
+const chatInfoTab = ref<ChatInfoTab>(chatStore.workspaceTarget === 'rcore' ? 'files' : 'info')
+
+watch(() => chatStore.workspaceTarget, target => {
+  chatInfoTab.value = target === 'rcore' ? 'files' : chatInfoTab.value === 'files' ? 'info' : chatInfoTab.value
+})
 
 // 有待审批而信息栏收起时自动展开并切到「命令与执行」，避免审批被藏住卡住整轮对话
 watch(pendingWorkApprovalCount, (count, previous) => {
@@ -3504,7 +3514,7 @@ const handleHeroLogoPointerUp = () => {
   flex-direction: column;
   overflow: hidden;
   background: var(--wb-surface-pane);
-  border-left: 0;
+  border-left: 1px solid var(--wb-border-soft, color-mix(in srgb, var(--border-light) 58%, transparent));
   transition: width 0.16s var(--ease-out);
 }
 
@@ -3543,39 +3553,40 @@ const handleHeroLogoPointerUp = () => {
 }
 
 .chat-info-dock__header {
-  flex: 0 0 var(--wb-tab-height);
-  height: var(--wb-tab-height);
+  flex: 0 0 34px;
+  height: 34px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 14px 0 16px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--wb-border-soft, color-mix(in srgb, var(--border-light) 58%, transparent));
 }
 
 .chat-info-dock__eyebrow {
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--text-secondary);
 }
 
 .chat-info-dock__collapse {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   display: inline-grid;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .chat-info-dock__collapse:hover {
-  background: var(--bg-panel);
+  background: color-mix(in srgb, var(--border-light) 26%, transparent);
   color: var(--text-primary);
 }
 
@@ -3590,20 +3601,23 @@ const handleHeroLogoPointerUp = () => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 12px 16px 18px;
+  gap: 12px;
+  padding: 12px 14px 18px;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-/* 顶部选择栏：RuntimeInspector 同款页签（内嵌胶囊条 + 激活态主题色） */
+/* 顶部选择栏：Codex 式下划线页签（细线分隔 + 激活态底部色条） */
 .chat-info-dock__tabs {
   display: flex;
   gap: 2px;
-  min-height: 38px;
-  margin: 4px 10px 2px;
-  padding: 2px;
-  border-radius: 9px;
-  background: var(--wb-surface-inset, var(--bg-input));
+  flex: 0 0 auto;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--wb-border-soft, color-mix(in srgb, var(--border-light) 58%, transparent));
+  background: transparent;
+  border-radius: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -3612,12 +3626,12 @@ const handleHeroLogoPointerUp = () => {
 
 .chat-info-dock__tabs button {
   position: relative;
-  flex: 1 0 auto;
-  min-height: 32px;
-  padding: 0 9px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  color: var(--text-secondary);
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  color: var(--text-muted);
   background: transparent;
   cursor: pointer;
   font-size: 12px;
@@ -3627,23 +3641,33 @@ const handleHeroLogoPointerUp = () => {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  transition: color 140ms var(--ease-out), background 140ms var(--ease-out);
+  transition: color 140ms var(--ease-out);
 }
 
 .chat-info-dock__tabs button:hover {
   color: var(--text-primary);
-  background: var(--bg-input);
 }
 
 .chat-info-dock__tabs button.is-active {
-  color: var(--primary-color);
-  background: var(--primary-fade);
-  font-weight: 650;
+  color: var(--text-primary);
+  background: transparent;
+  font-weight: 600;
+}
+
+.chat-info-dock__tabs button.is-active::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--primary-color);
 }
 
 .chat-info-dock__tabs button:focus-visible {
   outline: 2px solid var(--primary-color);
-  outline-offset: -1px;
+  outline-offset: -2px;
 }
 
 .chat-info-dock__tab-badge {
@@ -3661,105 +3685,105 @@ const handleHeroLogoPointerUp = () => {
 .chat-info-dock__work {
   flex: 1 1 0;
   min-height: 0;
-  padding: 2px 16px 14px;
+  padding: 10px 14px 14px;
   overflow-y: auto;
 }
 
-.chat-info-card__title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  margin-top: -8px;
+.chat-info-dock__files {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.chat-info-card__eyebrow { color: var(--text-secondary); font-size: 10px; letter-spacing: .12em; }
+.chat-info-card__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  margin-top: -6px;
+}
+
+.chat-info-card__eyebrow { color: var(--text-muted); font-size: 10.5px; letter-spacing: .06em; }
 
 .chat-info-card__metrics {
   margin: 0;
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
-.chat-info-card__overview, .chat-info-card__timestamps { margin: 0; display: grid; gap: 10px; }
-.chat-info-card__timestamps { padding-top: 16px; }
+.chat-info-card__overview, .chat-info-card__timestamps { margin: 0; display: grid; gap: 2px; }
+.chat-info-card__timestamps { padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--border-light) 45%, transparent); }
 
-/* 上下文用量卡：微着色面板 + 渐变进度条（估算/容量徽标同色系） */
+/* 上下文用量：扁平内嵌面板 + 细进度条（无数据时给空槽，避免大片留白） */
 .chat-info-usage__context {
-  padding: 14px;
-  border: 1px solid color-mix(in srgb, var(--border-light) 82%, transparent);
-  border-radius: 12px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--primary-color) 8%, transparent), transparent 58%),
-    var(--bg-input);
+  padding: 10px 12px 12px;
+  border: 1px solid color-mix(in srgb, var(--border-light) 55%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-input) 72%, transparent);
 }
 .chat-info-usage__heading, .chat-info-usage__reading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.chat-info-usage__heading { color: var(--text-secondary); font-size: 11px; }
+.chat-info-usage__heading { color: var(--text-muted); font-size: 10.5px; letter-spacing: .04em; }
 .chat-info-usage__tag {
   flex-shrink: 0;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--primary-fade);
-  color: var(--primary-color);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--border-light) 42%, transparent);
+  color: var(--text-secondary);
   font-size: 10px;
 }
-.chat-info-usage__reading { margin: 10px 0 12px; flex-wrap: wrap; align-items: baseline; }
-.chat-info-usage__reading strong { font-size: 26px; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.chat-info-usage__reading > span { font-size: 11px; color: var(--text-secondary); }
+.chat-info-usage__reading { margin: 6px 0 9px; flex-wrap: wrap; align-items: baseline; }
+.chat-info-usage__reading strong { font-size: 19px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.chat-info-usage__reading > span { font-size: 10.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .chat-info-usage__track {
-  height: 6px;
+  height: 4px;
   border-radius: 999px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--border-light) 52%, transparent);
+  background: color-mix(in srgb, var(--border-light) 48%, transparent);
 }
+.chat-info-usage__track.is-empty { background: color-mix(in srgb, var(--border-light) 30%, transparent); }
 .chat-info-usage__track > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--primary-color) 68%, transparent), var(--primary-color));
-  box-shadow: 0 0 9px color-mix(in srgb, var(--primary-color) 40%, transparent);
+  background: var(--primary-color);
   transition: width 420ms var(--ease-out, ease-out);
 }
-.chat-info-usage__track.warning > span {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--warning) 68%, transparent), var(--warning));
-  box-shadow: 0 0 9px color-mix(in srgb, var(--warning) 40%, transparent);
-}
-.chat-info-usage__track.danger > span {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--danger, #dc6464) 68%, transparent), var(--danger, #dc6464));
-  box-shadow: 0 0 9px color-mix(in srgb, var(--danger, #dc6464) 40%, transparent);
-}
+.chat-info-usage__track.warning > span { background: var(--warning); }
+.chat-info-usage__track.danger > span { background: var(--danger, #dc6464); }
 
-/* 统计瓦片：与上下文卡同构的描边面板 */
-.chat-info-usage__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* 统计瓦片：等高扁平小卡，数值统一 16px */
+.chat-info-usage__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
 .chat-info-usage__stat {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--border-light) 82%, transparent);
-  border-radius: 12px;
-  background: var(--bg-input);
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--border-light) 55%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-input) 72%, transparent);
 }
-.chat-info-usage__stat > span { font-size: 11px; color: var(--text-secondary); }
-.chat-info-usage__stat > strong { font-size: clamp(18px, 1.8vw, 26px); letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.chat-info-usage__stat > strong.is-unavailable { font-size: 18px; color: var(--text-secondary); letter-spacing: 0; }
-.chat-info-usage__stat > small, .chat-info-usage__note { font-size: 10px; color: var(--text-secondary); line-height: 1.6; }
-.chat-info-usage__measurement-note { margin: 10px 0 0; font-size: 12px; color: var(--text-secondary); line-height: 1.6; overflow-wrap: anywhere; }
-.chat-info-usage__note { margin: -8px 0 0; overflow-wrap: anywhere; }
-.chat-info-usage__meta { margin: 2px 0 0; display: grid; gap: 6px; }
+.chat-info-usage__stat > span { font-size: 10.5px; color: var(--text-muted); letter-spacing: .04em; }
+.chat-info-usage__stat > strong { font-size: 16px; line-height: 1.4; letter-spacing: -.01em; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.chat-info-usage__stat > strong.is-unavailable { font-size: 13px; color: var(--text-muted); letter-spacing: 0; font-weight: 500; }
+.chat-info-usage__stat > small, .chat-info-usage__note { font-size: 10px; color: var(--text-muted); line-height: 1.55; }
+.chat-info-usage__measurement-note { margin: 8px 0 0; font-size: 11px; color: var(--text-secondary); line-height: 1.6; overflow-wrap: anywhere; }
+.chat-info-usage__note { margin: 0; overflow-wrap: anywhere; }
+.chat-info-usage__meta { margin: 2px 0 0; display: grid; gap: 2px; }
 .chat-info-usage__status { margin: 8px 0 0; font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
 .chat-info-usage__status.is-warning { color: var(--warning); }
 .chat-info-usage__status.is-danger { color: var(--danger, #dc6464); }
 
-/* 响应耗时：折叠卡 + 行虚线分隔 + 旋转箭头 */
+/* 响应耗时：折叠卡 + 行细分隔 + 旋转箭头 */
 .chat-info-usage__timings {
-  margin: 2px 0;
-  padding: 0 12px 10px;
-  border: 1px solid color-mix(in srgb, var(--border-light) 82%, transparent);
-  border-radius: 12px;
-  background: var(--bg-input);
+  margin: 0;
+  padding: 0 12px 8px;
+  border: 1px solid color-mix(in srgb, var(--border-light) 55%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-input) 72%, transparent);
   font-size: 12px;
   color: var(--text-secondary);
 }
@@ -3767,12 +3791,13 @@ const handleHeroLogoPointerUp = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 36px;
+  min-height: 32px;
   margin: 0 -12px;
   padding: 0 12px;
-  border-radius: 12px;
+  border-radius: 8px;
   cursor: pointer;
   list-style: none;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--text-primary);
   transition: background 140ms var(--ease-out, ease-out);
@@ -3793,7 +3818,8 @@ const handleHeroLogoPointerUp = () => {
 .chat-info-usage__timings[open] > summary::after { transform: rotate(225deg); }
 .chat-info-usage__timings .chat-info-card__overview { gap: 0; }
 .chat-info-usage__timings .chat-info-card__row {
-  padding: 7px 0;
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-light) 38%, transparent);
 }
 .chat-info-usage__timings .chat-info-card__row:last-child { border-bottom: 0; }
 .chat-info-usage__timings dd { font-variant-numeric: tabular-nums; }
@@ -3802,25 +3828,29 @@ const handleHeroLogoPointerUp = () => {
   padding-top: 8px;
 }
 
+/* 键值行：标签暗、值亮且等宽，Codex 式紧凑信息条 */
 .chat-info-card__row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
+  min-height: 24px;
 }
 
 .chat-info-card__row dt {
   flex: 0 0 auto;
   font-size: 11px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 .chat-info-card__row dd {
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font-size: 12px;
+  font-size: 11.5px;
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   text-align: right;
   text-overflow: ellipsis;
@@ -3829,7 +3859,7 @@ const handleHeroLogoPointerUp = () => {
 
 .chat-info-card__rule {
   height: 1px;
-  background: color-mix(in srgb, var(--border-light) 78%, transparent);
+  background: color-mix(in srgb, var(--border-light) 45%, transparent);
 }
 
 .chat-info-card__section {
@@ -3837,17 +3867,18 @@ const handleHeroLogoPointerUp = () => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
-  font-weight: 650;
-  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--text-muted);
 }
 
 .chat-info-card__section span {
   min-width: 18px;
   padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--primary-fade);
-  color: var(--primary-color);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--border-light) 42%, transparent);
+  color: var(--text-secondary);
   font-size: 10px;
   text-align: center;
 }
@@ -3857,7 +3888,7 @@ const handleHeroLogoPointerUp = () => {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   list-style: none;
 }
 
@@ -3866,7 +3897,8 @@ const handleHeroLogoPointerUp = () => {
   align-items: center;
   gap: 7px;
   min-width: 0;
-  font-size: 12px;
+  min-height: 22px;
+  font-size: 11.5px;
   color: var(--text-secondary);
 }
 

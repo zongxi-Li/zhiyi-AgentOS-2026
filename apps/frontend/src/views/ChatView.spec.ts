@@ -56,6 +56,7 @@ function createChatStoreMock() {
     isLoadingConversation: false,
     contextId: null as string | null,
     conversationWorkspaceMode: null as 'agent' | 'chat' | null,
+    workspaceTarget: 'local' as 'local' | 'rcore',
     migrateDraftBindings: vi.fn(),
     contextUsedTokens: null as number | null,
     contextUsageState: null as any,
@@ -137,6 +138,7 @@ const mountPage = async (query = '?workspace=agent&contextId=conversation_1'): P
       mocks: { $t: (key: string) => key },
       stubs: {
         FormalExecutionControls: false,
+        GuestFileExplorer: true,
         PermissionSelector: false,
         GenericArtifactPanel: { ...GenericArtifactPanel, name: 'GenericArtifactPanel', template: '<div />' },
         'el-button': buttonStub,
@@ -724,6 +726,21 @@ describe('ChatView ACG progress integration', () => {
     expect(chatStoreMock.sendMessageStream).toHaveBeenCalledWith('普通对话', 'default', expect.any(Object), 'chat')
     expect(chatStoreMock.upgradeToWorkflow).not.toHaveBeenCalled()
     expect(chatStoreMock.startAgentRun).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('shows the Guest files view on the right dock when the execution target changes', async () => {
+    const { wrapper } = await mountPage('?workspace=chat')
+    chatStoreMock.workspaceTarget = 'rcore'
+    await flushPromises()
+
+    expect(wrapper.get('.chat-info-dock__tabs').text()).toContain('文件')
+    expect(wrapper.find('.chat-info-dock__files').exists()).toBe(true)
+    expect(wrapper.get('.chat-info-dock__tabs button[aria-selected="true"]').text()).toContain('文件')
+
+    chatStoreMock.workspaceTarget = 'local'
+    await flushPromises()
+    expect(wrapper.get('.chat-info-dock__tabs').text()).not.toContain('文件')
     wrapper.unmount()
   })
   it('restores a pending Conversation goal and explicitly resumes through the Store without inventing an operation ID', async () => {

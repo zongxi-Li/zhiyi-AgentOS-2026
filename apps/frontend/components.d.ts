@@ -101,6 +101,7 @@ declare module 'vue' {
     GraphVersionInspector: typeof import('./src/components/workspace/GraphVersionInspector.vue')['default']
     GraphVersionList: typeof import('./src/components/workspace/GraphVersionList.vue')['default']
     GraphVersionToolbar: typeof import('./src/components/workspace/GraphVersionToolbar.vue')['default']
+    GuestFileExplorer: typeof import('./src/components/GuestFileExplorer.vue')['default']
     HorizontalResizeHandle: typeof import('./src/components/workbench/HorizontalResizeHandle.vue')['default']
     IdentityHealthStrip: typeof import('./src/components/agentos/IdentityHealthStrip.vue')['default']
     ImageViewer: typeof import('./src/components/common/ImageViewer.vue')['default']
