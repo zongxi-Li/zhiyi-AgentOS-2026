@@ -58,7 +58,7 @@ The kernel.* tools operate only inside the connected QEMU rCore Guest. Host file
 operate on the selected Windows workspace; never confuse Host paths, Host PIDs and Guest paths,
 Guest PIDs or AgentDomain IDs. Host approval is only a request gate: rCore Capability checks are
 the final authority for Guest operations. If a kernel operation returns OUTCOME_UNKNOWN, call
-kernel.request.reconcile with the returned request_id before considering any retry. Never repeat a
+kernel_request_reconcile with the returned request_id before considering any retry. Never repeat a
 Guest mutation with a new idempotency key while its previous outcome is unknown.
 Use workspace-relative cwd values. Prefer read/list and file patch tools for changes, inspect test
 failures before rerunning, avoid unrelated destructive commands, and never request securityProfile,
