@@ -23,7 +23,15 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
 
     FILE_TOOL_NAMES = ("read_file", "list_files", "write_file", "patch_file")
     COMMAND_TOOL_NAMES = ("run_command", "get_command_output", "cancel_command")
-    TOOL_NAMES = (*ReadOnlyToolCatalog.TOOL_NAMES, *FILE_TOOL_NAMES, "terminal", "read_archived_tool_result")
+    KERNEL_TOOL_NAMES = (
+        "kernel.system.ping", "kernel.system.capabilities", "kernel.agent.create",
+        "kernel.agent.info", "kernel.domain.info", "kernel.domain.release",
+        "kernel.capability.create", "kernel.capability.info", "kernel.capability.delegate",
+        "kernel.capability.restrict", "kernel.capability.revoke", "kernel.capability.query_domain",
+        "kernel.capability.subject", "kernel.capability.next", "kernel.capability.rotate",
+        "kernel.request.reconcile",
+    )
+    TOOL_NAMES = (*ReadOnlyToolCatalog.TOOL_NAMES, *FILE_TOOL_NAMES, "terminal", "read_archived_tool_result", *KERNEL_TOOL_NAMES)
     supports_call_id = True
     supports_permission_events = True
 
@@ -34,11 +42,13 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
         legacy_terminal_enabled: bool | None = None,
         permission_service: ChatPermissionService | None = None,
         workspace_executor_factory: Callable[[], LocalRuntimeToolExecutor] | None = None,
+        kernel_tool_provider: Any = None,
     ) -> None:
         super().__init__()
         self._command_jobs = CommandJobs()
         self._local_runtime_executor = local_runtime_executor
         self._workspace_executor_factory = workspace_executor_factory
+        self._kernel_tool_provider = kernel_tool_provider
         # Composition roots explicitly inject the Chat policy. Keeping the
         # default empty preserves the unbound catalog's existing behavior.
         self.permission_service = permission_service
@@ -67,6 +77,8 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
             names.extend(self.COMMAND_TOOL_NAMES)
         if self._legacy_terminal_enabled:
             names.append("terminal")
+        if self._kernel_tool_provider is not None:
+            names.extend(definition.name for definition in self._kernel_tool_provider.list_tools())
         # Keep the class-level tuple for compatibility, but let production
         # composition explicitly remove the legacy tool from this catalog.
         self.TOOL_NAMES = tuple(names)
@@ -263,6 +275,16 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
 
     def availability(self, provider: str | None = None) -> dict[str, dict[str, Any]]:
         result = super().availability(provider)
+        if self._kernel_tool_provider is not None:
+            for definition in self._kernel_tool_provider.list_tools():
+                read_only = self._kernel_tool_provider.is_read_only(definition.name)
+                result[definition.name] = {
+                    "available": bool(settings.TOOL_RUNTIME_ENABLED),
+                    "provider": "rcore-agent-os-bridge",
+                    "readOnly": read_only,
+                    "scope": "QEMU rCore Guest",
+                    "approvalRequired": not read_only,
+                }
         result['read_archived_tool_result'] = {'available': bool(settings.TOOL_RUNTIME_ENABLED),
             'provider': 'oscode-journal', 'readOnly': True, 'scope': 'authenticated conversation route'}
         for name, capability_id in {
@@ -341,6 +363,44 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
                 provider=provider, call_id=call_id, session_id=session_id, request_id=request_id,
                 approval_mode=approval_mode, protocol_session=protocol_session,
                 permission_event_sink=permission_event_sink)
+        if name in self.KERNEL_TOOL_NAMES:
+            if not settings.TOOL_RUNTIME_ENABLED or self._kernel_tool_provider is None:
+                raise ToolUnavailableError(f"rCore kernel tool is unavailable: {name}")
+            if self.permission_service is not None:
+                # Kernel operations are scoped to the Guest, never to a host workspace path.
+                await self.permission_service.authorize(
+                    tool_name=name,
+                    arguments={"path": "."},
+                    call_id=str(call_id or ""),
+                    session_id=str(session_id or ""),
+                    workspace_id="rcore-guest",
+                    emit=permission_event_sink,
+                    approval_mode=approval_mode,
+                )
+            call_options: dict[str, Any] = {
+                "call_id": str(call_id or ""),
+                "timeout_seconds": float(settings.RCORE_KERNEL_BRIDGE_TIMEOUT_SECONDS),
+            }
+            if not self._kernel_tool_provider.is_read_only(name):
+                call_options["idempotency_key"] = hashlib.sha256(
+                    f"oscode:{session_id or ''}:{call_id or ''}:{name}".encode("utf-8")
+                ).hexdigest()
+            result = await self._kernel_tool_provider.execute(name, arguments, **call_options)
+            output = dict(result.output)
+            status = str(output.get("status") or "completed") if name == "kernel.request.reconcile" else "completed"
+            return ToolPayload(
+                summary=f"rCore Guest {name} operation {status}",
+                data={
+                    "status": status,
+                    "result": output,
+                    "activity": {
+                        "kind": "kernel_operation",
+                        "status": "unknown" if status == "unknown" else "completed",
+                        "tool": name,
+                        "guest": "rCore",
+                    },
+                },
+            )
         if name == 'read_archived_tool_result':
             from app.llm.chat_session import conversation_scope
             session = protocol_session
