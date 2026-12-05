@@ -142,6 +142,8 @@ class PermissionPolicy:
         "fs.write": PermissionDecision.ASK,
         "fs.patch": PermissionDecision.ASK,
         "shell.exec": PermissionDecision.ASK,
+        "rcore.read": PermissionDecision.ALLOW,
+        "rcore.mutate": PermissionDecision.ASK,
     }
 
     def evaluate(
@@ -171,6 +173,22 @@ CAPABILITY_BY_TOOL: Mapping[str, str] = {
     "write_file": "fs.write",
     "patch_file": "fs.patch",
     "run_command": "shell.exec",
+    "kernel.system.ping": "rcore.read",
+    "kernel.system.capabilities": "rcore.read",
+    "kernel.agent.info": "rcore.read",
+    "kernel.domain.info": "rcore.read",
+    "kernel.capability.info": "rcore.read",
+    "kernel.capability.query_domain": "rcore.read",
+    "kernel.capability.subject": "rcore.read",
+    "kernel.capability.next": "rcore.read",
+    "kernel.request.reconcile": "rcore.read",
+    "kernel.agent.create": "rcore.mutate",
+    "kernel.domain.release": "rcore.mutate",
+    "kernel.capability.create": "rcore.mutate",
+    "kernel.capability.delegate": "rcore.mutate",
+    "kernel.capability.restrict": "rcore.mutate",
+    "kernel.capability.revoke": "rcore.mutate",
+    "kernel.capability.rotate": "rcore.mutate",
 }
 
 _DRIVE_PATH = re.compile(r"^[A-Za-z]:")
@@ -200,6 +218,26 @@ def _operation_summary(
         "patch_file": "Patch file",
         "run_command": "Run command",
     }
+    kernel_labels = {
+        "kernel.agent.create": "Create rCore Agent",
+        "kernel.agent.info": "Inspect rCore Agent",
+        "kernel.domain.info": "Inspect rCore AgentDomain",
+        "kernel.domain.release": "Release rCore AgentDomain",
+        "kernel.capability.create": "Create rCore Capability",
+        "kernel.capability.info": "Inspect rCore Capability",
+        "kernel.capability.delegate": "Delegate rCore Capability",
+        "kernel.capability.restrict": "Restrict rCore Capability",
+        "kernel.capability.revoke": "Revoke rCore Capability",
+        "kernel.capability.query_domain": "Query rCore Capability Domain",
+        "kernel.capability.subject": "Inspect rCore Capability Subject",
+        "kernel.capability.next": "Inspect next rCore Capability",
+        "kernel.capability.rotate": "Rotate rCore Capability generation",
+        "kernel.system.ping": "Ping rCore Guest",
+        "kernel.system.capabilities": "Inspect rCore Guest ABI",
+        "kernel.request.reconcile": "Reconcile rCore Guest request",
+    }
+    if tool_name in kernel_labels:
+        return kernel_labels[tool_name]
     label = labels.get(tool_name, "Use file capability")
     if tool_name == "run_command":
         args = arguments or {}
@@ -406,10 +444,10 @@ class ChatPermissionService:
         request = pending.request
         self._assert_resolution_identity(request, session_id=session_id,
             invocation_id=invocation_id, capability_id=capability_id, relative_path=relative_path)
-        if request.capability_id == "shell.exec" and decision is ApprovalDecision.ALLOW_SESSION:
+        if request.capability_id in {"shell.exec", "rcore.mutate"} and decision is ApprovalDecision.ALLOW_SESSION:
             raise ApprovalResolutionError(
                 "APPROVAL_DECISION_UNSUPPORTED",
-                "shell execution supports allow_once or deny only",
+                "this operation supports allow_once or deny only",
             )
         if datetime.now(timezone.utc) - request.created_at > self.approval_ttl:
             expired = request.model_copy(update={"status": "expired"})
@@ -476,7 +514,7 @@ class ChatPermissionService:
             "write_file": "file_write",
             "patch_file": "file_patch",
             "run_command": "terminal",
-        }.get(tool_name, "file_work")
+        }.get(tool_name, "kernel_operation" if tool_name.startswith("kernel.") else "file_work")
         activity: dict[str, Any] = {"kind": kind, "status": "failed"}
         if capability_id:
             activity["capabilityId"] = capability_id
