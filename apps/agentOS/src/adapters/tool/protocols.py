@@ -57,6 +57,7 @@ class ToolRuntime(Protocol):
 
 ToolRuntimeFactory = Callable[[], ToolRuntime]
 _tool_runtime_factory: ToolRuntimeFactory | None = None
+_kernel_tool_runtime_factory: ToolRuntimeFactory | None = None
 
 
 def register_tool_runtime_factory(factory: ToolRuntimeFactory) -> None:
@@ -85,13 +86,35 @@ def configured_tool_runtime() -> ToolRuntime | None:
     每次调用均执行工厂，不缓存实例；工厂异常直接上抛。调用方应把 ``None``
     解释为应用尚未配置工具能力，而非空的可执行运行时。
     """
-    return _tool_runtime_factory() if _tool_runtime_factory is not None else None
+    base = _tool_runtime_factory() if _tool_runtime_factory is not None else None
+    kernel = _kernel_tool_runtime_factory() if _kernel_tool_runtime_factory is not None else None
+    if base is None:
+        return kernel
+    if kernel is None:
+        return base
+    # Lazy import keeps the protocol module independent from concrete providers.
+    from adapters.tool.composite import CompositeToolRuntime
+    return CompositeToolRuntime(base, kernel)
+
+
+def register_kernel_tool_runtime_factory(factory: ToolRuntimeFactory) -> None:
+    """Register an optional kernel provider layered onto the existing runtime."""
+    global _kernel_tool_runtime_factory
+    _kernel_tool_runtime_factory = factory
+
+
+def clear_kernel_tool_runtime_factory() -> None:
+    """Remove the optional kernel provider without changing the base runtime."""
+    global _kernel_tool_runtime_factory
+    _kernel_tool_runtime_factory = None
 
 
 __all__ = [
     "ToolRuntime",
     "ToolRuntimeFactory",
     "clear_tool_runtime_factory",
+    "clear_kernel_tool_runtime_factory",
     "configured_tool_runtime",
+    "register_kernel_tool_runtime_factory",
     "register_tool_runtime_factory",
 ]

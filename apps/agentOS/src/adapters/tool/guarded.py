@@ -213,7 +213,8 @@ class GuardedToolRuntime:
         code = getattr(exc, 'code', 'TOOL_EXECUTION_FAILED')
         if isinstance(code, str) and code in HOST_TOOL_FAILURE_CODES:
             return code
-        if (isinstance(code, str) and code.startswith(('HANDS_', 'PERMISSION_', 'GRANT_'))
+        if (isinstance(code, str) and code.startswith(('HANDS_', 'PERMISSION_', 'GRANT_',
+                                                       'KERNEL_', 'AOB_', 'OUTCOME_UNKNOWN'))
                 and code.replace('_', '').isascii() and code.replace('_', '').isalnum()):
             return code
         return "TOOL_EXECUTION_FAILED"
