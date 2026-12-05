@@ -7,25 +7,52 @@ from adapters.tool.audited_runtime import AuditedToolRuntime
 from adapters.tool.guarded import GuardedToolRuntime, ToolInvocationError
 
 
-def test_codec_handles_logs_fragmentation_and_multiple_frames():
+def _backend(guest, *, timeout=0.2):
+    return RCoreBackend(guest.transport, timeout_seconds=timeout)
+
+
+def test_codec_handles_boot_logs_fragmentation_and_multiple_v1_frames():
     codec = RpcV1Codec()
-    first = codec.encode({"id": "a", "result": 1})
-    second = codec.encode({"id": "b", "result": 2})
+    first = codec.encode({
+        "v": 1, "kind": "response", "id": "a", "ok": True, "result": {"value": 1}
+    })
+    second = codec.encode({
+        "v": 1, "kind": "response", "id": "b", "ok": True, "result": {"value": 2}
+    })
     assert codec.feed(b"boot log\n" + first[:5]) == []
-    assert codec.feed(first[5:] + second) == [{"id": "a", "result": 1}, {"id": "b", "result": 2}]
+    assert codec.feed(first[5:] + second) == [
+        {"v": 1, "kind": "response", "id": "a", "ok": True, "result": {"value": 1}},
+        {"v": 1, "kind": "response", "id": "b", "ok": True, "result": {"value": 2}},
+    ]
 
 
-def test_codec_rejects_invalid_utf8_and_long_frames():
-    with pytest.raises(KernelAdapterError, match="valid UTF-8"):
+def test_codec_encodes_the_canonical_request_envelope():
+    codec = RpcV1Codec()
+    frame = codec.encode_request(
+        request_id="session:req-1",
+        session_id="session",
+        method="system.hello",
+        params={},
+    )
+    assert frame.startswith(PREFIX)
+    assert b'"v":1' in frame
+    assert b'"kind":"request"' in frame
+    assert b'"session_id":"session"' in frame
+
+
+def test_codec_rejects_invalid_utf8_duplicate_keys_and_long_frames():
+    with pytest.raises(KernelAdapterError, match="strict UTF-8"):
         RpcV1Codec().feed(PREFIX + b"\xff\n")
+    with pytest.raises(KernelAdapterError, match="strict UTF-8"):
+        RpcV1Codec().feed(PREFIX + b'{"v":1,"v":1}\n')
     with pytest.raises(KernelAdapterError):
         RpcV1Codec(max_frame_bytes=16).feed(b"x" * 17)
 
 
 @pytest.mark.asyncio
-async def test_backend_hello_tool_result_and_audited_scope():
+async def test_backend_uses_guest_hello_abi_and_audited_tool_scope():
     guest = MockGuest(handlers={"agent.info": lambda params: {"pid": params["pid"], "state": "ready"}})
-    backend = RCoreBackend(guest.transport, abi_version="1")
+    backend = _backend(guest)
     provider = RCoreKernelToolProvider(backend)
     assert provider.list_tools()[0].source == "kernel"
     audited = AuditedToolRuntime(delegate=provider, allowed_tools={"kernel.agent.info"})
@@ -35,61 +62,119 @@ async def test_backend_hello_tool_result_and_audited_scope():
     assert result.output["boot_id"] == "mock-boot-1"
     assert len(audited.events) == 1
     with pytest.raises(Exception):
-        await audited.execute("kernel.agent.create", {"path": "/x", "agent_type": "x", "context_pages": 1})
+        await audited.execute("kernel.agent.create", {
+            "path": "initproc", "agent_type": "worker", "context_pages": 1,
+        })
     await backend.close()
 
 
 @pytest.mark.asyncio
-async def test_provider_validates_schema_and_refuses_text_or_unsafe_fields():
-    provider = RCoreKernelToolProvider(RCoreBackend(MockGuest().transport))
-    with pytest.raises(KernelAdapterError, match="arguments"):
-        await provider.execute("kernel.agent.info", {"pid": 1, "syscall_id": 4000})
-    with pytest.raises(KernelAdapterError):
-        await provider.run("create agent")
+async def test_provider_maps_agent_create_to_guest_enum_and_page_quota():
+    guest = MockGuest()
+    backend = _backend(guest)
+    provider = RCoreKernelToolProvider(backend)
+    result = await provider.execute(
+        "kernel.agent.create",
+        {"path": "initproc", "agent_type": "worker", "context_pages": 2},
+        call_id="tool-call-1",
+    )
+    request = next(item for item in guest.requests if item["method"] == "agent.create")
+    assert request["params"] == {"path": "initproc", "agent_type": 2, "context_pages": 2}
+    assert request["session_id"]
+    assert request["idempotency_key"]
+    assert result.output["pid"] == 42
+    await backend.close()
 
 
 @pytest.mark.asyncio
-async def test_side_effect_timeout_is_unknown_and_reconcile_does_not_replay():
+async def test_provider_maps_capability_request_to_nested_guest_abi():
     guest = MockGuest()
-    backend = RCoreBackend(guest.transport, timeout_seconds=0.02)
+    backend = _backend(guest)
+    provider = RCoreKernelToolProvider(backend)
+    await provider.execute(
+        "kernel.capability.create",
+        {"domain_id": 3, "generation": 2, "rights": 7, "lease_ms": 5000},
+        call_id="tool-call-cap",
+    )
+    request = next(item for item in guest.requests if item["method"] == "capability.call")
+    assert request["params"] == {
+        "operation": 0,
+        "request": {"domain_id": 3, "generation": 2, "rights": 7, "lease_ms": 5000},
+    }
+    await backend.close()
+
+
+@pytest.mark.asyncio
+async def test_provider_rejects_invalid_agent_type_quota_and_domain_selector():
+    provider = RCoreKernelToolProvider(_backend(MockGuest()))
+    with pytest.raises(KernelAdapterError, match="arguments"):
+        await provider.execute("kernel.agent.create", {
+            "path": "initproc", "agent_type": "unknown", "context_pages": 1,
+        })
+    with pytest.raises(KernelAdapterError, match="arguments"):
+        await provider.execute("kernel.agent.create", {
+            "path": "../initproc", "agent_type": "worker", "context_pages": 1,
+        })
+    with pytest.raises(KernelAdapterError, match="arguments"):
+        await provider.execute("kernel.domain.info", {"pid": 2, "domain_id": 1})
+    with pytest.raises(KernelAdapterError, match="arguments"):
+        await provider.execute("kernel.domain.info", {})
+
+
+@pytest.mark.asyncio
+async def test_side_effect_timeout_is_unknown_and_reconcile_replays_exact_envelope():
+    calls = []
+    guest = MockGuest(handlers={"agent.create": lambda params: calls.append(dict(params)) or {"pid": 51}})
+    backend = _backend(guest, timeout=0.02)
     await backend.call("system.ping")
     guest.drop_next_response = True
     with pytest.raises(KernelAdapterError) as caught:
-        await backend.call("agent.create", {"path": "init.elf"}, side_effect=True)
+        await backend.call(
+            "agent.create", {"path": "initproc", "agent_type": 2, "context_pages": 1},
+            side_effect=True, idempotency_key="stable-key",
+        )
     assert caught.value.code == "OUTCOME_UNKNOWN"
-    count = len([request for request in guest.requests if request.get("method") == "agent.create"])
-    request_id = next(iter(backend.pending))
+    request_id = caught.value.request_id
+    assert request_id
+    original = next(item for item in guest.requests if item["method"] == "agent.create")
     outcome = await backend.reconcile(request_id)
     assert outcome["status"] == "completed"
-    assert len([request for request in guest.requests if request.get("method") == "agent.create"]) == count
+    assert outcome["result"]["pid"] == 51
+    assert calls == [{"path": "initproc", "agent_type": 2, "context_pages": 1}]
+    replay = [item for item in guest.requests if item["method"] == "agent.create"]
+    assert len(replay) == 2
+    assert replay[0] == replay[1]
+    assert replay[1] == original
     await backend.close()
 
 
 @pytest.mark.asyncio
-async def test_guarded_runtime_preserves_unknown_outcome_without_retrying():
+async def test_guarded_runtime_does_not_retry_unknown_side_effect():
     guest = MockGuest()
     guest.drop_next_response = True
-    provider = RCoreKernelToolProvider(RCoreBackend(guest.transport, timeout_seconds=0.02))
+    provider = RCoreKernelToolProvider(_backend(guest, timeout=0.02))
     guarded = GuardedToolRuntime(delegate=provider, retries=2)
 
     with pytest.raises(ToolInvocationError) as caught:
-        await guarded.execute("kernel.agent.create", {
-            "path": "init.elf", "agent_type": "worker", "context_pages": 1,
-        })
+        await guarded.execute(
+            "kernel.agent.create",
+            {"path": "initproc", "agent_type": "worker", "context_pages": 1},
+            call_id="tool-call-unknown",
+        )
 
     assert caught.value.code == "OUTCOME_UNKNOWN"
     assert caught.value.retryable is False
-    assert len([request for request in guest.requests if request.get("method") == "agent.create"]) == 1
+    assert len([request for request in guest.requests if request["method"] == "agent.create"]) == 1
 
 
 @pytest.mark.asyncio
-async def test_reconnect_detects_boot_id_change_and_invalidates_old_requests():
+async def test_reconnect_detects_guest_reboot_and_invalidates_pending_request():
     guest = MockGuest()
-    backend = RCoreBackend(guest.transport)
+    backend = _backend(guest)
     await backend.call("system.ping")
     old_boot = backend.boot_id
     await backend.close()
-    guest.boot_id = "mock-boot-2"
+    guest.reboot("mock-boot-2")
     await backend.call("system.ping")
     assert old_boot != backend.boot_id
     assert backend.last_boot_changed is True
