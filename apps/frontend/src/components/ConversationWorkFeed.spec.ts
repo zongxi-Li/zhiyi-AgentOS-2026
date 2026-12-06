@@ -87,6 +87,53 @@ describe('ConversationWorkFeed（对话信息栏的命令与执行）', () => {
     expect(wrapper.find('.terminal-work').exists()).toBe(false)
   })
 
+  it('shows named Guest kernel operations and their actual results', () => {
+    const wrapper = mountFeed([
+      { stage: 'tool:kernel.agent.info:agent', status: 'failed', description: 'Tool failed',
+        activity: { kind: 'kernel_operation', status: 'failed', summary: 'The target PID has no Agent metadata. (errno -22)' } },
+      { stage: 'tool:kernel_capability_next:next', status: 'completed', description: 'Tool completed',
+        activity: { kind: 'kernel_operation', status: 'completed', summary: 'No further live Capability entries are visible.' } },
+    ])
+
+    const work = wrapper.get('[aria-label="Guest 内核操作"]')
+    expect(work.text()).toContain('查询 Agent')
+    expect(work.get('.file-work__error').text()).toContain('errno -22')
+    expect(work.text()).toContain('枚举 Capability')
+    expect(work.text()).toContain('No further live Capability entries')
+    expect(wrapper.find('[aria-label="文件工作"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('settles a Guest row when its result uses the catalog name and shows its receipt', () => {
+    const wrapper = mountFeed([
+      { stage: 'tool:kernel_agent_worker_receipt:call', status: 'running', description: '调用中' },
+      { stage: 'tool:kernel.agent.worker_receipt:call', status: 'completed', description: '查询完成',
+        activity: { kind: 'kernel_operation', summary: 'Worker 读取文件 #1，共 15 字节' } },
+    ])
+    const work = wrapper.get('[aria-label="Guest 内核操作"]')
+    expect(work.findAll('.file-work__item')).toHaveLength(1)
+    expect(work.text()).toContain('已完成')
+    expect(work.text()).toContain('15 字节')
+    expect(work.text()).not.toContain('调用中')
+    wrapper.unmount()
+  })
+
+  it('shows the Monitor wait, file-change wake and linked query record', () => {
+    const wrapper = mountFeed([{
+      stage: 'tool:kernel.agent.loop_trace:call', status: 'completed', description: '巡检完成',
+      activity: { kind: 'kernel_operation', monitorTrace: {
+        event: 'file_changed', event_source: 3, wait_ms: 50, dispatches_at_wait: 1, dispatches_at_wake: 1,
+        wakeups: 1, file_id: 3, match_count: 1, monitor_context_sequence: 5,
+      } },
+    }])
+    const trace = wrapper.get('.monitor-trace')
+    expect(trace.text()).toContain('50 ms · 调度次数 1 → 1')
+    expect(trace.text()).toContain('文件 #3 变更')
+    expect(trace.text()).toContain('命中 1 项')
+    expect(trace.text()).toContain('Monitor 上下文 #5')
+    wrapper.unmount()
+  })
+
   it('renders terminal work with bounded command output', () => {
     const wrapper = mountFeed([{
       stage: 'tool:terminal:call_1',

@@ -83,6 +83,40 @@
         </article>
       </section>
 
+      <section v-if="kernelActivities.length" class="file-work" aria-label="Guest 内核操作">
+        <div class="file-work__header">
+          <span class="file-work__title">Guest 内核操作</span>
+        </div>
+        <article
+          v-for="item in kernelActivities"
+          :key="item.stage"
+          class="file-work__item"
+          :class="{ 'is-failed': item.status === 'failed', 'is-running': item.status === 'running' }"
+        >
+          <div class="file-work__meta">
+            <span>{{ kernelToolLabel(item.stage.split(':')[1]) }}</span>
+            <span class="file-work__count-detail">{{ kernelStatusLabel[item.status] }}</span>
+          </div>
+          <div v-if="item.activity?.summary || item.status === 'failed'" class="file-work__summary"
+            :class="{ 'file-work__error': item.status === 'failed' }">{{ item.activity?.summary || item.description }}</div>
+          <dl v-if="item.activity?.monitorTrace" class="monitor-trace">
+            <dt>等待</dt>
+            <dd>{{ item.activity.monitorTrace.wait_ms }} ms · 调度次数 {{ item.activity.monitorTrace.dispatches_at_wait }} → {{ item.activity.monitorTrace.dispatches_at_wake }}</dd>
+            <dt>唤醒</dt>
+            <dd>
+              {{ item.activity.monitorTrace.event === 'heartbeat' ? '心跳' : `文件 #${item.activity.monitorTrace.event_source} 变更` }}
+              · 累计 {{ item.activity.monitorTrace.wakeups }} 次
+            </dd>
+            <dt>巡检查询</dt>
+            <dd>
+              命中 {{ item.activity.monitorTrace.match_count }} 项
+              <span v-if="item.activity.monitorTrace.file_id"> · 文件 #{{ item.activity.monitorTrace.file_id }}</span>
+              · Monitor 上下文 #{{ item.activity.monitorTrace.monitor_context_sequence }}
+            </dd>
+          </dl>
+        </article>
+      </section>
+
       <section v-if="fileActivities.length" class="file-work" aria-label="文件工作">
         <div class="file-work__header">
           <span class="file-work__title">文件工作</span>
@@ -122,6 +156,8 @@ import { ElMessage } from 'element-plus'
 import { chatApi, type ChatApprovalDecision } from '@/services/api/chat'
 import { wasErrorUserNotified } from '@/utils/request'
 import { normalizeExecutionSummary } from '@/features/chat/executionSummary'
+import { kernelToolLabel } from '@/utils/transcript-fold'
+import type { ToolExecutionActivity } from '@/stores/chat'
 
 interface TerminalExecution {
   command: string
@@ -132,18 +168,6 @@ interface TerminalExecution {
   timedOut: boolean
   truncated: boolean
   durationMs?: number
-}
-
-interface ToolExecutionActivity {
-  kind: string
-  capabilityId?: string
-  relativePath?: string
-  status?: string
-  summary?: string
-  addedLines?: number
-  removedLines?: number
-  entryCount?: number
-  errorCode?: string
 }
 
 interface ChatApproval {
@@ -193,7 +217,14 @@ const terminalActivities = computed(() => workItems.value
 
 const fileActivities = computed(() => workItems.value
   .filter(item => item.activity?.status === 'completed' || item.approval?.status !== 'expired')
-  .filter(item => item.activity && item.activity.kind !== 'terminal'))
+  .filter(item => item.activity && item.activity.kind !== 'terminal' && !kernelToolLabel(item.stage.split(':')[1])))
+
+const kernelActivities = computed(() => workItems.value
+  .filter(item => kernelToolLabel(item.stage.split(':')[1])))
+const kernelStatusLabel: Record<string, string> = {
+  running: '调用中', completed: '已完成', failed: '失败',
+  approval_required: '等待审批', interrupted: '已中断', cancelled: '已取消',
+}
 
 const approvalActivities = computed(() => workItems.value
   .filter(item => item.approval))
@@ -451,6 +482,21 @@ const resolveApproval = async (item: WorkFeedItem, decision: ChatApprovalDecisio
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.monitor-trace {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 10px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.monitor-trace dd {
+  margin: 0;
+  color: var(--text-regular);
+  overflow-wrap: anywhere;
 }
 
 .file-work__header {

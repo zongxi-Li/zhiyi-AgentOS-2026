@@ -46,11 +46,32 @@ function sameFoldGroup(a: TranscriptBlock, b: TranscriptBlock): boolean {
 
 const TOOL_NAMES: Record<string, string> = { read_file: '读取文件', list_files: '浏览目录', write_file: '写入文件',
   patch_file: '修改文件', run_command: '执行命令', terminal: '执行命令', get_command_output: '读取任务输出', cancel_command: '停止后台命令' }
+const KERNEL_TOOL_NAMES: Record<string, string> = {
+  kernel_system_ping: '检查 Guest 连接',
+  kernel_system_capabilities: '查询内核 ABI',
+  kernel_agent_info: '查询 Agent',
+  kernel_agent_programs: '发现 Guest Agent 程序',
+  kernel_agent_subject: '确认 Agent 进程身份',
+  kernel_agent_worker_receipt: '核对 Worker 读取凭证',
+  kernel_agent_loop_trace: '查看巡检唤醒记录',
+  kernel_file_search: '查询 Guest Agent 文件',
+  kernel_context_record: '读取 Guest 上下文记录',
+  kernel_file_create: '创建 Guest Agent 文件',
+  kernel_file_write_text: '写入 Guest Agent 文件',
+  kernel_file_set_attribute: '设置 Guest 文件属性',
+  kernel_file_grant_read: '授予文件只读权限',
+  kernel_domain_info: '查询 AgentDomain',
+  kernel_capability_next: '枚举 Capability',
+}
 const TOOL_STATES: Record<string, string> = { running: '正在', completed: '已完成', failed: '失败：',
   cancelled: '已取消', interrupted: '已中断', background: '已转后台：', approval_required: '等待确认：' }
 
+export function kernelToolLabel(toolName = ''): string | undefined {
+  if (/^kernel[._]/.test(toolName)) return KERNEL_TOOL_NAMES[toolName.replace(/\./g, '_')] || toolName
+}
+
 export function transcriptBlockLabel(block: TranscriptBlock, item?: ExecutionSummaryItem): string {
-  const name = TOOL_NAMES[block.toolName || ''] || '工具操作'
+  const name = TOOL_NAMES[block.toolName || ''] || kernelToolLabel(block.toolName) || '工具操作'
   const exit = item?.terminal?.exitCode
   return `${TOOL_STATES[block.state] || ''}${name}${exit && block.state === 'completed' ? `（退出码 ${exit}）` : ''}`
 }

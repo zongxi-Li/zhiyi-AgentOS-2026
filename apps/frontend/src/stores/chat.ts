@@ -31,6 +31,18 @@ export interface TerminalExecution {
   durationMs?: number
 }
 
+export interface MonitorTrace {
+  event: 'file_changed' | 'heartbeat'
+  event_source: number
+  wait_ms: number
+  dispatches_at_wait: number
+  dispatches_at_wake: number
+  wakeups: number
+  file_id: number
+  match_count: number
+  monitor_context_sequence: number
+}
+
 export interface ToolExecutionActivity {
   kind: 'file_read' | 'file_list' | 'file_write' | 'file_patch' | 'terminal' | string
   capabilityId?: string
@@ -41,6 +53,7 @@ export interface ToolExecutionActivity {
   removedLines?: number
   entryCount?: number
   errorCode?: string
+  monitorTrace?: MonitorTrace
 }
 
 export interface ChatApproval {
