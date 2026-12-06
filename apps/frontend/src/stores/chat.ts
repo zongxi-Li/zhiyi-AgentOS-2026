@@ -33,6 +33,10 @@ export interface TerminalExecution {
 
 export interface MonitorTrace {
   event: 'file_changed' | 'heartbeat'
+  pid: number
+  instance: number
+  primary_pid: number
+  domain_role: 'primary' | 'worker'
   event_source: number
   wait_ms: number
   dispatches_at_wait: number
@@ -41,6 +45,14 @@ export interface MonitorTrace {
   file_id: number
   match_count: number
   monitor_context_sequence: number
+  context: {
+    space: 'agent_context_path'
+    pid: number
+    instance: number
+    domain_id: number
+    generation: number
+    sequence: number
+  }
 }
 
 export interface ToolExecutionActivity {

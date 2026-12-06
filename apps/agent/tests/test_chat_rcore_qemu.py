@@ -188,9 +188,20 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
                 assert trace["event"] == event and trace["wait_ms"] > 0
                 assert trace["dispatches_at_wait"] == trace["dispatches_at_wake"] < trace["dispatches_at_query"]
                 assert trace["match_count"] == 1 and trace["monitor_context_sequence"] > 0
+                assert trace["primary_pid"] == started["pid"]
+                assert trace["pid"] != trace["primary_pid"] and trace["domain_role"] == "worker"
+                assert trace["context"] == {
+                    "space": "agent_context_path",
+                    "pid": trace["pid"],
+                    "instance": trace["instance"],
+                    "domain_id": started["domain_id"],
+                    "generation": started["generation"],
+                    "sequence": trace["monitor_context_sequence"],
+                }
                 print(f"Monitor {event}: waited {trace['wait_ms']} ms, dispatches "
                       f"{trace['dispatches_at_wait']} -> {trace['dispatches_at_wake']}, "
-                      f"file #{trace['file_id']}, Context #{trace['monitor_context_sequence']}")
+                      f"primary PID #{trace['primary_pid']}, worker PID #{trace['pid']}, "
+                      f"Agent Context Path #{trace['context']['sequence']}")
 
             changed, heartbeat = traces["file_changed"], traces["heartbeat"]
             assert changed["event_source"] == changed["file_id"] == heartbeat["file_id"]

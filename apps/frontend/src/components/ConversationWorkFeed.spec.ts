@@ -122,15 +122,19 @@ describe('ConversationWorkFeed（对话信息栏的命令与执行）', () => {
     const wrapper = mountFeed([{
       stage: 'tool:kernel.agent.loop_trace:call', status: 'completed', description: '巡检完成',
       activity: { kind: 'kernel_operation', monitorTrace: {
-        event: 'file_changed', event_source: 3, wait_ms: 50, dispatches_at_wait: 1, dispatches_at_wake: 1,
-        wakeups: 1, file_id: 3, match_count: 1, monitor_context_sequence: 5,
+        event: 'file_changed', pid: 4, instance: 4, primary_pid: 3, domain_role: 'worker', event_source: 3,
+        wait_ms: 50, dispatches_at_wait: 1, dispatches_at_wake: 1, wakeups: 1, file_id: 3, match_count: 1,
+        monitor_context_sequence: 5,
+        context: { space: 'agent_context_path', pid: 4, instance: 4, domain_id: 2, generation: 1, sequence: 5 },
       } },
     }])
     const trace = wrapper.get('.monitor-trace')
     expect(trace.text()).toContain('50 ms · 调度次数 1 → 1')
     expect(trace.text()).toContain('文件 #3 变更')
     expect(trace.text()).toContain('命中 1 项')
-    expect(trace.text()).toContain('Monitor 上下文 #5')
+    expect(trace.text()).toContain('主 PID #3 · 执行 PID #4')
+    expect(trace.text()).toContain('Agent Context Path #5')
+    expect(trace.text()).toContain('Domain #2 / generation 1')
     wrapper.unmount()
   })
 

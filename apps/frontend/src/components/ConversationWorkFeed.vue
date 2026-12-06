@@ -107,11 +107,18 @@
               {{ item.activity.monitorTrace.event === 'heartbeat' ? '心跳' : `文件 #${item.activity.monitorTrace.event_source} 变更` }}
               · 累计 {{ item.activity.monitorTrace.wakeups }} 次
             </dd>
+            <dt>Monitor 进程</dt>
+            <dd>
+              主 PID #{{ item.activity.monitorTrace.primary_pid }} · 执行 PID #{{ item.activity.monitorTrace.pid }}
+              · instance #{{ item.activity.monitorTrace.instance }} · {{ item.activity.monitorTrace.domain_role }}
+            </dd>
             <dt>巡检查询</dt>
             <dd>
               命中 {{ item.activity.monitorTrace.match_count }} 项
               <span v-if="item.activity.monitorTrace.file_id"> · 文件 #{{ item.activity.monitorTrace.file_id }}</span>
-              · Monitor 上下文 #{{ item.activity.monitorTrace.monitor_context_sequence }}
+              · Agent Context Path #{{ item.activity.monitorTrace.context.sequence }}
+              · PID #{{ item.activity.monitorTrace.context.pid }} · Domain #{{ item.activity.monitorTrace.context.domain_id }}
+              / generation {{ item.activity.monitorTrace.context.generation }}
             </dd>
           </dl>
         </article>
