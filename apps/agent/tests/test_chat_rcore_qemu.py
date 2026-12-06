@@ -3,7 +3,11 @@
 import asyncio
 import json
 import os
+import platform
+import subprocess
 import uuid
+from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -15,6 +19,23 @@ from app.tools.runtime import ToolInvocationContext
 from adapters.kernel import QemuSerialTcpClient, RCoreBackend
 from adapters.kernel.protocols import KernelAdapterError
 from adapters.kernel.rpc_v1 import PREFIX
+
+
+def _save_evidence(name, **observations):
+    directory = os.getenv("ZHIYI_AOB_EVIDENCE_DIR")
+    if not directory:
+        return
+    root = Path(__file__).resolve().parents[3]
+    output = Path(directory)
+    output.mkdir(parents=True, exist_ok=True)
+    evidence = {
+        "host_revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
+        "python": platform.python_version(),
+        "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+        "endpoint": {"host": settings.RCORE_KERNEL_BRIDGE_HOST, "port": settings.RCORE_KERNEL_BRIDGE_PORT},
+        **observations,
+    }
+    (output / f"{name}.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 @pytest.fixture(scope="module")
@@ -35,9 +56,12 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
     queue = asyncio.Queue()
     context = ToolInvocationContext(catalog=catalog, allowed_tools=frozenset(catalog.KERNEL_TOOL_NAMES),
                                     session_id="aob-qemu-acceptance", permission_event_queue=queue)
+    observations = []
+    passed = False
 
     async def read(name, arguments):
         payload = json.loads(await context.invoke(name, arguments))
+        observations.append({"tool": name, "arguments": arguments, "response": payload})
         assert payload["ok"], payload
         return payload["data"]["result"]
 
@@ -230,8 +254,12 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
         )
         print(f"OScode → QEMU: boot={ping['boot_id']} bridge_pid={ping['bridge_pid']} "
               f"agent_pid={agent['pid']} domain_id={domain['domain_id']} errno={invalid['errno']}")
+        passed = True
     finally:
         await provider.backend.close()
+        _save_evidence("kernel-acceptance", passed=passed, calls=observations,
+                       records=[record.model_dump(mode="json", by_alias=True) for record in context.records],
+                       audit=list(provider.backend.audit_events))
 
 
 @pytest.mark.skipif(os.getenv("ZHIYI_AOB_QEMU_TEST") != "1", reason="requires a dedicated QEMU Guest")
@@ -240,6 +268,7 @@ async def test_reconcile_replays_the_recorded_guest_result_after_response_loss(q
     lost = None
     mutation_frames = []
     traffic = []
+    passed = False
 
     class DropFirstMutationResponse(QemuSerialTcpClient):
         async def write_frame(self, frame):
@@ -273,5 +302,9 @@ async def test_reconcile_replays_the_recorded_guest_result_after_response_loss(q
         assert outcome["status"] == "completed"
         assert outcome["result"] == lost["result"] and outcome["result"]["pid"] > 0
         assert len(mutation_frames) == 2 and mutation_frames[0] == mutation_frames[1]
+        passed = True
     finally:
         await backend.close()
+        _save_evidence("response-loss-reconciliation", passed=passed, lost_response=lost,
+                       mutation_frames=[frame.decode("utf-8") for frame in mutation_frames],
+                       events=list(backend.events), audit=list(backend.audit_events))
