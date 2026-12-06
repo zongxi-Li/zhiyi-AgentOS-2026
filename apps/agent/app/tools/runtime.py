@@ -253,6 +253,15 @@ class ToolInvocationContext:
             code = getattr(exc, "code", None) or (
                 "TOOL_TIMEOUT" if isinstance(exc, TimeoutError) else type(exc).__name__.upper()
             )
+            summary = str(exc)[:500] or "Tool execution failed."
+            errno = getattr(exc, "errno", None) if name in ChatToolCatalog.KERNEL_TOOL_NAMES else None
+            if type(errno) is int:
+                if code == "KERNEL_ERRNO" and errno == -22 and arguments.get("pid") is not None:
+                    if name == "kernel.agent.info":
+                        summary = "The target PID has no Agent metadata. Use a PID confirmed to belong to a Guest Agent."
+                    elif name == "kernel.domain.info":
+                        summary = "The target PID has no AgentDomain binding. Use a confirmed Agent PID or Domain ID."
+                summary = f"{summary} (errno {errno})"
             terminal = getattr(exc, "terminal", None)
             activity = getattr(exc, "activity", None)
             if isinstance(activity, dict):
@@ -265,6 +274,11 @@ class ToolInvocationContext:
                     "requestId": str(exc.request_id)[:96],
                     "errorCode": "OUTCOME_UNKNOWN",
                 }
+            elif type(errno) is int:
+                activity = {
+                    "kind": "kernel_operation", "status": "failed", "tool": name,
+                    "summary": summary, "errorCode": str(code),
+                }
             self.records.append(
                 ToolExecutionRecord(
                     callId=call_id,
@@ -272,7 +286,7 @@ class ToolInvocationContext:
                     status="failed",
                     durationMs=int((time.perf_counter() - started) * 1000),
                     inputSummary=", ".join(sorted(arguments.keys())),
-                    outputSummary=str(exc)[:500] or "Tool execution failed.",
+                    outputSummary=summary,
                     errorCode=str(code)[:120],
                     provider=self.provider,
                     terminal=terminal if isinstance(terminal, dict) else None,
@@ -280,8 +294,9 @@ class ToolInvocationContext:
                 )
             )
             response: dict[str, Any] = {"ok": False, "tool": name, "error": str(code)}
-            if name in ChatToolCatalog.KERNEL_TOOL_NAMES and type(getattr(exc, "errno", None)) is int:
-                response["errno"] = exc.errno
+            if type(errno) is int:
+                response["errno"] = errno
+                response["message"] = summary
             if isinstance(terminal, dict):
                 response["terminal"] = terminal
             if isinstance(activity, dict):
@@ -498,7 +513,7 @@ async def patch_file(
 
 @function_tool(name_override="kernel_system_ping", strict_mode=False, timeout=None)
 async def kernel_system_ping(context: ToolContext[ToolInvocationContext]) -> str:
-    """Check the rCore Guest bridge and kernel control plane."""
+    """Check the rCore Guest control plane. bridge_pid identifies the transport process."""
     return await context.context.invoke("kernel.system.ping", {}, call_id=context.tool_call_id)
 
 
@@ -518,6 +533,93 @@ async def kernel_agent_create(
     """Create an Agent process from an ELF application already present in the Guest filesystem."""
     return await context.context.invoke("kernel.agent.create", {
         "path": path, "agent_type": agent_type, "context_pages": context_pages,
+    }, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel_agent_programs", strict_mode=False, timeout=None)
+async def kernel_agent_programs(context: ToolContext[ToolInvocationContext]) -> str:
+    """Discover installed Guest programs and the Agent roles they support."""
+    return await context.context.invoke("kernel.agent.programs", {}, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel_agent_subject", strict_mode=False, timeout=None)
+async def kernel_agent_subject(context: ToolContext[ToolInvocationContext], pid: int) -> str:
+    """Resolve a created Agent PID into its live process instance, Domain and generation."""
+    return await context.context.invoke("kernel.agent.subject", {"pid": pid}, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel_file_search", strict_mode=False, timeout=None)
+async def kernel_file_search(
+    context: ToolContext[ToolInvocationContext], after: int = 0, kind: str | None = None,
+    tag: str | None = None, keyword: str | None = None, name: str | None = None,
+) -> str:
+    """Search protected Agent files using combined metadata and content-prefix filters. Pass next as after to continue."""
+    arguments = {"after": after, "kind": kind, "tag": tag, "keyword": keyword, "name": name}
+    return await context.context.invoke(
+        "kernel.file.search", {key: value for key, value in arguments.items() if value is not None},
+        call_id=context.tool_call_id,
+    )
+
+
+@function_tool(name_override="kernel_agent_worker_receipt", strict_mode=False, timeout=None)
+async def kernel_agent_worker_receipt(
+    context: ToolContext[ToolInvocationContext], domain_id: int, generation: int,
+) -> str:
+    """Read the latest successful leased file read for an owned Worker domain. Match the returned PID, instance, file ID and handle to the grant."""
+    return await context.context.invoke("kernel.agent.worker_receipt", {
+        "domain_id": domain_id, "generation": generation,
+    }, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel_context_record", strict_mode=False, timeout=None)
+async def kernel_context_record(context: ToolContext[ToolInvocationContext], sequence: int) -> str:
+    """Read a Guest Bridge Context Path record by its returned context_sequence."""
+    return await context.context.invoke("kernel.context.record", {"sequence": sequence}, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel_agent_loop_trace", strict_mode=False, timeout=None)
+async def kernel_agent_loop_trace(
+    context: ToolContext[ToolInvocationContext], domain_id: int, generation: int,
+    event: Literal["file_changed", "heartbeat"],
+) -> str:
+    """Read the owned Monitor domain's latest blocked wait, event wake and subsequent file query for one trigger."""
+    return await context.context.invoke("kernel.agent.loop_trace", {
+        "domain_id": domain_id, "generation": generation, "event": event,
+    }, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel_file_create", strict_mode=False, timeout=None)
+async def kernel_file_create(context: ToolContext[ToolInvocationContext], name: str) -> str:
+    """Create an empty protected Agent file in the Guest and return its file ID."""
+    return await context.context.invoke("kernel.file.create", {"name": name}, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel_file_write_text", strict_mode=False, timeout=None)
+async def kernel_file_write_text(context: ToolContext[ToolInvocationContext], file_id: int, content: str) -> str:
+    """Write up to 255 UTF-8 bytes at offset zero in an authorized protected Agent file, without truncating it."""
+    return await context.context.invoke(
+        "kernel.file.write_text", {"file_id": file_id, "content": content}, call_id=context.tool_call_id,
+    )
+
+
+@function_tool(name_override="kernel_file_set_attribute", strict_mode=False, timeout=None)
+async def kernel_file_set_attribute(
+    context: ToolContext[ToolInvocationContext], file_id: int, attribute: Literal["kind", "tags"], value: str,
+) -> str:
+    """Set one protected file attribute. Use one token for kind or replace all tags with 1–4 comma-separated tokens. Each token uses ASCII letters, digits, dots, underscores or hyphens, up to 24 characters; total at most 64."""
+    return await context.context.invoke(
+        "kernel.file.set_attribute", {"file_id": file_id, "attribute": attribute, "value": value},
+        call_id=context.tool_call_id,
+    )
+
+
+@function_tool(name_override="kernel_file_grant_read", strict_mode=False, timeout=None)
+async def kernel_file_grant_read(
+    context: ToolContext[ToolInvocationContext], file_id: int, pid: int, instance: int, lease_ms: int,
+) -> str:
+    """Grant FILE_READ for one protected Guest file to a Worker for 1–60000 ms. Use the instance returned by kernel_agent_subject."""
+    return await context.context.invoke("kernel.file.grant_read", {
+        "file_id": file_id, "pid": pid, "instance": instance, "lease_ms": lease_ms,
     }, call_id=context.tool_call_id)
 
 
@@ -619,7 +721,7 @@ async def kernel_capability_subject(
 
 @function_tool(name_override="kernel_capability_next", strict_mode=False, timeout=None)
 async def kernel_capability_next(context: ToolContext[ToolInvocationContext], handle: int = 0) -> str:
-    """Inspect the next Capability entry available to the caller."""
+    """Enumerate live Capabilities visible to the Guest Bridge. Start at 0, continue with a returned handle, and stop at exhausted=true."""
     return await context.context.invoke("kernel.capability.next", {"handle": handle}, call_id=context.tool_call_id)
 
 
@@ -657,6 +759,16 @@ SDK_TOOLS = {
     "kernel.system.ping": kernel_system_ping,
     "kernel.system.capabilities": kernel_system_capabilities,
     "kernel.agent.create": kernel_agent_create,
+    "kernel.agent.programs": kernel_agent_programs,
+    "kernel.agent.subject": kernel_agent_subject,
+    "kernel.agent.worker_receipt": kernel_agent_worker_receipt,
+    "kernel.agent.loop_trace": kernel_agent_loop_trace,
+    "kernel.file.search": kernel_file_search,
+    "kernel.context.record": kernel_context_record,
+    "kernel.file.create": kernel_file_create,
+    "kernel.file.write_text": kernel_file_write_text,
+    "kernel.file.set_attribute": kernel_file_set_attribute,
+    "kernel.file.grant_read": kernel_file_grant_read,
     "kernel.agent.info": kernel_agent_info,
     "kernel.domain.info": kernel_domain_info,
     "kernel.domain.release": kernel_domain_release,
@@ -685,6 +797,7 @@ SDK_TOOLS = {
     "write_file": write_file,
     "patch_file": patch_file,
 }
+_TOOL_NAMES_BY_SDK_NAME = {tool.name: name for name, tool in SDK_TOOLS.items()}
 
 
 class AgentsToolRuntime:
@@ -872,9 +985,39 @@ class AgentsToolRuntime:
         if kernel_names:
             instructions += (
                 "\nThe current execution workspace is the QEMU rCore Guest. Use the kernel_ tools "
-                "for Guest Agent, AgentDomain and Capability operations. Host paths and earlier host "
+                "for Guest Agent, AgentDomain and Capability operations. For a Guest health or supported-methods check, "
+                "use system ping and system capabilities. Continue to object queries only if the user asks for them. "
+                "Use confirmed Guest Agent PIDs, Domain IDs and Capability handles from the user or prior tool results. "
+                "The bridge_pid identifies the transport process and cannot establish an Agent or AgentDomain target. "
+                "Host paths and earlier host "
                 "tool results do not identify current Guest objects. Guest authorization is enforced "
                 "by rCore independently of OScode approval."
+            )
+        if {"kernel.agent.programs", "kernel.agent.subject", "kernel.file.grant_read"} <= kernel_names:
+            instructions += (
+                "\nFor a Worker with temporary file access, discover the installed program, create the Worker, "
+                "and resolve its process instance with kernel_agent_subject before requesting a grant. "
+                "Use kernel_file_search for protected Agent files and pass the returned file ID. "
+                "kernel_file_grant_read issues only FILE_READ for that file and Worker."
+            )
+        if "kernel.agent.worker_receipt" in kernel_names:
+            instructions += (
+                " To verify a read, query kernel_agent_worker_receipt and match its process instance, file ID and "
+                "handle to the grant. Use kernel_domain_info with the Domain ID to verify process exit. An empty "
+                "receipt means the read is unconfirmed. Bridge Capability enumeration only describes the Bridge holder."
+            )
+        if {"kernel.file.set_attribute", "kernel.file.search"} <= kernel_names:
+            instructions += (
+                " Use kernel_file_set_attribute for kind and comma-separated tags. "
+                "To demonstrate attribute discovery, call kernel_file_search with kind, a single matching tag "
+                "and a content-prefix keyword. Take the file ID from the search result."
+            )
+        if {"kernel.agent.programs", "kernel.agent.loop_trace"} <= kernel_names:
+            instructions += (
+                " To demonstrate native Agent Loop events, discover agent_loop_monitor and create it as a Monitor. "
+                "Keep the domain ID and generation returned by creation. Query kernel_agent_loop_trace separately "
+                "for file_changed and heartbeat, and check the final Domain exit status. "
+                "The reported context sequence belongs to the Monitor, separate from the Bridge context."
             )
         if local_runtime_names:
             instructions += (
@@ -1342,6 +1485,7 @@ class AgentsToolRuntime:
                     elif event.type == "run_item_stream_event":
                         if event.name == "tool_called":
                             raw = getattr(event.item, "raw_item", None)
+                            sdk_name = str(getattr(raw, "name", ""))
                             sequence += 1
                             yield ChatStreamEvent(
                                 event=ChatStreamEventType.TOOL_START,
@@ -1349,7 +1493,7 @@ class AgentsToolRuntime:
                                 sequence=sequence,
                                 data={
                                     "callId": _tool_call_id(event.item),
-                                    "toolName": str(getattr(raw, "name", "")),
+                                    "toolName": _TOOL_NAMES_BY_SDK_NAME.get(sdk_name, sdk_name),
                                 },
                             )
                         elif event.name == "tool_output":

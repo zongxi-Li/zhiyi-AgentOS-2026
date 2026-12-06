@@ -58,6 +58,16 @@ _config_path = Path(__file__).resolve()
 # 优先检查当前目录的.env文件
 _current_dir_env = Path(".env")
 _env_file_path = _current_dir_env
+_guest_bridge_overrides = {
+    key: os.environ[key]
+    for key in (
+        "RCORE_KERNEL_BRIDGE_ENABLED",
+        "RCORE_KERNEL_BRIDGE_HOST",
+        "RCORE_KERNEL_BRIDGE_PORT",
+        "RCORE_KERNEL_BRIDGE_TIMEOUT_SECONDS",
+    )
+    if key in os.environ
+}
 
 if _current_dir_env.exists():
     # 加载当前目录的.env文件
@@ -70,6 +80,9 @@ else:
         result = load_dotenv(dotenv_path=str(_env_file_path), override=True)
     else:
         _env_file_path = None
+
+# Keep the launcher's explicit Guest bridge selection above persisted defaults.
+os.environ.update(_guest_bridge_overrides)
 
 # The portable assembler ships this contract in Backend dist; source checkouts
 # read the same file before a Backend build exists.

@@ -183,6 +183,16 @@ CAPABILITY_BY_TOOL: Mapping[str, str] = {
     "kernel.capability.next": "rcore.read",
     "kernel.request.reconcile": "rcore.read",
     "kernel.agent.create": "rcore.mutate",
+    "kernel.agent.programs": "rcore.read",
+    "kernel.agent.subject": "rcore.read",
+    "kernel.agent.worker_receipt": "rcore.read",
+    "kernel.agent.loop_trace": "rcore.read",
+    "kernel.file.search": "rcore.read",
+    "kernel.context.record": "rcore.read",
+    "kernel.file.create": "rcore.mutate",
+    "kernel.file.write_text": "rcore.mutate",
+    "kernel.file.set_attribute": "rcore.mutate",
+    "kernel.file.grant_read": "rcore.mutate",
     "kernel.domain.release": "rcore.mutate",
     "kernel.capability.create": "rcore.mutate",
     "kernel.capability.delegate": "rcore.mutate",
@@ -211,6 +221,18 @@ def _operation_summary(
     relative_path: str | None,
     arguments: Mapping[str, Any] | None = None,
 ) -> str:
+    if tool_name == "kernel.file.grant_read":
+        values = arguments or {}
+        file_id, pid, lease_ms = (values.get(key) for key in ("file_id", "pid", "lease_ms"))
+        if all(type(value) is int for value in (file_id, pid, lease_ms)):
+            return f"授予 Worker PID {pid} 读取 Guest 文件 #{file_id} 的权限（{lease_ms} 毫秒）"
+    if tool_name == "kernel.file.set_attribute":
+        values = arguments or {}
+        file_id, attribute, value = (values.get(key) for key in ("file_id", "attribute", "value"))
+        if (type(file_id) is int and attribute in ("kind", "tags")
+                and isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9._,-]{1,64}", value)):
+            label = "类型" if attribute == "kind" else "标签"
+            return f"将 Guest 文件 #{file_id} 的{label}设为 {value}"
     labels = {
         "read_file": "Read file",
         "list_files": "List directory",
@@ -220,6 +242,16 @@ def _operation_summary(
     }
     kernel_labels = {
         "kernel.agent.create": "Create rCore Agent",
+        "kernel.agent.programs": "Discover Guest Agent programs",
+        "kernel.agent.subject": "Inspect Guest Agent process identity",
+        "kernel.agent.worker_receipt": "查询 Worker 读取凭证",
+        "kernel.agent.loop_trace": "查询 Monitor 唤醒记录",
+        "kernel.file.search": "Search protected Guest files",
+        "kernel.context.record": "Inspect a Guest Context Path record",
+        "kernel.file.create": "Create a protected Guest file",
+        "kernel.file.write_text": "Write text to a protected Guest file",
+        "kernel.file.set_attribute": "设置 Guest 文件属性",
+        "kernel.file.grant_read": "Grant a Worker temporary read access to one Guest file",
         "kernel.agent.info": "Inspect rCore Agent",
         "kernel.domain.info": "Inspect rCore AgentDomain",
         "kernel.domain.release": "Release rCore AgentDomain",

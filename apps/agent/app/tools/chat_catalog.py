@@ -9,6 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from adapters.kernel.protocols import KernelAdapterError
 from app.config import settings
 from app.tools.catalog import ReadOnlyToolCatalog
 from app.tools.contracts import ToolPayload, ToolUnavailableError
@@ -26,6 +27,9 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
     KERNEL_TOOL_NAMES = (
         "kernel.system.ping", "kernel.system.capabilities", "kernel.agent.create",
         "kernel.agent.info", "kernel.domain.info", "kernel.domain.release",
+        "kernel.agent.programs", "kernel.agent.subject", "kernel.file.search", "kernel.context.record",
+        "kernel.agent.worker_receipt", "kernel.agent.loop_trace",
+        "kernel.file.create", "kernel.file.write_text", "kernel.file.set_attribute", "kernel.file.grant_read",
         "kernel.capability.create", "kernel.capability.info", "kernel.capability.delegate",
         "kernel.capability.restrict", "kernel.capability.revoke", "kernel.capability.query_domain",
         "kernel.capability.subject", "kernel.capability.next", "kernel.capability.rotate",
@@ -392,7 +396,7 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
                 # Kernel operations are scoped to the Guest, never to a host workspace path.
                 await self.permission_service.authorize(
                     tool_name=name,
-                    arguments={"path": "."},
+                    arguments={**arguments, "path": "."},
                     call_id=str(call_id or ""),
                     session_id=str(session_id or ""),
                     workspace_id="rcore-guest",
@@ -407,11 +411,41 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
                 call_options["idempotency_key"] = hashlib.sha256(
                     f"oscode:{session_id or ''}:{call_id or ''}:{name}".encode("utf-8")
                 ).hexdigest()
-            result = await self._kernel_tool_provider.execute(name, arguments, **call_options)
-            output = dict(result.output)
+            try:
+                result = await self._kernel_tool_provider.execute(name, arguments, **call_options)
+                output = dict(result.output)
+            except KernelAdapterError as exc:
+                # ABI operation 7 uses ENOENT to signal the end of the caller's Capability enumeration.
+                if name != "kernel.capability.next" or exc.code != "KERNEL_ERRNO" or exc.errno != -2:
+                    raise
+                output = {"handle": None, "exhausted": True, "request_id": exc.request_id}
             status = str(output.get("status") or "completed") if name == "kernel.request.reconcile" else "completed"
+            summary = (
+                "No further live Capability entries are visible to the Guest Bridge."
+                if name == "kernel.capability.next" and output.get("exhausted") is True
+                else f"rCore Guest {name} operation {status}"
+            )
+            monitor_trace = None
+            if name == "kernel.agent.worker_receipt":
+                receipt = output["receipt"]
+                summary = (
+                    f"Worker PID {receipt['pid']} 使用授权 #{receipt['handle']} 读取文件 "
+                    f"#{receipt['file_id']}，共 {receipt['bytes_read']} 字节"
+                    if receipt is not None else "该 AgentDomain 尚无已记录的 Worker 读取结果"
+                )
+            elif name == "kernel.agent.loop_trace":
+                monitor_trace = output["trace"]
+                summary = (
+                    f"Monitor PID {monitor_trace['pid']} · Domain #{output['domain_id']}"
+                    if monitor_trace is not None else "该 Domain 尚无此类唤醒后的巡检记录"
+                )
+            elif name == "kernel.context.record" and output.get("tool_name"):
+                summary = f"上下文 #{output['sequence']} · {output['tool_name']} · errno {output['errno']}"
+            elif name == "kernel.file.set_attribute":
+                attribute = "类型" if output["attribute"] == "kind" else "标签"
+                summary = f"已将 Guest 文件 #{output['file_id']} 的{attribute}设为 {output['value']}"
             return ToolPayload(
-                summary=f"rCore Guest {name} operation {status}",
+                summary=summary,
                 data={
                     "status": status,
                     "result": output,
@@ -420,6 +454,8 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
                         "status": status,
                         "tool": name,
                         "guest": "rCore",
+                        "summary": summary,
+                        **({"monitorTrace": monitor_trace} if monitor_trace is not None else {}),
                     },
                 },
             )
