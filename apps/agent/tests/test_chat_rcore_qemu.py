@@ -59,9 +59,13 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
     observations = []
     passed = False
 
-    async def read(name, arguments):
+    async def invoke(name, arguments):
         payload = json.loads(await context.invoke(name, arguments))
         observations.append({"tool": name, "arguments": arguments, "response": payload})
+        return payload
+
+    async def read(name, arguments):
+        payload = await invoke(name, arguments)
         assert payload["ok"], payload
         return payload["data"]["result"]
 
@@ -109,10 +113,10 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
             "rights": 1, "lease_ms": 30_000,
         })
         assert (await read("kernel.capability.info", {"handle": cap["handle"]}))["rights"] == 1
-        invalid = json.loads(await context.invoke("kernel.capability.query_domain", {
+        invalid = await invoke("kernel.capability.query_domain", {
             "handle": cap["handle"], "domain_id": domain["domain_id"] + 1,
             "generation": domain["generation"],
-        }))
+        })
         assert invalid["ok"] is False and (invalid["error"], invalid["errno"]) == ("NOT_AUTHORIZED", -13)
         await approve("kernel.capability.revoke", {"handle": cap["handle"]})
 
@@ -188,9 +192,9 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
                     f"{file_id=} handle={receipt['handle']} bytes_read={receipt['bytes_read']} "
                     f"lease_ms={grant['lease_ms']} exit_code={domain_status['last_exit_code']}"
                 )
-                stale = json.loads(await context.invoke("kernel.agent.worker_receipt", {
+                stale = await invoke("kernel.agent.worker_receipt", {
                     **domain_target, "generation": subject["generation"] + 1,
-                }))
+                })
                 assert not stale["ok"] and stale["errno"] == -116
 
         if "agent.loop_trace" in manifest["features"]:
@@ -243,6 +247,10 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
             assert done["has_exit_code"] and done["last_exit_code"] == 0
             persisted = await read("kernel.agent.loop_trace", {**target, "event": "heartbeat"})
             assert persisted["trace"] == heartbeat
+            stale_trace = await invoke("kernel.agent.loop_trace", {
+                **target, "generation": target["generation"] + 1, "event": "heartbeat",
+            })
+            assert not stale_trace["ok"] and stale_trace["errno"] == -116
 
         # The eight-entry Guest cache must evict the first hello before reconnecting.
         for _ in range(10):
@@ -266,6 +274,8 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
 @pytest.mark.asyncio
 async def test_reconcile_replays_the_recorded_guest_result_after_response_loss(qemu_session):
     lost = None
+    outcome = None
+    request_id = None
     mutation_frames = []
     traffic = []
     passed = False
@@ -298,7 +308,8 @@ async def test_reconcile_replays_the_recorded_guest_result_after_response_loss(q
             await backend.call("agent.create", {"path": "sleep"}, side_effect=True, timeout_seconds=4)
         assert error.value.code == "OUTCOME_UNKNOWN" and error.value.request_id
         assert lost is not None and lost["ok"], traffic[-10:]
-        outcome = await backend.reconcile(error.value.request_id)
+        request_id = error.value.request_id
+        outcome = await backend.reconcile(request_id)
         assert outcome["status"] == "completed"
         assert outcome["result"] == lost["result"] and outcome["result"]["pid"] > 0
         assert len(mutation_frames) == 2 and mutation_frames[0] == mutation_frames[1]
@@ -306,5 +317,6 @@ async def test_reconcile_replays_the_recorded_guest_result_after_response_loss(q
     finally:
         await backend.close()
         _save_evidence("response-loss-reconciliation", passed=passed, lost_response=lost,
+                       request_id=request_id, reconciliation=outcome,
                        mutation_frames=[frame.decode("utf-8") for frame in mutation_frames],
                        events=list(backend.events), audit=list(backend.audit_events))
