@@ -217,10 +217,10 @@
                 </div>
               </div>
               <div v-else class="chat-step-fold__body">
-                <ChatTranscriptBlock v-for="block in entry.blocks" :key="block.id" :block="block" :item="transcriptItems.get(`tool:${block.toolName}:${block.callId}`)" />
+                <ChatTranscriptBlock v-for="block in entry.blocks" :key="block.id" :block="block" :item="transcriptItem(block)" />
               </div>
             </details>
-            <ChatTranscriptBlock v-else :block="entry" :item="transcriptItems.get(`tool:${entry.toolName}:${entry.callId}`)" />
+            <ChatTranscriptBlock v-else :block="entry" :item="transcriptItem(entry)" />
           </template>
         </template>
         <div
@@ -289,6 +289,7 @@ import { renderMarkdown } from '@/utils/markdown'
 import { copyTextToClipboard } from '@/utils/clipboard'
 import ChatTranscriptBlock from './ChatTranscriptBlock.vue'
 import { foldRepeatedTranscriptBlocks, transcriptFoldGroupLabel, type TranscriptFoldGroup } from '@/utils/transcript-fold'
+import { executionStageKey, normalizeExecutionSummary } from '@/features/chat/executionSummary'
 import type { TranscriptBlock } from '../../../backend/src/shared/chat-stream/index.mjs'
 
 interface Source {
@@ -542,15 +543,19 @@ const collapsedHint = computed(() => {
 
 const executionTotalDuration = computed(() => (props.message.executionSummary || [])
   .reduce((total, item) => total + (item.durationMs || 0), 0))
-const toolWorkItems = computed(() => (props.message.executionSummary || []).filter(item => item.stage.startsWith('tool:')))
-const transcriptItems = computed(() => new Map(toolWorkItems.value.map(item => [item.stage, item])))
+const toolWorkItems = computed(() => normalizeExecutionSummary(props.message.executionSummary)
+  .filter(item => item.stage.startsWith('tool:')))
+const transcriptItems = computed(() => new Map(toolWorkItems.value.map(item => [executionStageKey(item.stage), item])))
+const transcriptItem = (block: TranscriptBlock) => transcriptItems.value.get(
+  executionStageKey(`tool:${block.toolName}:${block.callId}`),
+)
 // 连续重复的工具条目与思考分段折叠为一组，进行中的条目不折叠。
 type TranscriptFoldView = TranscriptFoldGroup & { label: string; reasoning: boolean; durationSeconds: string | null }
 type TranscriptRenderEntry = TranscriptBlock | TranscriptFoldView
 const foldedTranscriptView = computed<TranscriptRenderEntry[]>(() => foldRepeatedTranscriptBlocks(props.message.transcript || [])
   .map((entry): TranscriptRenderEntry => {
     if (entry.kind !== 'fold-group') return entry
-    const totalMs = entry.blocks.reduce((sum, block) => sum + (transcriptItems.value.get(`tool:${block.toolName}:${block.callId}`)?.durationMs || 0), 0)
+    const totalMs = entry.blocks.reduce((sum, block) => sum + (transcriptItem(block)?.durationMs || 0), 0)
     return {
       ...entry,
       label: transcriptFoldGroupLabel(entry),

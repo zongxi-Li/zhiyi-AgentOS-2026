@@ -23,13 +23,22 @@ const terminalApprovals = new Set(['approved', 'denied', 'expired'])
 const usable = (value: unknown): value is string => typeof value === 'string'
   && value.trim().length > 0 && !['unknown', 'undefined', 'null'].includes(value)
 
+const toolKey = (name: string) => /^kernel[._]/.test(name) ? name.replace(/\./g, '_') : name
+
+export function executionStageKey(stage: string): string {
+  return stage.replace(/^tool:([^:]+):/, (_match, name: string) => `tool:${toolKey(name)}:`)
+}
+
 /** Empty/fallback stages have no identity and must never coalesce unrelated work. */
 function operation(item: ExecutionSummaryLike) {
   const match = /^tool:([^:]+):(.+)$/.exec(item.stage)
   const tool = usable(item.approval?.toolName) ? item.approval.toolName : match?.[1]
   const call = usable(item.approval?.toolCallId) ? item.approval.toolCallId
     : usable(item.approval?.invocationId) ? item.approval.invocationId : match?.[2]
-  return usable(tool) && usable(call) && tool !== call ? { tool, call, stage: `tool:${tool}:${call}` } : null
+  if (!usable(tool) || !usable(call)) return null
+  if (toolKey(tool) === toolKey(call)) return null
+  const stage = `tool:${tool}:${call}`
+  return { key: executionStageKey(stage), stage }
 }
 
 function approvalIdentity(item: ExecutionSummaryLike) {
@@ -58,7 +67,7 @@ function merge<T extends ExecutionSummaryLike>(before: T, after: T): T {
   const preserveStatus = preserveExecution || regression
   return {
     ...defined(before, after),
-    stage: operation(after)?.stage || operation(before)?.stage || before.stage,
+    stage: operation(preserveStatus ? before : after)?.stage || operation(before)?.stage || before.stage,
     ...(preserveStatus ? { status: before.status, description: before.description } : {}),
     ...(approval ? { approval } : {}),
     ...(before.terminal || after.terminal ? { terminal: defined(before.terminal, after.terminal) } : {}),
@@ -75,7 +84,7 @@ export function normalizeExecutionSummary<T extends ExecutionSummaryLike>(items:
   if (!items?.length) return []
   const approvalsByCall = new Map<string, Set<string>>()
   for (const item of items) {
-    const call = operation(item)?.stage
+    const call = operation(item)?.key
     const approval = approvalIdentity(item)
     if (call && approval) {
       if (!approvalsByCall.has(call)) approvalsByCall.set(call, new Set())
@@ -87,10 +96,10 @@ export function normalizeExecutionSummary<T extends ExecutionSummaryLike>(items:
   for (const item of items) {
     const call = operation(item)
     const approval = approvalIdentity(item)
-    const owners = call ? approvalsByCall.get(call.stage) : undefined
+    const owners = call ? approvalsByCall.get(call.key) : undefined
     const key = approval ? `approval:${approval}`
       : owners?.size === 1 ? `approval:${[...owners][0]}`
-        : call ? `call:${call.stage}` : null
+        : call ? `call:${call.key}` : null
     const index = key === null ? undefined : positions.get(key)
     if (index !== undefined) normalized[index] = merge(normalized[index], item)
     else {

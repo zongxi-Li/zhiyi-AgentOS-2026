@@ -65,4 +65,11 @@ describe('execution summary identity reconciliation', () => {
     const once = normalizeExecutionSummary(input)
     expect(normalizeExecutionSummary([...once, ...input])).toEqual(once)
   })
+
+  it('merges SDK and catalog names for the same Guest call, keeping repeated calls distinct', () => {
+    const running = { stage: 'tool:kernel_file_search:call-1', status: 'running', description: '调用中' }
+    const result = { stage: 'tool:kernel.file.search:call-1', status: 'completed', description: '查询完成' }
+    const other = { ...running, stage: 'tool:kernel_file_search:call-2' }
+    expect(normalizeExecutionSummary([running, result, running, other])).toEqual([result, other])
+  })
 })
