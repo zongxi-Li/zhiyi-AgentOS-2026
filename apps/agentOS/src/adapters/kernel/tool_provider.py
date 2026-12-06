@@ -54,6 +54,57 @@ class _Create(_Args):
     context_pages: StrictInt = Field(default=0, ge=0, le=16)
 
 
+class _FileSearch(_Args):
+    after: StrictInt = Field(default=0, ge=0, le=_U64_MAX)
+    kind: StrictStr | None = Field(default=None, min_length=1, max_length=24)
+    tag: StrictStr | None = Field(default=None, min_length=1, max_length=64)
+    keyword: StrictStr | None = Field(default=None, min_length=1, max_length=72)
+    name: StrictStr | None = Field(default=None, min_length=1, max_length=63)
+
+
+class _ContextRecord(_Args):
+    sequence: StrictInt = Field(gt=0, le=_U64_MAX)
+
+
+class _WorkerReceipt(_Domain):
+    generation: StrictInt = Field(gt=0, le=_U64_MAX)
+
+
+class _AgentLoopTrace(_Domain):
+    generation: StrictInt = Field(gt=0, le=_U64_MAX)
+    event: Literal["file_changed", "heartbeat"]
+
+
+class _FileCreate(_Args):
+    name: StrictStr = Field(min_length=1, max_length=63)
+
+
+class _FileWrite(_Args):
+    file_id: StrictInt = Field(gt=0, le=_U64_MAX)
+    content: StrictStr = Field(min_length=1, max_length=255)
+
+
+class _FileSetAttribute(_Args):
+    file_id: StrictInt = Field(gt=0, le=_U64_MAX)
+    attribute: Literal["kind", "tags"]
+    value: StrictStr = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._,-]+$")
+
+    @model_validator(mode="after")
+    def validate_attribute_value(self):
+        tokens = self.value.split(",")
+        max_tokens = 1 if self.attribute == "kind" else 4
+        if len(tokens) > max_tokens or any(not 1 <= len(token) <= 24 for token in tokens):
+            raise ValueError("kind needs one token and tags need one to four tokens, each 1–24 characters")
+        return self
+
+
+class _FileGrantRead(_Args):
+    file_id: StrictInt = Field(gt=0, le=_U64_MAX)
+    pid: StrictInt = Field(gt=0, le=_U64_MAX)
+    instance: StrictInt = Field(gt=0, le=_U64_MAX)
+    lease_ms: StrictInt = Field(gt=0, le=60_000)
+
+
 class _CapCreate(_Args):
     domain_id: StrictInt = Field(gt=0, le=_U64_MAX)
     generation: StrictInt = Field(gt=0, le=_U64_MAX)
@@ -112,6 +163,16 @@ _SPECS: dict[str, tuple[str, type[_Args], bool]] = {
     "kernel.system.ping": ("system.ping", _Empty, False),
     "kernel.system.capabilities": ("system.capabilities", _Empty, False),
     "kernel.agent.create": ("agent.create", _Create, True),
+    "kernel.agent.programs": ("agent.programs", _Empty, False),
+    "kernel.agent.subject": ("agent.subject", _Pid, False),
+    "kernel.agent.worker_receipt": ("agent.worker_receipt", _WorkerReceipt, False),
+    "kernel.agent.loop_trace": ("agent.loop_trace", _AgentLoopTrace, False),
+    "kernel.file.search": ("file.search", _FileSearch, False),
+    "kernel.context.record": ("context.record", _ContextRecord, False),
+    "kernel.file.create": ("file.create", _FileCreate, True),
+    "kernel.file.write_text": ("file.write_text", _FileWrite, True),
+    "kernel.file.set_attribute": ("file.set_attribute", _FileSetAttribute, True),
+    "kernel.file.grant_read": ("file.grant_read", _FileGrantRead, True),
     "kernel.agent.info": ("agent.info", _Pid, False),
     "kernel.domain.info": ("domain.info", _DomainInfo, False),
     "kernel.domain.release": ("domain.release", _Domain, True),

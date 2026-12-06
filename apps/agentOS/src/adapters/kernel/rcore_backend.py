@@ -16,6 +16,10 @@ from adapters.kernel.rpc_v1 import RpcV1Codec
 _PROTOCOL_ID = "aob.rpc.v1"
 _DEFAULT_ABI = {"agent": 1, "domain": 1, "capability": 1}
 _TRANSPORT_FAILURES = {"KERNEL_UNAVAILABLE", "KERNEL_DISCONNECTED", "AOB_INCOMPLETE_FRAME"}
+_BOUND_METHODS = {
+    "agent.subject", "agent.worker_receipt", "agent.loop_trace", "file.search", "file.create", "file.write_text",
+    "file.set_attribute", "file.grant_read", "context.record",
+}
 
 
 class RCoreBackend:
@@ -39,6 +43,7 @@ class RCoreBackend:
         self.session_id: str | None = None
         self._boot_id: str | None = None
         self._bridge_pid: int | None = None
+        self._bound_session: str | None = None
         self.features: tuple[str, ...] = ()
         self.pending: dict[str, dict[str, Any]] = {}
         self.completed: dict[str, dict[str, Any]] = {}
@@ -107,6 +112,20 @@ class RCoreBackend:
              "session_id": self.session_id, "method": "system.hello", "params": {}},
             timeout_seconds=self.timeout_seconds,
         )
+
+    async def _bind_agent(self, timeout: float) -> None:
+        if self._bound_session == self.session_id:
+            return
+        try:
+            await self._exchange(
+                {"v": 1, "kind": "request", "id": self._request_id(), "session_id": self.session_id,
+                 "method": "agent.bind", "params": {}, "idempotency_key": f"bind:{self.session_id}"},
+                timeout_seconds=timeout,
+            )
+        except TimeoutError as exc:
+            await self._disconnect()
+            raise KernelAdapterError("KERNEL_TIMEOUT", "rCore Guest did not confirm Agent binding", retryable=True) from exc
+        self._bound_session = self.session_id
 
     def _validate_hello(self, hello: Any) -> tuple[str, int, list[str]]:
         if not isinstance(hello, dict):
@@ -215,6 +234,8 @@ class RCoreBackend:
             if method not in {"system.hello", "system.capabilities"} and method not in self.features:
                 raise KernelAdapterError("KERNEL_METHOD_UNSUPPORTED", "Guest does not advertise this method")
             assert self.session_id is not None
+            if method in _BOUND_METHODS:
+                await self._bind_agent(timeout)
             request_id = request_id or self._request_id()
             if not isinstance(request_id, str) or not request_id or len(request_id) > 96:
                 raise KernelAdapterError("AOB_INVALID_REQUEST_ID", "request id is invalid")
