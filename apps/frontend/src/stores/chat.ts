@@ -69,6 +69,7 @@ export interface ToolExecutionActivity {
   removedLines?: number
   entryCount?: number
   errorCode?: string
+  kernelEvidence?: Record<string, unknown>
   monitorTrace?: MonitorTrace
 }
 

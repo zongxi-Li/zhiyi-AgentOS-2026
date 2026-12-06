@@ -555,6 +555,9 @@
             <div v-show="chatInfoTab === 'work'" class="chat-info-dock__work" role="tabpanel" aria-label="命令与执行">
               <ConversationWorkFeed :items="conversationWorkItems" />
             </div>
+            <div v-if="chatStore.workspaceTarget === 'rcore'" v-show="chatInfoTab === 'kernel'" class="chat-info-dock__files" role="tabpanel" aria-label="内核轨迹">
+              <KernelTracePanel :key="currentConversationId" :messages="chatStore.messages" />
+            </div>
             <div v-if="chatStore.workspaceTarget === 'rcore'" v-show="chatInfoTab === 'files'" class="chat-info-dock__files" role="tabpanel" aria-label="Guest 文件预览">
               <GuestFileExplorer />
             </div>
@@ -609,6 +612,7 @@ import {
 import { ElMessage } from 'element-plus'
 import MessageBubble from '@/components/MessageBubble.vue'
 import ConversationWorkFeed from '@/components/ConversationWorkFeed.vue'
+const KernelTracePanel = defineAsyncComponent(() => import('@/components/KernelTracePanel.vue'))
 const GuestFileExplorer = defineAsyncComponent(() => import('@/components/GuestFileExplorer.vue'))
 import ModelRuntimeControls from '@/components/ModelRuntimeControls.vue'
 import OScodeInbox from '@/components/OScodeInbox.vue'
@@ -1427,16 +1431,16 @@ const pendingWorkApprovalCount = computed(() => conversationWorkItems.value
   .filter(item => item.approval?.status === 'pending').length)
 
 // 信息栏顶部选择栏（RuntimeInspector 同款页签）：信息 / 命令与执行
-type ChatInfoTab = 'info' | 'work' | 'files'
+type ChatInfoTab = 'info' | 'work' | 'files' | 'kernel'
 const chatInfoTabs = computed<Array<{ id: ChatInfoTab; label: string }>>(() => [
   { id: 'info', label: '信息' },
   { id: 'work', label: '命令与执行' },
-  ...(chatStore.workspaceTarget === 'rcore' ? [{ id: 'files' as const, label: '文件' }] : [])
+  ...(chatStore.workspaceTarget === 'rcore' ? [{ id: 'files' as const, label: '文件' }, { id: 'kernel' as const, label: '内核轨迹' }] : [])
 ])
 const chatInfoTab = ref<ChatInfoTab>(chatStore.workspaceTarget === 'rcore' ? 'files' : 'info')
 
 watch(() => chatStore.workspaceTarget, target => {
-  chatInfoTab.value = target === 'rcore' ? 'files' : chatInfoTab.value === 'files' ? 'info' : chatInfoTab.value
+  chatInfoTab.value = target === 'rcore' ? 'files' : ['files', 'kernel'].includes(chatInfoTab.value) ? 'info' : chatInfoTab.value
 })
 
 // 有待审批而信息栏收起时自动展开并切到「命令与执行」，避免审批被藏住卡住整轮对话

@@ -111,6 +111,7 @@ declare module 'vue' {
     InspectorPropertyList: typeof import('./src/components/workbench/InspectorPropertyList.vue')['default']
     InspectorSection: typeof import('./src/components/workbench/InspectorSection.vue')['default']
     IntentProfileArtifact: typeof import('./src/components/workspace/IntentProfileArtifact.vue')['default']
+    KernelTracePanel: typeof import('./src/components/KernelTracePanel.vue')['default']
     KeyboardShortcutsDialog: typeof import('./src/components/app/KeyboardShortcutsDialog.vue')['default']
     KnowledgeDocumentsPanel: typeof import('./src/components/knowledge/KnowledgeDocumentsPanel.vue')['default']
     KnowledgeGraphVisualization: typeof import('./src/components/KnowledgeGraphVisualization.vue')['default']

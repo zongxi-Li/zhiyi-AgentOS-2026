@@ -735,12 +735,17 @@ describe('ChatView ACG progress integration', () => {
     await flushPromises()
 
     expect(wrapper.get('.chat-info-dock__tabs').text()).toContain('文件')
+    expect(wrapper.get('.chat-info-dock__tabs').text()).toContain('内核轨迹')
+    await wrapper.findAll('.chat-info-dock__tabs button').find(button => button.text() === '内核轨迹')!.trigger('click')
+    expect(wrapper.get('[aria-label="内核轨迹"]').isVisible()).toBe(true)
+    await wrapper.findAll('.chat-info-dock__tabs button').find(button => button.text() === '文件')!.trigger('click')
     expect(wrapper.find('.chat-info-dock__files').exists()).toBe(true)
     expect(wrapper.get('.chat-info-dock__tabs button[aria-selected="true"]').text()).toContain('文件')
 
     chatStoreMock.workspaceTarget = 'local'
     await flushPromises()
     expect(wrapper.get('.chat-info-dock__tabs').text()).not.toContain('文件')
+    expect(wrapper.get('.chat-info-dock__tabs').text()).not.toContain('内核轨迹')
     wrapper.unmount()
   })
   it('restores a pending Conversation goal and explicitly resumes through the Store without inventing an operation ID', async () => {
