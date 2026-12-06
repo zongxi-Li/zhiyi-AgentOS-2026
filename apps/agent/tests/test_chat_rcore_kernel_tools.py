@@ -69,6 +69,8 @@ async def test_oscode_catalog_registers_and_executes_guest_read_tools():
 
     assert payload.data["result"]["pong"] is True
     assert payload.data["activity"]["kind"] == "kernel_operation"
+    assert payload.data["activity"]["kernelEvidence"]["boot_id"] == payload.data["result"]["boot_id"]
+    assert payload.data["activity"]["kernelEvidence"]["bridge_pid"] == payload.data["result"]["bridge_pid"]
     assert permissions.calls[0]["tool_name"] == "kernel.system.ping"
     assert permissions.calls[0]["workspace_id"] == "rcore-guest"
     assert permissions.calls[0]["arguments"] == {"path": "."}

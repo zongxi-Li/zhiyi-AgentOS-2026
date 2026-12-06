@@ -13,6 +13,7 @@ from adapters.kernel.protocols import KernelAdapterError
 from app.config import settings
 from app.tools.catalog import ReadOnlyToolCatalog
 from app.tools.contracts import ToolPayload, ToolUnavailableError
+from app.tools.kernel_trace import kernel_trace_evidence
 from app.tools.local_runtime import LocalRuntimeToolError, LocalRuntimeToolExecutor
 from app.tools.permissions import ChatApprovalMode, ChatPermissionService
 from app.tools.terminal import WorkspaceTerminalExecutor
@@ -454,6 +455,7 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
                         "status": status,
                         "tool": name,
                         "guest": "rCore",
+                        "kernelEvidence": kernel_trace_evidence(output),
                         "summary": summary,
                         **({"monitorTrace": monitor_trace} if monitor_trace is not None else {}),
                     },
