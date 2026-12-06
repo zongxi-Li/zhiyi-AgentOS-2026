@@ -125,7 +125,8 @@ describe('ConversationWorkFeed（对话信息栏的命令与执行）', () => {
         event: 'file_changed', pid: 4, instance: 4, primary_pid: 3, domain_role: 'worker', event_source: 3,
         wait_ms: 50, dispatches_at_wait: 1, dispatches_at_wake: 1, wakeups: 1, file_id: 3, match_count: 1,
         monitor_context_sequence: 5,
-        context: { space: 'agent_context_path', pid: 4, instance: 4, domain_id: 2, generation: 1, sequence: 5 },
+        context: { space: 'agent_context_path', pid: 4, instance: 4, domain_id: 2, generation: 1, sequence: 5,
+          version: 6, timestamp_ms: 200, tool_id: 13, errno: 0 },
       } },
     }])
     const trace = wrapper.get('.monitor-trace')
@@ -135,6 +136,20 @@ describe('ConversationWorkFeed（对话信息栏的命令与执行）', () => {
     expect(trace.text()).toContain('主 PID #3 · 执行 PID #4')
     expect(trace.text()).toContain('Agent Context Path #5')
     expect(trace.text()).toContain('Domain #2 / generation 1')
+    expect(trace.text()).toContain('版本 6 · errno 0')
+    wrapper.unmount()
+  })
+
+  it('renders a saved Monitor trace from a Guest without context identity fields', () => {
+    const wrapper = mountFeed([{
+      stage: 'tool:kernel.agent.loop_trace:old', status: 'completed', description: '旧记录',
+      activity: { kind: 'kernel_operation', monitorTrace: {
+        event: 'heartbeat', event_source: 4, wait_ms: 100, dispatches_at_wait: 2, dispatches_at_wake: 2,
+        wakeups: 2, file_id: 3, match_count: 1, monitor_context_sequence: 8,
+      } },
+    }])
+    expect(wrapper.get('.monitor-trace').text()).toContain('Monitor 本地上下文 #8')
+    expect(wrapper.text()).not.toContain('主 PID #')
     wrapper.unmount()
   })
 

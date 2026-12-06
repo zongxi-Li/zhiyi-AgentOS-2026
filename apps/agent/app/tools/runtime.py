@@ -1017,7 +1017,10 @@ class AgentsToolRuntime:
                 " To demonstrate native Agent Loop events, discover agent_loop_monitor and create it as a Monitor. "
                 "Keep the domain ID and generation returned by creation. Query kernel_agent_loop_trace separately "
                 "for file_changed and heartbeat, and check the final Domain exit status. "
-                "The reported context sequence belongs to the Monitor, separate from the Bridge context."
+                "The Monitor program forks a Domain member: primary_pid identifies the created process, while pid "
+                "and instance identify the process that actually waits and queries. Use the trace context object "
+                "to verify its Domain, generation, sequence and recorded query result. That context belongs to the "
+                "Monitor and cannot be read through kernel_context_record, which reads only the Bridge path."
             )
         if local_runtime_names:
             instructions += (

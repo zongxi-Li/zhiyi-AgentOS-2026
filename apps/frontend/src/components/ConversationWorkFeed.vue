@@ -107,18 +107,23 @@
               {{ item.activity.monitorTrace.event === 'heartbeat' ? '心跳' : `文件 #${item.activity.monitorTrace.event_source} 变更` }}
               · 累计 {{ item.activity.monitorTrace.wakeups }} 次
             </dd>
-            <dt>Monitor 进程</dt>
-            <dd>
+            <dt v-if="item.activity.monitorTrace.primary_pid">Monitor 进程</dt>
+            <dd v-if="item.activity.monitorTrace.primary_pid">
               主 PID #{{ item.activity.monitorTrace.primary_pid }} · 执行 PID #{{ item.activity.monitorTrace.pid }}
-              · instance #{{ item.activity.monitorTrace.instance }} · {{ item.activity.monitorTrace.domain_role }}
+              · instance #{{ item.activity.monitorTrace.instance }}
+              · {{ item.activity.monitorTrace.domain_role === 'primary' ? '主进程' : 'Domain 子进程' }}
             </dd>
             <dt>巡检查询</dt>
             <dd>
               命中 {{ item.activity.monitorTrace.match_count }} 项
               <span v-if="item.activity.monitorTrace.file_id"> · 文件 #{{ item.activity.monitorTrace.file_id }}</span>
-              · Agent Context Path #{{ item.activity.monitorTrace.context.sequence }}
-              · PID #{{ item.activity.monitorTrace.context.pid }} · Domain #{{ item.activity.monitorTrace.context.domain_id }}
-              / generation {{ item.activity.monitorTrace.context.generation }}
+              <template v-if="item.activity.monitorTrace.context">
+                · Agent Context Path #{{ item.activity.monitorTrace.context.sequence }}
+                · PID #{{ item.activity.monitorTrace.context.pid }} · Domain #{{ item.activity.monitorTrace.context.domain_id }}
+                / generation {{ item.activity.monitorTrace.context.generation }}
+                · 版本 {{ item.activity.monitorTrace.context.version }} · errno {{ item.activity.monitorTrace.context.errno }}
+              </template>
+              <template v-else> · Monitor 本地上下文 #{{ item.activity.monitorTrace.monitor_context_sequence }}</template>
             </dd>
           </dl>
         </article>
