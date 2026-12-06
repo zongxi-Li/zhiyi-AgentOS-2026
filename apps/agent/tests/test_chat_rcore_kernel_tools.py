@@ -3,6 +3,7 @@ import json
 import pytest
 
 from adapters.kernel import MockGuest, RCoreBackend, RCoreKernelToolProvider
+from adapters.kernel.protocols import KernelAdapterError
 from app.config import settings
 from app.tools.chat_catalog import ChatToolCatalog
 from app.tools.runtime import SDK_TOOLS, ToolInvocationContext
@@ -20,6 +21,26 @@ class _PermissionRecorder:
 def _provider(guest, *, timeout=0.2):
     backend = RCoreBackend(guest.transport, timeout_seconds=timeout)
     return RCoreKernelToolProvider(backend)
+
+
+@pytest.mark.parametrize(("attribute", "value"), [
+    ("owner", "1"),
+    ("kind", "report,daily"),
+    ("tags", "inspection,,daily"),
+    ("tags", "one,two,three,four,five"),
+])
+@pytest.mark.asyncio
+async def test_guest_file_attribute_rejects_invalid_input_before_rpc(attribute, value):
+    guest = MockGuest()
+    provider = _provider(guest)
+
+    with pytest.raises(KernelAdapterError) as error:
+        await provider.execute("kernel.file.set_attribute", {
+            "file_id": 1, "attribute": attribute, "value": value,
+        })
+
+    assert error.value.code == "KERNEL_INVALID_ARGUMENTS"
+    assert guest.requests == []
 
 
 @pytest.mark.asyncio
@@ -115,6 +136,39 @@ async def test_oscode_tool_invocation_context_passes_session_and_call_identity()
     assert request["params"] == {"pid": 42}
     assert context.records[0].status == "completed"
     await provider.backend.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool_name, arguments, errno, expected_text", [
+    ("kernel.capability.next", {"handle": 0}, -2, "No further live Capability entries"),
+    ("kernel.capability.info", {"handle": 1}, -2, "Guest RPC returned an error"),
+    ("kernel.agent.info", {"pid": 2}, -22, "no Agent metadata"),
+    ("kernel.domain.info", {"pid": 2}, -22, "no AgentDomain binding"),
+])
+async def test_oscode_explains_guest_kernel_query_results(monkeypatch, tool_name, arguments, errno, expected_text):
+    provider = _provider(MockGuest())
+
+    async def reject_call(*args, **kwargs):
+        raise KernelAdapterError("KERNEL_ERRNO", "Guest RPC returned an error", errno=errno, request_id="query-1")
+
+    monkeypatch.setattr(provider.backend, "call", reject_call)
+    context = ToolInvocationContext(
+        catalog=ChatToolCatalog(kernel_tool_provider=provider, legacy_terminal_enabled=False),
+        allowed_tools=frozenset({tool_name}), session_id="guest-query",
+    )
+    output = json.loads(await context.invoke(tool_name, arguments))
+    record = context.records[0]
+
+    if tool_name == "kernel.capability.next":
+        assert output["ok"] is True
+        assert output["data"]["result"] == {"handle": None, "exhausted": True, "request_id": "query-1"}
+        assert record.status == "completed"
+    else:
+        assert output["ok"] is False and output["errno"] == errno
+        assert expected_text in output["message"]
+        assert record.status == "failed"
+    assert expected_text in record.output_summary
+    assert record.activity["summary"] == record.output_summary
 
 
 @pytest.mark.asyncio

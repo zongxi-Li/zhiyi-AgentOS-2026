@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import uuid
 
 import pytest
 
@@ -16,12 +17,18 @@ from adapters.kernel.protocols import KernelAdapterError
 from adapters.kernel.rpc_v1 import PREFIX
 
 
+@pytest.fixture(scope="module")
+def qemu_session():
+    return uuid.uuid4().hex
+
+
 @pytest.mark.skipif(os.getenv("ZHIYI_AOB_QEMU_TEST") != "1", reason="requires a dedicated QEMU Guest")
 @pytest.mark.asyncio
-async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch):
+async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch, qemu_session):
     monkeypatch.setattr(settings, "RCORE_KERNEL_BRIDGE_ENABLED", True)
     provider = build_rcore_kernel_tool_provider()
     assert provider is not None
+    provider.backend.session_id = qemu_session
     permissions = ChatPermissionService()
     catalog = ChatToolCatalog(kernel_tool_provider=provider, permission_service=permissions,
                               legacy_terminal_enabled=False)
@@ -41,6 +48,9 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
             assert event == "approval_required"
             assert data["approval"]["toolName"] == name
             assert data["approval"]["capabilityId"] == "rcore.mutate"
+            if name == "kernel.file.set_attribute":
+                assert f"#{arguments['file_id']}" in data["approval"]["operationSummary"]
+                assert arguments["value"] in data["approval"]["operationSummary"]
             assert not task.done()
             permissions.resolve_now(data["approval"]["approvalId"], decision=ApprovalDecision.ALLOW_ONCE,
                                     session_id=context.session_id)
@@ -55,7 +65,14 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
     try:
         ping = await read("kernel.system.ping", {})
         manifest = await read("kernel.system.capabilities", {})
-        assert ping["pong"] and manifest["abi"] == {"agent": 1, "domain": 1, "capability": 1}
+        assert ping["pong"]
+        assert all(manifest["abi"][name] == 1 for name in ("agent", "domain", "capability"))
+        if os.getenv("ZHIYI_AOB_REQUIRE_WORKER_RECEIPT") == "1":
+            assert {"file.grant_read", "agent.worker_receipt"} <= set(manifest["features"])
+        if os.getenv("ZHIYI_AOB_REQUIRE_FILE_ATTRIBUTES") == "1":
+            assert {"file.set_attribute", "file.search", "file.grant_read"} <= set(manifest["features"])
+        if os.getenv("ZHIYI_AOB_REQUIRE_LOOP_TRACE") == "1":
+            assert {"agent.loop_trace", "agent.programs"} <= set(manifest["features"])
         created = await approve("kernel.agent.create", {
             "path": "infloop", "agent_type": "worker", "context_pages": 2,
         })
@@ -75,6 +92,120 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
         assert invalid["ok"] is False and (invalid["error"], invalid["errno"]) == ("NOT_AUTHORIZED", -13)
         await approve("kernel.capability.revoke", {"handle": cap["handle"]})
 
+        if "file.grant_read" in manifest["features"]:
+            programs = (await read("kernel.agent.programs", {}))["programs"]
+            worker = next(program for program in programs if program["agent_type"] == "worker")
+            pid = (await approve("kernel.agent.create", {
+                "path": worker["path"], "agent_type": worker["agent_type"],
+            }))["pid"]
+            subject = await read("kernel.agent.subject", {"pid": pid})
+            file_id = (await approve("kernel.file.create", {"name": "patrol"}))["file_id"]
+            content = "scheduler ready: " + "巡检通过。" * 3 + " check=passed"
+            written = await approve("kernel.file.write_text", {"file_id": file_id, "content": content})
+            assert written["bytes_written"] == len(content.encode("utf-8")) == 75
+            filters = {"name": "patrol", "keyword": "scheduler"}
+            if "file.set_attribute" in manifest["features"]:
+                async def set_attribute(attribute, value):
+                    return await approve("kernel.file.set_attribute", {
+                        "file_id": file_id, "attribute": attribute, "value": value,
+                    })
+
+                await set_attribute("kind", "report")
+                await set_attribute("tags", "legacy,daily")
+                updated = await set_attribute("tags", "inspection,daily")
+                assert (updated["file_id"], updated["attribute"], updated["value"]) == (
+                    file_id, "tags", "inspection,daily",
+                )
+                attribute_record = await read("kernel.context.record", {"sequence": updated["context_sequence"]})
+                assert (attribute_record["tool_id"], attribute_record["errno"]) == (16, 0)
+                assert (await read("kernel.file.search", {"tag": "legacy"}))["files"] == []
+                with pytest.raises(KernelAdapterError) as forbidden:
+                    await provider.backend.call("file.set_attribute", {
+                        "file_id": file_id, "attribute": "owner", "value": "1",
+                    }, side_effect=True)
+                assert forbidden.value.code == "INVALID_PARAMS"
+                filters = {"kind": "report", "tag": "inspection", "keyword": "scheduler"}
+
+            page = await read("kernel.file.search", filters)
+            assert [file["file_id"] for file in page["files"]] == [file_id]
+            assert page["context_sequence"] > 0
+            if "file.set_attribute" in manifest["features"]:
+                assert (page["files"][0]["kind"], page["files"][0]["tags"]) == ("report", "inspection,daily")
+                print(f"Guest file matched by kind, tag and keyword: {file_id=} {filters=}")
+            domain_target = {"domain_id": subject["domain_id"], "generation": subject["generation"]}
+            if "agent.worker_receipt" in manifest["features"]:
+                assert (await read("kernel.agent.worker_receipt", domain_target))["receipt"] is None
+
+            grant = await approve("kernel.file.grant_read", {
+                "file_id": file_id, "pid": pid, "instance": subject["instance"], "lease_ms": 30_000,
+            })
+            assert grant["handle"] > 0 and grant["rights"] == ["FILE_READ"]
+            assert (grant["file_id"], grant["pid"], grant["domain_id"], grant["generation"]) == (
+                file_id, pid, subject["domain_id"], subject["generation"],
+            )
+            assert grant["lease_ms"] == 30_000 and grant["context_sequence"] > page["context_sequence"]
+            record = await read("kernel.context.record", {"sequence": grant["context_sequence"]})
+            assert (record["sequence"], record["tool_id"], record["errno"]) == (grant["context_sequence"], 19, 0)
+            for _ in range(12):
+                domain_status = await read("kernel.domain.info", {"domain_id": subject["domain_id"]})
+                if domain_status["has_exit_code"]:
+                    break
+                await asyncio.sleep(0.1)
+            assert domain_status["has_exit_code"] and domain_status["last_exit_code"] == 0, domain_status
+            if "agent.worker_receipt" in manifest["features"]:
+                assert record["tool_name"] == "fs_grant"
+                receipt = (await read("kernel.agent.worker_receipt", domain_target))["receipt"]
+                assert (receipt["pid"], receipt["instance"], receipt["file_id"], receipt["handle"], receipt["bytes_read"]) == (
+                    pid, subject["instance"], file_id, grant["handle"], written["bytes_written"],
+                )
+                assert receipt["worker_context_sequence"] > 0
+                print(
+                    f"Worker file receipt: {domain_target=} {pid=} instance={receipt['instance']} "
+                    f"{file_id=} handle={receipt['handle']} bytes_read={receipt['bytes_read']} "
+                    f"lease_ms={grant['lease_ms']} exit_code={domain_status['last_exit_code']}"
+                )
+                stale = json.loads(await context.invoke("kernel.agent.worker_receipt", {
+                    **domain_target, "generation": subject["generation"] + 1,
+                }))
+                assert not stale["ok"] and stale["errno"] == -116
+
+        if "agent.loop_trace" in manifest["features"]:
+            programs = (await read("kernel.agent.programs", {}))["programs"]
+            monitor = next(program for program in programs if program["path"] == "agent_loop_monitor")
+            started = await approve("kernel.agent.create", {
+                "path": monitor["path"], "agent_type": monitor["agent_type"],
+            })
+            target = {"domain_id": started["domain_id"], "generation": started["generation"]}
+            traces = {}
+            for event in ("file_changed", "heartbeat"):
+                for _ in range(24):
+                    response = await read("kernel.agent.loop_trace", {**target, "event": event})
+                    if response["trace"] is not None:
+                        traces[event] = response["trace"]
+                        break
+                    await asyncio.sleep(0.05)
+                trace = traces[event]
+                assert trace["event"] == event and trace["wait_ms"] > 0
+                assert trace["dispatches_at_wait"] == trace["dispatches_at_wake"] < trace["dispatches_at_query"]
+                assert trace["match_count"] == 1 and trace["monitor_context_sequence"] > 0
+                print(f"Monitor {event}: waited {trace['wait_ms']} ms, dispatches "
+                      f"{trace['dispatches_at_wait']} -> {trace['dispatches_at_wake']}, "
+                      f"file #{trace['file_id']}, Context #{trace['monitor_context_sequence']}")
+
+            changed, heartbeat = traces["file_changed"], traces["heartbeat"]
+            assert changed["event_source"] == changed["file_id"] == heartbeat["file_id"]
+            assert changed["instance"] == heartbeat["instance"]
+            assert (changed["wakeups"], heartbeat["wakeups"]) == (1, 2)
+            assert changed["monitor_context_sequence"] < heartbeat["monitor_context_sequence"]
+            for _ in range(12):
+                done = await read("kernel.domain.info", {"domain_id": started["domain_id"]})
+                if done["has_exit_code"]:
+                    break
+                await asyncio.sleep(0.05)
+            assert done["has_exit_code"] and done["last_exit_code"] == 0
+            persisted = await read("kernel.agent.loop_trace", {**target, "event": "heartbeat"})
+            assert persisted["trace"] == heartbeat
+
         # The eight-entry Guest cache must evict the first hello before reconnecting.
         for _ in range(10):
             await read("kernel.system.ping", {})
@@ -84,14 +215,14 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
             ping["boot_id"], ping["bridge_pid"], ping["session_id"],
         )
         print(f"OScode → QEMU: boot={ping['boot_id']} bridge_pid={ping['bridge_pid']} "
-              f"agent_pid={pid} domain_id={domain['domain_id']} errno={invalid['errno']}")
+              f"agent_pid={agent['pid']} domain_id={domain['domain_id']} errno={invalid['errno']}")
     finally:
         await provider.backend.close()
 
 
 @pytest.mark.skipif(os.getenv("ZHIYI_AOB_QEMU_TEST") != "1", reason="requires a dedicated QEMU Guest")
 @pytest.mark.asyncio
-async def test_reconcile_replays_the_recorded_guest_result_after_response_loss():
+async def test_reconcile_replays_the_recorded_guest_result_after_response_loss(qemu_session):
     lost = None
     mutation_frames = []
     traffic = []
@@ -117,6 +248,7 @@ async def test_reconcile_replays_the_recorded_guest_result_after_response_loss()
     backend = RCoreBackend(lambda: DropFirstMutationResponse(
         settings.RCORE_KERNEL_BRIDGE_HOST, settings.RCORE_KERNEL_BRIDGE_PORT,
     ))
+    backend.session_id = qemu_session
     try:
         assert (await backend.call("system.ping"))["result"]["pong"]
         with pytest.raises(KernelAdapterError) as error:
