@@ -387,7 +387,8 @@ def up(home, use_desktop):
         ai_env = dict(env)
         # Forward only the explicit Guest bridge options, and only to the AI process.
         for key in ('RCORE_KERNEL_BRIDGE_ENABLED', 'RCORE_KERNEL_BRIDGE_HOST',
-                    'RCORE_KERNEL_BRIDGE_PORT', 'RCORE_KERNEL_BRIDGE_TIMEOUT_SECONDS'):
+                    'RCORE_KERNEL_BRIDGE_PORT', 'RCORE_KERNEL_BRIDGE_TIMEOUT_SECONDS',
+                    'RCORE_KERNEL_BRIDGE_SESSION_ID'):
             if key in os.environ:
                 ai_env[key] = os.environ[key]
         with progress.stage('Launch gated AI preload'):
