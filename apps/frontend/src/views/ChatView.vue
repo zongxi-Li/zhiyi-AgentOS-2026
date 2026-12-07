@@ -558,8 +558,11 @@
             <div v-if="chatStore.workspaceTarget === 'rcore'" v-show="chatInfoTab === 'kernel'" class="chat-info-dock__files" role="tabpanel" aria-label="内核轨迹">
               <KernelTracePanel :key="currentConversationId" :messages="chatStore.messages" />
             </div>
+            <div v-if="chatStore.workspaceTarget === 'rcore'" v-show="chatInfoTab === 'terminal'" class="chat-info-dock__files" role="tabpanel" aria-label="rCore 终端">
+              <GuestTerminal :active="chatInfoTab === 'terminal'" />
+            </div>
             <div v-if="chatStore.workspaceTarget === 'rcore'" v-show="chatInfoTab === 'files'" class="chat-info-dock__files" role="tabpanel" aria-label="Guest 文件预览">
-              <GuestFileExplorer />
+              <GuestFileExplorer :active="chatInfoTab === 'files'" :streaming="isStreamingChat" />
             </div>
         </template>
 
@@ -614,6 +617,7 @@ import MessageBubble from '@/components/MessageBubble.vue'
 import ConversationWorkFeed from '@/components/ConversationWorkFeed.vue'
 const KernelTracePanel = defineAsyncComponent(() => import('@/components/KernelTracePanel.vue'))
 const GuestFileExplorer = defineAsyncComponent(() => import('@/components/GuestFileExplorer.vue'))
+const GuestTerminal = defineAsyncComponent(() => import('@/components/GuestTerminal.vue'))
 import ModelRuntimeControls from '@/components/ModelRuntimeControls.vue'
 import OScodeInbox from '@/components/OScodeInbox.vue'
 import PermissionSelector from '@/components/PermissionSelector.vue'
@@ -1431,16 +1435,20 @@ const pendingWorkApprovalCount = computed(() => conversationWorkItems.value
   .filter(item => item.approval?.status === 'pending').length)
 
 // 信息栏顶部选择栏（RuntimeInspector 同款页签）：信息 / 命令与执行
-type ChatInfoTab = 'info' | 'work' | 'files' | 'kernel'
+type ChatInfoTab = 'info' | 'work' | 'files' | 'kernel' | 'terminal'
 const chatInfoTabs = computed<Array<{ id: ChatInfoTab; label: string }>>(() => [
   { id: 'info', label: '信息' },
   { id: 'work', label: '命令与执行' },
-  ...(chatStore.workspaceTarget === 'rcore' ? [{ id: 'files' as const, label: '文件' }, { id: 'kernel' as const, label: '内核轨迹' }] : [])
+  ...(chatStore.workspaceTarget === 'rcore' ? [
+    { id: 'files' as const, label: '文件' },
+    { id: 'kernel' as const, label: '内核轨迹' },
+    { id: 'terminal' as const, label: 'rCore 终端' },
+  ] : [])
 ])
 const chatInfoTab = ref<ChatInfoTab>(chatStore.workspaceTarget === 'rcore' ? 'files' : 'info')
 
 watch(() => chatStore.workspaceTarget, target => {
-  chatInfoTab.value = target === 'rcore' ? 'files' : ['files', 'kernel'].includes(chatInfoTab.value) ? 'info' : chatInfoTab.value
+  chatInfoTab.value = target === 'rcore' ? 'files' : ['files', 'kernel', 'terminal'].includes(chatInfoTab.value) ? 'info' : chatInfoTab.value
 })
 
 // 有待审批而信息栏收起时自动展开并切到「命令与执行」，避免审批被藏住卡住整轮对话
@@ -3557,14 +3565,15 @@ const handleHeroLogoPointerUp = () => {
 }
 
 .chat-info-dock__header {
-  flex: 0 0 34px;
-  height: 34px;
+  /* 与左侧 .chat-workspace-header 同高，标题基线才对齐；1px 上内边距抵掉底部 1px 分隔线占掉的高度 */
+  flex: 0 0 var(--wb-tab-height, 36px);
+  height: var(--wb-tab-height, 36px);
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 8px 0 14px;
+  padding: 1px 8px 0 14px;
   border-bottom: 1px solid var(--wb-border-soft, color-mix(in srgb, var(--border-light) 58%, transparent));
 }
 

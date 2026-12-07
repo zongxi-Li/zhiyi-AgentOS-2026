@@ -12,20 +12,26 @@
       </button>
     </header>
 
+    <div class="guest-files__sources" aria-label="Guest 文件来源">
+      <button type="button" :aria-pressed="source === 'agent'" @click="source = 'agent'">Agent 文件</button>
+      <button type="button" :aria-pressed="source === 'root'" @click="source = 'root'">Guest 根目录</button>
+    </div>
+    <GuestFileWatch v-if="source === 'agent' && activeTab?.fileId" :active="props.active" :file-id="activeTab.fileId" @report-ready="loadFiles" @open-report="openFile" />
+
     <label class="guest-files__search">
       <el-icon aria-hidden="true"><Search /></el-icon>
       <input v-model="filterText" type="search" aria-label="筛选 Guest 文件" placeholder="筛选文件名" />
       <button v-if="filterText" type="button" aria-label="清除筛选" @click="filterText = ''">×</button>
     </label>
 
-    <div class="guest-files__list" role="listbox" aria-label="Guest 根目录文件" :aria-busy="loading">
+    <div class="guest-files__list" role="listbox" aria-label="Guest 文件列表" :aria-busy="loading">
       <p v-if="loading && !files.length" class="guest-files__message" role="status">正在读取 Guest 文件…</p>
       <div v-else-if="error && !files.length" class="guest-files__message is-error" role="alert">
         <span>{{ error }}</span>
         <button type="button" @click="loadFiles">重试</button>
       </div>
       <p v-else-if="visibleFiles.length === 0" class="guest-files__message">
-        {{ filterText ? '没有匹配的文件' : 'Guest 根目录为空' }}
+        {{ filterText ? (hasMore ? '已加载的文件中没有匹配项' : '没有匹配的文件') : '暂无文件' }}
       </p>
       <button
         v-for="file in visibleFiles"
@@ -95,8 +101,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { Document, FolderOpened, Refresh, Search } from '@element-plus/icons-vue'
 import { apiUrl, localFetch } from '@/platform/api'
+import GuestFileWatch from './GuestFileWatch.vue'
 
-interface GuestFileEntry { name: string; type: 'file' }
+interface GuestFileEntry { name: string; file_id?: number }
 interface GuestFileListing { entries: GuestFileEntry[]; next_offset: number; has_more: boolean }
 interface GuestFileTab {
   path: string
@@ -107,8 +114,12 @@ interface GuestFileTab {
   unsupported: boolean
   error: string
   generation: number
+  fileId?: number
 }
 
+const props = withDefaults(defineProps<{ active?: boolean; streaming?: boolean }>(), { active: true })
+const source = ref<'agent' | 'root'>('agent')
+const decoders = new WeakMap<GuestFileTab, TextDecoder>()
 const files = ref<GuestFileEntry[]>([])
 const tabs = ref<GuestFileTab[]>([])
 const activePath = ref('')
@@ -117,10 +128,10 @@ const loading = ref(false)
 const loadingMore = ref(false)
 const error = ref('')
 const listError = ref('')
-const connection = ref<'checking' | 'connected' | 'offline'>('checking')
+const connection = ref<'checking' | 'connected' | 'offline' | 'outdated'>('checking')
 const hasMore = ref(false)
 const nextFileOffset = ref(0)
-const connectionLabel = computed(() => ({ checking: '连接中', connected: '已连接', offline: '未连接' })[connection.value])
+const connectionLabel = computed(() => ({ checking: '连接中', connected: '已连接', offline: '未连接', outdated: '服务待更新' })[connection.value])
 const visibleFiles = computed(() => {
   const query = filterText.value.trim().toLocaleLowerCase()
   return query ? files.value.filter(file => file.name.toLocaleLowerCase().includes(query)) : files.value
@@ -145,11 +156,16 @@ async function guestRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await localFetch(apiUrl(path), { signal })
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw Object.assign(new Error(detailMessage({ response: { data: payload } })), {
-      code: payload?.detail?.code
+    const outdated = response.status === 404 && payload?.detail === 'Not Found'
+    throw Object.assign(new Error(outdated ? '当前桌面服务尚未加载此接口' : detailMessage({ response: { data: payload } })), {
+      code: outdated ? 'GUEST_API_OUTDATED' : payload?.detail?.code
     })
   }
   return payload as T
+}
+
+function listPath(offset: number): string {
+  return source.value === 'agent' ? `/ai/chat/guest-agent-files?after=${offset}` : `/ai/chat/guest-files?offset=${offset}`
 }
 
 async function loadFiles(): Promise<void> {
@@ -158,10 +174,12 @@ async function loadFiles(): Promise<void> {
   error.value = ''
   listError.value = ''
   files.value = []
+  hasMore.value = false
+  nextFileOffset.value = 0
   connection.value = 'checking'
   try {
     const next: GuestFileEntry[] = []
-    const page = await guestRequest<GuestFileListing>('/ai/chat/guest-files?offset=0')
+    const page = await guestRequest<GuestFileListing>(listPath(0))
     if (generation !== listingGeneration) return
     next.push(...(Array.isArray(page.entries) ? page.entries : []))
     files.value = next
@@ -174,7 +192,7 @@ async function loadFiles(): Promise<void> {
   } catch (cause) {
     if (generation !== listingGeneration) return
     error.value = detailMessage(cause)
-    connection.value = 'offline'
+    connection.value = cause instanceof Error && 'code' in cause && cause.code === 'GUEST_API_OUTDATED' ? 'outdated' : 'offline'
   } finally {
     if (generation === listingGeneration) loading.value = false
   }
@@ -184,15 +202,17 @@ async function loadNextPage(): Promise<void> {
   if (loadingMore.value || !files.value.length) return
   loadingMore.value = true
   listError.value = ''
+  const generation = listingGeneration
   try {
-    const page = await guestRequest<GuestFileListing>(`/ai/chat/guest-files?offset=${nextFileOffset.value}`)
+    const page = await guestRequest<GuestFileListing>(listPath(nextFileOffset.value))
+    if (generation !== listingGeneration) return
     const existing = new Set(files.value.map(file => file.name))
     files.value = [...files.value, ...page.entries.filter(file => !existing.has(file.name))]
     nextFileOffset.value = Number(page.next_offset) || nextFileOffset.value + page.entries.length
     hasMore.value = Boolean(page.has_more)
     loadingMore.value = false
   } catch (cause) {
-    listError.value = detailMessage(cause)
+    if (generation === listingGeneration) listError.value = detailMessage(cause)
   } finally {
     loadingMore.value = false
   }
@@ -207,13 +227,27 @@ async function readMore(tab: GuestFileTab, reset = false): Promise<void> {
     tab.content = ''
     tab.nextOffset = 0
     tab.eof = false
+    decoders.delete(tab)
   }
   try {
-    const result = await guestRequest<{ content: string; next_offset: number; eof: boolean }>(
-      `/ai/chat/guest-file?path=${encodeURIComponent(tab.path)}&offset=${tab.nextOffset}&limit=256`
-    )
+    const path = tab.fileId === undefined
+      ? `/ai/chat/guest-file?path=${encodeURIComponent(tab.path)}&offset=${tab.nextOffset}&limit=256`
+      : `/ai/chat/guest-agent-file?file_id=${tab.fileId}&offset=${tab.nextOffset}`
+    const result = await guestRequest<{ content?: string; content_b64?: string; next_offset: number; eof: boolean }>(path)
     if (generation !== tab.generation) return
-    tab.content += result.content
+    if (typeof result.content_b64 === 'string') {
+      const decoder = decoders.get(tab) ?? new TextDecoder('utf-8', { fatal: true })
+      decoders.set(tab, decoder)
+      const bytes = Uint8Array.from(atob(result.content_b64), value => value.charCodeAt(0))
+      try {
+        tab.content += decoder.decode(bytes, { stream: !result.eof })
+      } catch {
+        tab.unsupported = true
+        return
+      }
+    } else {
+      tab.content += result.content ?? ''
+    }
     tab.nextOffset = result.next_offset
     tab.eof = result.eof
     if (!result.eof && result.next_offset === 0) tab.error = 'Guest 返回了无效的读取位置'
@@ -229,10 +263,11 @@ async function readMore(tab: GuestFileTab, reset = false): Promise<void> {
   }
 }
 
-function openFile(path: string): void {
+function openFile(path: string, id?: number): void {
   let tab = tabs.value.find(item => item.path === path)
   if (!tab) {
-    tabs.value = [...tabs.value, { path, content: '', nextOffset: 0, eof: false, loading: false, unsupported: false, error: '', generation: 0 }]
+    const fileId = id ?? files.value.find(file => file.name === path)?.file_id
+    tabs.value = [...tabs.value, { path, fileId, content: '', nextOffset: 0, eof: false, loading: false, unsupported: false, error: '', generation: 0 }]
     tab = tabs.value.find(item => item.path === path)
   }
   activePath.value = path
@@ -266,10 +301,25 @@ async function copyActive(): Promise<void> {
 
 watch(activePath, () => { copied.value = false })
 
-onMounted(() => { void loadFiles() })
+function refreshView() {
+  tabs.value.forEach(tab => { tab.generation += 1 })
+  tabs.value = []
+  activePath.value = ''
+  void loadFiles()
+}
+
+watch(source, refreshView)
+watch(() => props.active, active => { if (active) void loadFiles() })
+watch(() => props.streaming, (streaming, previous) => {
+  if (!streaming && previous && props.active) void loadFiles()
+})
+onMounted(() => { if (props.active) void loadFiles() })
 </script>
 
 <style scoped>
+.guest-files__sources { display: flex; gap: 8px; padding: 0 12px 8px; }
+.guest-files__sources button { padding: 4px 8px; color: var(--text-muted); border: 1px solid var(--border-light); border-radius: 5px; background: transparent; cursor: pointer; font-size: 12px; }
+.guest-files__sources button[aria-pressed='true'] { color: var(--text-primary); background: var(--bg-input); }
 /* —— Codex 式右侧文件面板：细栏工具条 + 文件列表 + 行号代码卡片 —— */
 .guest-files {
   --gf-hairline: color-mix(in srgb, var(--border-light) 62%, transparent);
