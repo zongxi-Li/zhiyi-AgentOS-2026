@@ -1,0 +1,720 @@
+make: Entering directory '/tmp/zhiyi-baseline-src-MN0Uli/os'
+[0;32mQEMU version is 7.0.0(>=7), OK![0m
+[rustsbi] RustSBI version 0.3.1, adapting to RISC-V SBI v1.0.0
+.______       __    __      _______.___________.  _______..______   __
+|   _  \     |  |  |  |    /       |           | /       ||   _  \ |  |
+|  |_)  |    |  |  |  |   |   (----`---|  |----`|   (----`|  |_)  ||  |
+|      /     |  |  |  |    \   \       |  |      \   \    |   _  < |  |
+|  |\  \----.|  `--'  |.----)   |      |  |  .----)   |   |  |_)  ||  |
+| _| `._____| \______/ |_______/       |__|  |_______/    |______/ |__|
+[rustsbi] Implementation     : RustSBI-QEMU Version 0.2.0-alpha.2
+[rustsbi] Platform Name      : riscv-virtio,qemu
+[rustsbi] Platform SMP       : 1
+[rustsbi] Platform Memory    : 0x80000000..0x88000000
+[rustsbi] Boot HART          : 0
+[rustsbi] Device Tree Region : 0x87000000..0x87000ef2
+[rustsbi] Firmware Address   : 0x80000000
+[rustsbi] Supervisor Address : 0x80200000
+[rustsbi] pmp01: 0x00000000..0x80000000 (-wr)
+[rustsbi] pmp02: 0x80000000..0x80200000 (---)
+[rustsbi] pmp03: 0x80200000..0x88000000 (xwr)
+[rustsbi] pmp04: 0x88000000..0x00000000 (-wr)
+[34m[ INFO] CLOCK_FREQ from device tree: 10000000[0m
+[34m[ INFO] KERN: init gpu[0m
+[34m[ INFO] Device features EDID | NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] Config: Config { events_read: ReadOnly(Volatile(0)), num_scanouts: Volatile(1) }[0m
+[34m[ INFO] => RespDisplayInfo { header: CtrlHeader { hdr_type: OkDisplayInfo, flags: 0, fence_id: 0, ctx_id: 0, _padding: 0 }, rect: Rect { x: 0, y: 0, width: 1280, height: 800 }, enabled: 1, flags: 0 }[0m
+[34m[ INFO] KERN: init keyboard[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init mouse[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init trap[0m
+/**** APPS ****
+[34m[ INFO] device features: SEG_MAX | GEOMETRY | BLK_SIZE | SCSI | FLUSH | TOPOLOGY | CONFIG_WCE | DISCARD | WRITE_ZEROES | NOTIFY_ON_EMPTY | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] config: BlkConfig { capacity: Volatile(65536), size_max: Volatile(0), seg_max: Volatile(254), cylinders: Volatile(65), heads: Volatile(16), sectors: Volatile(63), blk_size: Volatile(512), physical_block_exp: Volatile(0), alignment_offset: Volatile(0), min_io_size: Volatile(0), opt_io_size: Volatile(0) }[0m
+[34m[ INFO] found a block device of size 32768KB[0m
+huge_write_mt
+filetest_simple
+adder_mutex_blocking
+gui_tri
+adder_simple_spin
+agent_worker
+adder_mutex_spin
+until_timeout
+gui_shape
+stackless_coroutine
+cat
+stack_overflow
+sleep
+tcp_simplehttp
+forktest
+priv_inst
+mpsc_sem
+agent_acceptance
+adder_atomic
+infloop
+huge_write
+peterson
+inputdev_event
+user_shell
+priv_csr
+condsync_condvar
+threads
+threads_arg
+agent_file_worker
+gui_move
+sleep_simple
+agent_demo
+random_num
+oscode_bridge
+sync_sem
+adder_peterson_spin
+barrier_condvar
+udp
+adder
+agent_scenario
+store_fault
+context_smoke
+yield
+count_lines
+condsync_sem
+forktree
+forktest2
+usertests
+gui_snake
+matrix
+pipe_large_test
+hello_world
+agent_smoke
+initproc
+forktest_simple
+adder_peterson_yield
+eisenberg
+adder_simple_yield
+agent_loop_monitor
+barrier_fail
+pipetest
+stackful_coroutine
+phil_din_mutex
+fantastic_text
+cmdline_args
+run_pipe_test
+exit
+race_adder_arg
+cap_smoke
+**************/
+Rust user shell
+>> agent_demo bench
+BASELINE size=32 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=5
+BASELINE size=32 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=1
+BASELINE size=32 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=32 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=1
+BASELINE size=32 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=32 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=4
+BASELINE size=32 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=32 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=4
+BASELINE size=32 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=2
+BASELINE size=32 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=5
+BASELINE size=32 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=2
+BASELINE size=32 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=32 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=1
+BASELINE size=32 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=32 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=5
+BASELINE size=32 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=32 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=4
+BASELINE size=32 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=2
+BASELINE size=32 workload=cohort matches=4 batch=0 method=paged rounds=20 elapsed_ms=4
+BASELINE size=32 workload=cohort matches=4 batch=0 method=scan rounds=20 elapsed_ms=1
+BASELINE size=32 workload=cohort matches=4 batch=0 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=32 workload=cohort matches=4 batch=1 method=scan rounds=20 elapsed_ms=1
+BASELINE size=32 workload=cohort matches=4 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=32 workload=cohort matches=4 batch=1 method=paged rounds=20 elapsed_ms=4
+BASELINE size=32 workload=cohort matches=4 batch=2 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=32 workload=cohort matches=4 batch=2 method=paged rounds=20 elapsed_ms=5
+BASELINE size=32 workload=cohort matches=4 batch=2 method=scan rounds=20 elapsed_ms=1
+BASELINE size=32 workload=cohort matches=4 batch=3 method=paged rounds=20 elapsed_ms=4
+BASELINE size=32 workload=cohort matches=4 batch=3 method=scan rounds=20 elapsed_ms=1
+BASELINE size=32 workload=cohort matches=4 batch=3 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=32 workload=cohort matches=4 batch=4 method=scan rounds=20 elapsed_ms=1
+BASELINE size=32 workload=cohort matches=4 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=32 workload=cohort matches=4 batch=4 method=paged rounds=20 elapsed_ms=5
+BASELINE size=32 workload=cohort matches=4 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=32 workload=cohort matches=4 batch=5 method=paged rounds=20 elapsed_ms=4
+BASELINE size=32 workload=cohort matches=4 batch=5 method=scan rounds=20 elapsed_ms=2
+BASELINE size=64 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=8
+BASELINE size=64 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=2
+BASELINE size=64 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=64 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=1
+BASELINE size=64 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=64 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=9
+BASELINE size=64 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=64 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=8
+BASELINE size=64 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=1
+BASELINE size=64 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=9
+BASELINE size=64 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=2
+BASELINE size=64 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=64 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=1
+BASELINE size=64 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=64 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=9
+BASELINE size=64 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=64 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=8
+BASELINE size=64 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=1
+BASELINE size=64 workload=cohort matches=8 batch=0 method=paged rounds=20 elapsed_ms=9
+BASELINE size=64 workload=cohort matches=8 batch=0 method=scan rounds=20 elapsed_ms=1
+BASELINE size=64 workload=cohort matches=8 batch=0 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=64 workload=cohort matches=8 batch=1 method=scan rounds=20 elapsed_ms=2
+BASELINE size=64 workload=cohort matches=8 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=64 workload=cohort matches=8 batch=1 method=paged rounds=20 elapsed_ms=9
+BASELINE size=64 workload=cohort matches=8 batch=2 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=64 workload=cohort matches=8 batch=2 method=paged rounds=20 elapsed_ms=9
+BASELINE size=64 workload=cohort matches=8 batch=2 method=scan rounds=20 elapsed_ms=1
+BASELINE size=64 workload=cohort matches=8 batch=3 method=paged rounds=20 elapsed_ms=9
+BASELINE size=64 workload=cohort matches=8 batch=3 method=scan rounds=20 elapsed_ms=2
+BASELINE size=64 workload=cohort matches=8 batch=3 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=64 workload=cohort matches=8 batch=4 method=scan rounds=20 elapsed_ms=1
+BASELINE size=64 workload=cohort matches=8 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=64 workload=cohort matches=8 batch=4 method=paged rounds=20 elapsed_ms=8
+BASELINE size=64 workload=cohort matches=8 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=64 workload=cohort matches=8 batch=5 method=paged rounds=20 elapsed_ms=8
+BASELINE size=64 workload=cohort matches=8 batch=5 method=scan rounds=20 elapsed_ms=1
+BASELINE size=128 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=20
+BASELINE size=128 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=3
+BASELINE size=128 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=128 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=2
+BASELINE size=128 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=128 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=18
+BASELINE size=128 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=128 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=17
+BASELINE size=128 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=2
+BASELINE size=128 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=17
+BASELINE size=128 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=3
+BASELINE size=128 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=128 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=2
+BASELINE size=128 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=128 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=17
+BASELINE size=128 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=128 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=17
+BASELINE size=128 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=2
+BASELINE size=128 workload=cohort matches=16 batch=0 method=paged rounds=20 elapsed_ms=17
+BASELINE size=128 workload=cohort matches=16 batch=0 method=scan rounds=20 elapsed_ms=3
+BASELINE size=128 workload=cohort matches=16 batch=0 method=indexed rounds=20 elapsed_ms=3
+BASELINE size=128 workload=cohort matches=16 batch=1 method=scan rounds=20 elapsed_ms=4
+BASELINE size=128 workload=cohort matches=16 batch=1 method=indexed rounds=20 elapsed_ms=3
+BASELINE size=128 workload=cohort matches=16 batch=1 method=paged rounds=20 elapsed_ms=18
+BASELINE size=128 workload=cohort matches=16 batch=2 method=indexed rounds=20 elapsed_ms=3
+BASELINE size=128 workload=cohort matches=16 batch=2 method=paged rounds=20 elapsed_ms=17
+BASELINE size=128 workload=cohort matches=16 batch=2 method=scan rounds=20 elapsed_ms=3
+BASELINE size=128 workload=cohort matches=16 batch=3 method=paged rounds=20 elapsed_ms=17
+BASELINE size=128 workload=cohort matches=16 batch=3 method=scan rounds=20 elapsed_ms=3
+BASELINE size=128 workload=cohort matches=16 batch=3 method=indexed rounds=20 elapsed_ms=3
+BASELINE size=128 workload=cohort matches=16 batch=4 method=scan rounds=20 elapsed_ms=4
+BASELINE size=128 workload=cohort matches=16 batch=4 method=indexed rounds=20 elapsed_ms=3
+BASELINE size=128 workload=cohort matches=16 batch=4 method=paged rounds=20 elapsed_ms=18
+BASELINE size=128 workload=cohort matches=16 batch=5 method=indexed rounds=20 elapsed_ms=3
+BASELINE size=128 workload=cohort matches=16 batch=5 method=paged rounds=20 elapsed_ms=17
+BASELINE size=128 workload=cohort matches=16 batch=5 method=scan rounds=20 elapsed_ms=3
+BASELINE size=192 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=36
+BASELINE size=192 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=3
+BASELINE size=192 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=192 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=4
+BASELINE size=192 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=192 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=32
+BASELINE size=192 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=192 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=38
+BASELINE size=192 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=3
+BASELINE size=192 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=31
+BASELINE size=192 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=5
+BASELINE size=192 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=192 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=3
+BASELINE size=192 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=192 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=34
+BASELINE size=192 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=192 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=31
+BASELINE size=192 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=3
+BASELINE size=192 workload=cohort matches=24 batch=0 method=paged rounds=20 elapsed_ms=31
+BASELINE size=192 workload=cohort matches=24 batch=0 method=scan rounds=20 elapsed_ms=6
+BASELINE size=192 workload=cohort matches=24 batch=0 method=indexed rounds=20 elapsed_ms=5
+BASELINE size=192 workload=cohort matches=24 batch=1 method=scan rounds=20 elapsed_ms=6
+BASELINE size=192 workload=cohort matches=24 batch=1 method=indexed rounds=20 elapsed_ms=5
+BASELINE size=192 workload=cohort matches=24 batch=1 method=paged rounds=20 elapsed_ms=32
+BASELINE size=192 workload=cohort matches=24 batch=2 method=indexed rounds=20 elapsed_ms=4
+BASELINE size=192 workload=cohort matches=24 batch=2 method=paged rounds=20 elapsed_ms=36
+BASELINE size=192 workload=cohort matches=24 batch=2 method=scan rounds=20 elapsed_ms=9
+BASELINE size=192 workload=cohort matches=24 batch=3 method=paged rounds=20 elapsed_ms=35
+BASELINE size=192 workload=cohort matches=24 batch=3 method=scan rounds=20 elapsed_ms=6
+BASELINE size=192 workload=cohort matches=24 batch=3 method=indexed rounds=20 elapsed_ms=10
+BASELINE size=192 workload=cohort matches=24 batch=4 method=scan rounds=20 elapsed_ms=6
+BASELINE size=192 workload=cohort matches=24 batch=4 method=indexed rounds=20 elapsed_ms=5
+BASELINE size=192 workload=cohort matches=24 batch=4 method=paged rounds=20 elapsed_ms=34
+BASELINE size=192 workload=cohort matches=24 batch=5 method=indexed rounds=20 elapsed_ms=5
+BASELINE size=192 workload=cohort matches=24 batch=5 method=paged rounds=20 elapsed_ms=36
+BASELINE size=192 workload=cohort matches=24 batch=5 method=scan rounds=20 elapsed_ms=6
+BASELINE size=256 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=38
+BASELINE size=256 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=3
+BASELINE size=256 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=256 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=4
+BASELINE size=256 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=256 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=38
+BASELINE size=256 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=256 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=36
+BASELINE size=256 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=3
+BASELINE size=256 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=36
+BASELINE size=256 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=3
+BASELINE size=256 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=256 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=4
+BASELINE size=256 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=256 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=37
+BASELINE size=256 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=256 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=38
+BASELINE size=256 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=3
+BASELINE size=256 workload=cohort matches=32 batch=0 method=paged rounds=20 elapsed_ms=36
+BASELINE size=256 workload=cohort matches=32 batch=0 method=scan rounds=20 elapsed_ms=6
+BASELINE size=256 workload=cohort matches=32 batch=0 method=indexed rounds=20 elapsed_ms=5
+BASELINE size=256 workload=cohort matches=32 batch=1 method=scan rounds=20 elapsed_ms=6
+BASELINE size=256 workload=cohort matches=32 batch=1 method=indexed rounds=20 elapsed_ms=5
+BASELINE size=256 workload=cohort matches=32 batch=1 method=paged rounds=20 elapsed_ms=35
+BASELINE size=256 workload=cohort matches=32 batch=2 method=indexed rounds=20 elapsed_ms=5
+BASELINE size=256 workload=cohort matches=32 batch=2 method=paged rounds=20 elapsed_ms=35
+BASELINE size=256 workload=cohort matches=32 batch=2 method=scan rounds=20 elapsed_ms=6
+BASELINE size=256 workload=cohort matches=32 batch=3 method=paged rounds=20 elapsed_ms=35
+BASELINE size=256 workload=cohort matches=32 batch=3 method=scan rounds=20 elapsed_ms=6
+BASELINE size=256 workload=cohort matches=32 batch=3 method=indexed rounds=20 elapsed_ms=5
+BASELINE size=256 workload=cohort matches=32 batch=4 method=scan rounds=20 elapsed_ms=6
+BASELINE size=256 workload=cohort matches=32 batch=4 method=indexed rounds=20 elapsed_ms=5
+BASELINE size=256 workload=cohort matches=32 batch=4 method=paged rounds=20 elapsed_ms=37
+BASELINE size=256 workload=cohort matches=32 batch=5 method=indexed rounds=20 elapsed_ms=5
+BASELINE size=256 workload=cohort matches=32 batch=5 method=paged rounds=20 elapsed_ms=35
+BASELINE size=256 workload=cohort matches=32 batch=5 method=scan rounds=20 elapsed_ms=7
+BASELINE size=320 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=50
+BASELINE size=320 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=4
+BASELINE size=320 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=320 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=5
+BASELINE size=320 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=320 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=50
+BASELINE size=320 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=320 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=48
+BASELINE size=320 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=4
+BASELINE size=320 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=48
+BASELINE size=320 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=5
+BASELINE size=320 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=320 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=4
+BASELINE size=320 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=320 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=47
+BASELINE size=320 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=320 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=49
+BASELINE size=320 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=4
+BASELINE size=320 workload=cohort matches=40 batch=0 method=paged rounds=20 elapsed_ms=47
+BASELINE size=320 workload=cohort matches=40 batch=0 method=scan rounds=20 elapsed_ms=8
+BASELINE size=320 workload=cohort matches=40 batch=0 method=indexed rounds=20 elapsed_ms=6
+BASELINE size=320 workload=cohort matches=40 batch=1 method=scan rounds=20 elapsed_ms=9
+BASELINE size=320 workload=cohort matches=40 batch=1 method=indexed rounds=20 elapsed_ms=7
+BASELINE size=320 workload=cohort matches=40 batch=1 method=paged rounds=20 elapsed_ms=47
+BASELINE size=320 workload=cohort matches=40 batch=2 method=indexed rounds=20 elapsed_ms=7
+BASELINE size=320 workload=cohort matches=40 batch=2 method=paged rounds=20 elapsed_ms=46
+BASELINE size=320 workload=cohort matches=40 batch=2 method=scan rounds=20 elapsed_ms=9
+BASELINE size=320 workload=cohort matches=40 batch=3 method=paged rounds=20 elapsed_ms=49
+BASELINE size=320 workload=cohort matches=40 batch=3 method=scan rounds=20 elapsed_ms=9
+BASELINE size=320 workload=cohort matches=40 batch=3 method=indexed rounds=20 elapsed_ms=7
+BASELINE size=320 workload=cohort matches=40 batch=4 method=scan rounds=20 elapsed_ms=9
+BASELINE size=320 workload=cohort matches=40 batch=4 method=indexed rounds=20 elapsed_ms=8
+BASELINE size=320 workload=cohort matches=40 batch=4 method=paged rounds=20 elapsed_ms=46
+BASELINE size=320 workload=cohort matches=40 batch=5 method=indexed rounds=20 elapsed_ms=7
+BASELINE size=320 workload=cohort matches=40 batch=5 method=paged rounds=20 elapsed_ms=45
+BASELINE size=320 workload=cohort matches=40 batch=5 method=scan rounds=20 elapsed_ms=8
+BASELINE size=384 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=62
+BASELINE size=384 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=5
+BASELINE size=384 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=384 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=6
+BASELINE size=384 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=384 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=59
+BASELINE size=384 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=384 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=58
+BASELINE size=384 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=4
+BASELINE size=384 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=58
+BASELINE size=384 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=5
+BASELINE size=384 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=384 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=4
+BASELINE size=384 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=384 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=71
+BASELINE size=384 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=384 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=66
+BASELINE size=384 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=7
+BASELINE size=384 workload=cohort matches=48 batch=0 method=paged rounds=20 elapsed_ms=61
+BASELINE size=384 workload=cohort matches=48 batch=0 method=scan rounds=20 elapsed_ms=10
+BASELINE size=384 workload=cohort matches=48 batch=0 method=indexed rounds=20 elapsed_ms=9
+BASELINE size=384 workload=cohort matches=48 batch=1 method=scan rounds=20 elapsed_ms=10
+BASELINE size=384 workload=cohort matches=48 batch=1 method=indexed rounds=20 elapsed_ms=8
+BASELINE size=384 workload=cohort matches=48 batch=1 method=paged rounds=20 elapsed_ms=61
+BASELINE size=384 workload=cohort matches=48 batch=2 method=indexed rounds=20 elapsed_ms=9
+BASELINE size=384 workload=cohort matches=48 batch=2 method=paged rounds=20 elapsed_ms=61
+BASELINE size=384 workload=cohort matches=48 batch=2 method=scan rounds=20 elapsed_ms=12
+BASELINE size=384 workload=cohort matches=48 batch=3 method=paged rounds=20 elapsed_ms=77
+BASELINE size=384 workload=cohort matches=48 batch=3 method=scan rounds=20 elapsed_ms=17
+BASELINE size=384 workload=cohort matches=48 batch=3 method=indexed rounds=20 elapsed_ms=9
+BASELINE size=384 workload=cohort matches=48 batch=4 method=scan rounds=20 elapsed_ms=15
+BASELINE size=384 workload=cohort matches=48 batch=4 method=indexed rounds=20 elapsed_ms=10
+BASELINE size=384 workload=cohort matches=48 batch=4 method=paged rounds=20 elapsed_ms=66
+BASELINE size=384 workload=cohort matches=48 batch=5 method=indexed rounds=20 elapsed_ms=11
+BASELINE size=384 workload=cohort matches=48 batch=5 method=paged rounds=20 elapsed_ms=76
+BASELINE size=384 workload=cohort matches=48 batch=5 method=scan rounds=20 elapsed_ms=12
+BASELINE size=448 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=73
+BASELINE size=448 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=6
+BASELINE size=448 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=448 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=6
+BASELINE size=448 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=448 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=77
+BASELINE size=448 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=448 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=82
+BASELINE size=448 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=5
+BASELINE size=448 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=81
+BASELINE size=448 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=6
+BASELINE size=448 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=448 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=6
+BASELINE size=448 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=448 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=83
+BASELINE size=448 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=448 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=84
+BASELINE size=448 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=5
+BASELINE size=448 workload=cohort matches=56 batch=0 method=paged rounds=20 elapsed_ms=84
+BASELINE size=448 workload=cohort matches=56 batch=0 method=scan rounds=20 elapsed_ms=13
+BASELINE size=448 workload=cohort matches=56 batch=0 method=indexed rounds=20 elapsed_ms=12
+BASELINE size=448 workload=cohort matches=56 batch=1 method=scan rounds=20 elapsed_ms=13
+BASELINE size=448 workload=cohort matches=56 batch=1 method=indexed rounds=20 elapsed_ms=12
+BASELINE size=448 workload=cohort matches=56 batch=1 method=paged rounds=20 elapsed_ms=85
+BASELINE size=448 workload=cohort matches=56 batch=2 method=indexed rounds=20 elapsed_ms=11
+BASELINE size=448 workload=cohort matches=56 batch=2 method=paged rounds=20 elapsed_ms=80
+BASELINE size=448 workload=cohort matches=56 batch=2 method=scan rounds=20 elapsed_ms=13
+BASELINE size=448 workload=cohort matches=56 batch=3 method=paged rounds=20 elapsed_ms=79
+BASELINE size=448 workload=cohort matches=56 batch=3 method=scan rounds=20 elapsed_ms=13
+BASELINE size=448 workload=cohort matches=56 batch=3 method=indexed rounds=20 elapsed_ms=12
+BASELINE size=448 workload=cohort matches=56 batch=4 method=scan rounds=20 elapsed_ms=14
+BASELINE size=448 workload=cohort matches=56 batch=4 method=indexed rounds=20 elapsed_ms=11
+BASELINE size=448 workload=cohort matches=56 batch=4 method=paged rounds=20 elapsed_ms=78
+BASELINE size=448 workload=cohort matches=56 batch=5 method=indexed rounds=20 elapsed_ms=11
+BASELINE size=448 workload=cohort matches=56 batch=5 method=paged rounds=20 elapsed_ms=79
+BASELINE size=448 workload=cohort matches=56 batch=5 method=scan rounds=20 elapsed_ms=13
+BASELINE size=512 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=103
+BASELINE size=512 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=7
+BASELINE size=512 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=512 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=7
+BASELINE size=512 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=512 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=99
+BASELINE size=512 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=512 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=107
+BASELINE size=512 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=11
+BASELINE size=512 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=99
+BASELINE size=512 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=7
+BASELINE size=512 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=512 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=7
+BASELINE size=512 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=512 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=94
+BASELINE size=512 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=512 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=89
+BASELINE size=512 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=6
+BASELINE size=512 workload=cohort matches=64 batch=0 method=paged rounds=20 elapsed_ms=98
+BASELINE size=512 workload=cohort matches=64 batch=0 method=scan rounds=20 elapsed_ms=15
+BASELINE size=512 workload=cohort matches=64 batch=0 method=indexed rounds=20 elapsed_ms=12
+BASELINE size=512 workload=cohort matches=64 batch=1 method=scan rounds=20 elapsed_ms=15
+BASELINE size=512 workload=cohort matches=64 batch=1 method=indexed rounds=20 elapsed_ms=13
+BASELINE size=512 workload=cohort matches=64 batch=1 method=paged rounds=20 elapsed_ms=94
+BASELINE size=512 workload=cohort matches=64 batch=2 method=indexed rounds=20 elapsed_ms=13
+BASELINE size=512 workload=cohort matches=64 batch=2 method=paged rounds=20 elapsed_ms=89
+BASELINE size=512 workload=cohort matches=64 batch=2 method=scan rounds=20 elapsed_ms=14
+BASELINE size=512 workload=cohort matches=64 batch=3 method=paged rounds=20 elapsed_ms=91
+BASELINE size=512 workload=cohort matches=64 batch=3 method=scan rounds=20 elapsed_ms=15
+BASELINE size=512 workload=cohort matches=64 batch=3 method=indexed rounds=20 elapsed_ms=12
+BASELINE size=512 workload=cohort matches=64 batch=4 method=scan rounds=20 elapsed_ms=14
+BASELINE size=512 workload=cohort matches=64 batch=4 method=indexed rounds=20 elapsed_ms=12
+BASELINE size=512 workload=cohort matches=64 batch=4 method=paged rounds=20 elapsed_ms=87
+BASELINE size=512 workload=cohort matches=64 batch=5 method=indexed rounds=20 elapsed_ms=12
+BASELINE size=512 workload=cohort matches=64 batch=5 method=paged rounds=20 elapsed_ms=85
+BASELINE size=512 workload=cohort matches=64 batch=5 method=scan rounds=20 elapsed_ms=14
+BASELINE size=576 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=109
+BASELINE size=576 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=8
+BASELINE size=576 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=576 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=7
+BASELINE size=576 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=576 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=111
+BASELINE size=576 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=576 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=112
+BASELINE size=576 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=7
+BASELINE size=576 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=98
+BASELINE size=576 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=7
+BASELINE size=576 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=576 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=7
+BASELINE size=576 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=576 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=95
+BASELINE size=576 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=576 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=93
+BASELINE size=576 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=6
+BASELINE size=576 workload=cohort matches=72 batch=0 method=paged rounds=20 elapsed_ms=90
+BASELINE size=576 workload=cohort matches=72 batch=0 method=scan rounds=20 elapsed_ms=14
+BASELINE size=576 workload=cohort matches=72 batch=0 method=indexed rounds=20 elapsed_ms=13
+BASELINE size=576 workload=cohort matches=72 batch=1 method=scan rounds=20 elapsed_ms=14
+BASELINE size=576 workload=cohort matches=72 batch=1 method=indexed rounds=20 elapsed_ms=13
+BASELINE size=576 workload=cohort matches=72 batch=1 method=paged rounds=20 elapsed_ms=96
+BASELINE size=576 workload=cohort matches=72 batch=2 method=indexed rounds=20 elapsed_ms=12
+BASELINE size=576 workload=cohort matches=72 batch=2 method=paged rounds=20 elapsed_ms=93
+BASELINE size=576 workload=cohort matches=72 batch=2 method=scan rounds=20 elapsed_ms=15
+BASELINE size=576 workload=cohort matches=72 batch=3 method=paged rounds=20 elapsed_ms=93
+BASELINE size=576 workload=cohort matches=72 batch=3 method=scan rounds=20 elapsed_ms=18
+BASELINE size=576 workload=cohort matches=72 batch=3 method=indexed rounds=20 elapsed_ms=13
+BASELINE size=576 workload=cohort matches=72 batch=4 method=scan rounds=20 elapsed_ms=15
+BASELINE size=576 workload=cohort matches=72 batch=4 method=indexed rounds=20 elapsed_ms=14
+BASELINE size=576 workload=cohort matches=72 batch=4 method=paged rounds=20 elapsed_ms=119
+BASELINE size=576 workload=cohort matches=72 batch=5 method=indexed rounds=20 elapsed_ms=15
+BASELINE size=576 workload=cohort matches=72 batch=5 method=paged rounds=20 elapsed_ms=100
+BASELINE size=576 workload=cohort matches=72 batch=5 method=scan rounds=20 elapsed_ms=16
+BASELINE size=640 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=138
+BASELINE size=640 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=9
+BASELINE size=640 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=640 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=10
+BASELINE size=640 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=640 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=161
+BASELINE size=640 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=640 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=145
+BASELINE size=640 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=9
+BASELINE size=640 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=140
+BASELINE size=640 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=9
+BASELINE size=640 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=640 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=9
+BASELINE size=640 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=640 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=128
+BASELINE size=640 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=640 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=127
+BASELINE size=640 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=8
+BASELINE size=640 workload=cohort matches=80 batch=0 method=paged rounds=20 elapsed_ms=124
+BASELINE size=640 workload=cohort matches=80 batch=0 method=scan rounds=20 elapsed_ms=19
+BASELINE size=640 workload=cohort matches=80 batch=0 method=indexed rounds=20 elapsed_ms=17
+BASELINE size=640 workload=cohort matches=80 batch=1 method=scan rounds=20 elapsed_ms=21
+BASELINE size=640 workload=cohort matches=80 batch=1 method=indexed rounds=20 elapsed_ms=18
+BASELINE size=640 workload=cohort matches=80 batch=1 method=paged rounds=20 elapsed_ms=120
+BASELINE size=640 workload=cohort matches=80 batch=2 method=indexed rounds=20 elapsed_ms=17
+BASELINE size=640 workload=cohort matches=80 batch=2 method=paged rounds=20 elapsed_ms=115
+BASELINE size=640 workload=cohort matches=80 batch=2 method=scan rounds=20 elapsed_ms=20
+BASELINE size=640 workload=cohort matches=80 batch=3 method=paged rounds=20 elapsed_ms=114
+BASELINE size=640 workload=cohort matches=80 batch=3 method=scan rounds=20 elapsed_ms=19
+BASELINE size=640 workload=cohort matches=80 batch=3 method=indexed rounds=20 elapsed_ms=16
+BASELINE size=640 workload=cohort matches=80 batch=4 method=scan rounds=20 elapsed_ms=18
+BASELINE size=640 workload=cohort matches=80 batch=4 method=indexed rounds=20 elapsed_ms=15
+BASELINE size=640 workload=cohort matches=80 batch=4 method=paged rounds=20 elapsed_ms=112
+BASELINE size=640 workload=cohort matches=80 batch=5 method=indexed rounds=20 elapsed_ms=16
+BASELINE size=640 workload=cohort matches=80 batch=5 method=paged rounds=20 elapsed_ms=116
+BASELINE size=640 workload=cohort matches=80 batch=5 method=scan rounds=20 elapsed_ms=19
+BASELINE size=704 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=130
+BASELINE size=704 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=8
+BASELINE size=704 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=704 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=8
+BASELINE size=704 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=704 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=127
+BASELINE size=704 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=704 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=125
+BASELINE size=704 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=8
+BASELINE size=704 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=126
+BASELINE size=704 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=9
+BASELINE size=704 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=704 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=7
+BASELINE size=704 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=704 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=124
+BASELINE size=704 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=704 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=122
+BASELINE size=704 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=8
+BASELINE size=704 workload=cohort matches=88 batch=0 method=paged rounds=20 elapsed_ms=117
+BASELINE size=704 workload=cohort matches=88 batch=0 method=scan rounds=20 elapsed_ms=18
+BASELINE size=704 workload=cohort matches=88 batch=0 method=indexed rounds=20 elapsed_ms=17
+BASELINE size=704 workload=cohort matches=88 batch=1 method=scan rounds=20 elapsed_ms=21
+BASELINE size=704 workload=cohort matches=88 batch=1 method=indexed rounds=20 elapsed_ms=17
+BASELINE size=704 workload=cohort matches=88 batch=1 method=paged rounds=20 elapsed_ms=130
+BASELINE size=704 workload=cohort matches=88 batch=2 method=indexed rounds=20 elapsed_ms=18
+BASELINE size=704 workload=cohort matches=88 batch=2 method=paged rounds=20 elapsed_ms=124
+BASELINE size=704 workload=cohort matches=88 batch=2 method=scan rounds=20 elapsed_ms=19
+BASELINE size=704 workload=cohort matches=88 batch=3 method=paged rounds=20 elapsed_ms=135
+BASELINE size=704 workload=cohort matches=88 batch=3 method=scan rounds=20 elapsed_ms=18
+BASELINE size=704 workload=cohort matches=88 batch=3 method=indexed rounds=20 elapsed_ms=16
+BASELINE size=704 workload=cohort matches=88 batch=4 method=scan rounds=20 elapsed_ms=18
+BASELINE size=704 workload=cohort matches=88 batch=4 method=indexed rounds=20 elapsed_ms=16
+BASELINE size=704 workload=cohort matches=88 batch=4 method=paged rounds=20 elapsed_ms=137
+BASELINE size=704 workload=cohort matches=88 batch=5 method=indexed rounds=20 elapsed_ms=20
+BASELINE size=704 workload=cohort matches=88 batch=5 method=paged rounds=20 elapsed_ms=131
+BASELINE size=704 workload=cohort matches=88 batch=5 method=scan rounds=20 elapsed_ms=22
+BASELINE size=768 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=138
+BASELINE size=768 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=8
+BASELINE size=768 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=768 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=8
+BASELINE size=768 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=768 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=129
+BASELINE size=768 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=768 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=125
+BASELINE size=768 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=8
+BASELINE size=768 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=123
+BASELINE size=768 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=7
+BASELINE size=768 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=768 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=8
+BASELINE size=768 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=768 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=132
+BASELINE size=768 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=768 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=122
+BASELINE size=768 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=7
+BASELINE size=768 workload=cohort matches=96 batch=0 method=paged rounds=20 elapsed_ms=124
+BASELINE size=768 workload=cohort matches=96 batch=0 method=scan rounds=20 elapsed_ms=19
+BASELINE size=768 workload=cohort matches=96 batch=0 method=indexed rounds=20 elapsed_ms=22
+BASELINE size=768 workload=cohort matches=96 batch=1 method=scan rounds=20 elapsed_ms=19
+BASELINE size=768 workload=cohort matches=96 batch=1 method=indexed rounds=20 elapsed_ms=17
+BASELINE size=768 workload=cohort matches=96 batch=1 method=paged rounds=20 elapsed_ms=122
+BASELINE size=768 workload=cohort matches=96 batch=2 method=indexed rounds=20 elapsed_ms=17
+BASELINE size=768 workload=cohort matches=96 batch=2 method=paged rounds=20 elapsed_ms=126
+BASELINE size=768 workload=cohort matches=96 batch=2 method=scan rounds=20 elapsed_ms=20
+BASELINE size=768 workload=cohort matches=96 batch=3 method=paged rounds=20 elapsed_ms=121
+BASELINE size=768 workload=cohort matches=96 batch=3 method=scan rounds=20 elapsed_ms=20
+BASELINE size=768 workload=cohort matches=96 batch=3 method=indexed rounds=20 elapsed_ms=16
+BASELINE size=768 workload=cohort matches=96 batch=4 method=scan rounds=20 elapsed_ms=20
+BASELINE size=768 workload=cohort matches=96 batch=4 method=indexed rounds=20 elapsed_ms=17
+BASELINE size=768 workload=cohort matches=96 batch=4 method=paged rounds=20 elapsed_ms=134
+BASELINE size=768 workload=cohort matches=96 batch=5 method=indexed rounds=20 elapsed_ms=18
+BASELINE size=768 workload=cohort matches=96 batch=5 method=paged rounds=20 elapsed_ms=129
+BASELINE size=768 workload=cohort matches=96 batch=5 method=scan rounds=20 elapsed_ms=20
+BASELINE size=832 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=135
+BASELINE size=832 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=8
+BASELINE size=832 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=832 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=8
+BASELINE size=832 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=832 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=134
+BASELINE size=832 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=832 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=132
+BASELINE size=832 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=7
+BASELINE size=832 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=128
+BASELINE size=832 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=8
+BASELINE size=832 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=832 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=10
+BASELINE size=832 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=832 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=131
+BASELINE size=832 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=832 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=123
+BASELINE size=832 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=7
+BASELINE size=832 workload=cohort matches=104 batch=0 method=paged rounds=20 elapsed_ms=127
+BASELINE size=832 workload=cohort matches=104 batch=0 method=scan rounds=20 elapsed_ms=19
+BASELINE size=832 workload=cohort matches=104 batch=0 method=indexed rounds=20 elapsed_ms=17
+BASELINE size=832 workload=cohort matches=104 batch=1 method=scan rounds=20 elapsed_ms=22
+BASELINE size=832 workload=cohort matches=104 batch=1 method=indexed rounds=20 elapsed_ms=17
+BASELINE size=832 workload=cohort matches=104 batch=1 method=paged rounds=20 elapsed_ms=131
+BASELINE size=832 workload=cohort matches=104 batch=2 method=indexed rounds=20 elapsed_ms=17
+BASELINE size=832 workload=cohort matches=104 batch=2 method=paged rounds=20 elapsed_ms=138
+BASELINE size=832 workload=cohort matches=104 batch=2 method=scan rounds=20 elapsed_ms=21
+BASELINE size=832 workload=cohort matches=104 batch=3 method=paged rounds=20 elapsed_ms=144
+BASELINE size=832 workload=cohort matches=104 batch=3 method=scan rounds=20 elapsed_ms=24
+BASELINE size=832 workload=cohort matches=104 batch=3 method=indexed rounds=20 elapsed_ms=21
+BASELINE size=832 workload=cohort matches=104 batch=4 method=scan rounds=20 elapsed_ms=23
+BASELINE size=832 workload=cohort matches=104 batch=4 method=indexed rounds=20 elapsed_ms=19
+BASELINE size=832 workload=cohort matches=104 batch=4 method=paged rounds=20 elapsed_ms=145
+BASELINE size=832 workload=cohort matches=104 batch=5 method=indexed rounds=20 elapsed_ms=19
+BASELINE size=832 workload=cohort matches=104 batch=5 method=paged rounds=20 elapsed_ms=144
+BASELINE size=832 workload=cohort matches=104 batch=5 method=scan rounds=20 elapsed_ms=21
+BASELINE size=896 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=190
+BASELINE size=896 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=11
+BASELINE size=896 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=896 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=11
+BASELINE size=896 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=896 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=180
+BASELINE size=896 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=896 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=228
+BASELINE size=896 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=10
+BASELINE size=896 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=172
+BASELINE size=896 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=10
+BASELINE size=896 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=896 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=11
+BASELINE size=896 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=896 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=169
+BASELINE size=896 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=896 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=162
+BASELINE size=896 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=14
+BASELINE size=896 workload=cohort matches=112 batch=0 method=paged rounds=20 elapsed_ms=167
+BASELINE size=896 workload=cohort matches=112 batch=0 method=scan rounds=20 elapsed_ms=23
+BASELINE size=896 workload=cohort matches=112 batch=0 method=indexed rounds=20 elapsed_ms=20
+BASELINE size=896 workload=cohort matches=112 batch=1 method=scan rounds=20 elapsed_ms=25
+BASELINE size=896 workload=cohort matches=112 batch=1 method=indexed rounds=20 elapsed_ms=21
+BASELINE size=896 workload=cohort matches=112 batch=1 method=paged rounds=20 elapsed_ms=161
+BASELINE size=896 workload=cohort matches=112 batch=2 method=indexed rounds=20 elapsed_ms=20
+BASELINE size=896 workload=cohort matches=112 batch=2 method=paged rounds=20 elapsed_ms=159
+BASELINE size=896 workload=cohort matches=112 batch=2 method=scan rounds=20 elapsed_ms=22
+BASELINE size=896 workload=cohort matches=112 batch=3 method=paged rounds=20 elapsed_ms=155
+BASELINE size=896 workload=cohort matches=112 batch=3 method=scan rounds=20 elapsed_ms=22
+BASELINE size=896 workload=cohort matches=112 batch=3 method=indexed rounds=20 elapsed_ms=19
+BASELINE size=896 workload=cohort matches=112 batch=4 method=scan rounds=20 elapsed_ms=22
+BASELINE size=896 workload=cohort matches=112 batch=4 method=indexed rounds=20 elapsed_ms=20
+BASELINE size=896 workload=cohort matches=112 batch=4 method=paged rounds=20 elapsed_ms=154
+BASELINE size=896 workload=cohort matches=112 batch=5 method=indexed rounds=20 elapsed_ms=21
+BASELINE size=896 workload=cohort matches=112 batch=5 method=paged rounds=20 elapsed_ms=148
+BASELINE size=896 workload=cohort matches=112 batch=5 method=scan rounds=20 elapsed_ms=22
+BASELINE size=960 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=173
+BASELINE size=960 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=11
+BASELINE size=960 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=960 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=10
+BASELINE size=960 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=960 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=163
+BASELINE size=960 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=960 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=174
+BASELINE size=960 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=9
+BASELINE size=960 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=166
+BASELINE size=960 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=9
+BASELINE size=960 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=960 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=9
+BASELINE size=960 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=960 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=171
+BASELINE size=960 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=960 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=185
+BASELINE size=960 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=10
+BASELINE size=960 workload=cohort matches=120 batch=0 method=paged rounds=20 elapsed_ms=184
+BASELINE size=960 workload=cohort matches=120 batch=0 method=scan rounds=20 elapsed_ms=26
+BASELINE size=960 workload=cohort matches=120 batch=0 method=indexed rounds=20 elapsed_ms=23
+BASELINE size=960 workload=cohort matches=120 batch=1 method=scan rounds=20 elapsed_ms=27
+BASELINE size=960 workload=cohort matches=120 batch=1 method=indexed rounds=20 elapsed_ms=23
+BASELINE size=960 workload=cohort matches=120 batch=1 method=paged rounds=20 elapsed_ms=190
+BASELINE size=960 workload=cohort matches=120 batch=2 method=indexed rounds=20 elapsed_ms=23
+BASELINE size=960 workload=cohort matches=120 batch=2 method=paged rounds=20 elapsed_ms=183
+BASELINE size=960 workload=cohort matches=120 batch=2 method=scan rounds=20 elapsed_ms=26
+BASELINE size=960 workload=cohort matches=120 batch=3 method=paged rounds=20 elapsed_ms=193
+BASELINE size=960 workload=cohort matches=120 batch=3 method=scan rounds=20 elapsed_ms=28
+BASELINE size=960 workload=cohort matches=120 batch=3 method=indexed rounds=20 elapsed_ms=24
+BASELINE size=960 workload=cohort matches=120 batch=4 method=scan rounds=20 elapsed_ms=28
+BASELINE size=960 workload=cohort matches=120 batch=4 method=indexed rounds=20 elapsed_ms=24
+BASELINE size=960 workload=cohort matches=120 batch=4 method=paged rounds=20 elapsed_ms=191
+BASELINE size=960 workload=cohort matches=120 batch=5 method=indexed rounds=20 elapsed_ms=25
+BASELINE size=960 workload=cohort matches=120 batch=5 method=paged rounds=20 elapsed_ms=188
+BASELINE size=960 workload=cohort matches=120 batch=5 method=scan rounds=20 elapsed_ms=27
+BASELINE size=1024 workload=single matches=1 batch=0 method=paged rounds=20 elapsed_ms=245
+BASELINE size=1024 workload=single matches=1 batch=0 method=scan rounds=20 elapsed_ms=13
+BASELINE size=1024 workload=single matches=1 batch=0 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=1024 workload=single matches=1 batch=1 method=scan rounds=20 elapsed_ms=13
+BASELINE size=1024 workload=single matches=1 batch=1 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=1024 workload=single matches=1 batch=1 method=paged rounds=20 elapsed_ms=236
+BASELINE size=1024 workload=single matches=1 batch=2 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=1024 workload=single matches=1 batch=2 method=paged rounds=20 elapsed_ms=260
+BASELINE size=1024 workload=single matches=1 batch=2 method=scan rounds=20 elapsed_ms=13
+BASELINE size=1024 workload=single matches=1 batch=3 method=paged rounds=20 elapsed_ms=217
+BASELINE size=1024 workload=single matches=1 batch=3 method=scan rounds=20 elapsed_ms=13
+BASELINE size=1024 workload=single matches=1 batch=3 method=indexed rounds=20 elapsed_ms=2
+BASELINE size=1024 workload=single matches=1 batch=4 method=scan rounds=20 elapsed_ms=11
+BASELINE size=1024 workload=single matches=1 batch=4 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=1024 workload=single matches=1 batch=4 method=paged rounds=20 elapsed_ms=200
+BASELINE size=1024 workload=single matches=1 batch=5 method=indexed rounds=20 elapsed_ms=1
+BASELINE size=1024 workload=single matches=1 batch=5 method=paged rounds=20 elapsed_ms=192
+BASELINE size=1024 workload=single matches=1 batch=5 method=scan rounds=20 elapsed_ms=11
+BASELINE size=1024 workload=cohort matches=128 batch=0 method=paged rounds=20 elapsed_ms=194
+BASELINE size=1024 workload=cohort matches=128 batch=0 method=scan rounds=20 elapsed_ms=33
+BASELINE size=1024 workload=cohort matches=128 batch=0 method=indexed rounds=20 elapsed_ms=26
+BASELINE size=1024 workload=cohort matches=128 batch=1 method=scan rounds=20 elapsed_ms=26
+BASELINE size=1024 workload=cohort matches=128 batch=1 method=indexed rounds=20 elapsed_ms=24
+BASELINE size=1024 workload=cohort matches=128 batch=1 method=paged rounds=20 elapsed_ms=188
+BASELINE size=1024 workload=cohort matches=128 batch=2 method=indexed rounds=20 elapsed_ms=23
+BASELINE size=1024 workload=cohort matches=128 batch=2 method=paged rounds=20 elapsed_ms=188
+BASELINE size=1024 workload=cohort matches=128 batch=2 method=scan rounds=20 elapsed_ms=29
+BASELINE size=1024 workload=cohort matches=128 batch=3 method=paged rounds=20 elapsed_ms=188
+BASELINE size=1024 workload=cohort matches=128 batch=3 method=scan rounds=20 elapsed_ms=27
+BASELINE size=1024 workload=cohort matches=128 batch=3 method=indexed rounds=20 elapsed_ms=25
+BASELINE size=1024 workload=cohort matches=128 batch=4 method=scan rounds=20 elapsed_ms=28
+BASELINE size=1024 workload=cohort matches=128 batch=4 method=indexed rounds=20 elapsed_ms=30
+BASELINE size=1024 workload=cohort matches=128 batch=4 method=paged rounds=20 elapsed_ms=226
+BASELINE size=1024 workload=cohort matches=128 batch=5 method=indexed rounds=20 elapsed_ms=28
+BASELINE size=1024 workload=cohort matches=128 batch=5 method=paged rounds=20 elapsed_ms=218
+BASELINE size=1024 workload=cohort matches=128 batch=5 method=scan rounds=20 elapsed_ms=30
+agent_demo pid=4 exit=0 domain_release=0

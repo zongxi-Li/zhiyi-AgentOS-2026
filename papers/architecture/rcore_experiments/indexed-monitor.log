@@ -1,0 +1,1068 @@
+make: Entering directory '/tmp/zhiyi-baseline-src-MN0Uli/os'
+[0;32mQEMU version is 7.0.0(>=7), OK![0m
+[rustsbi] RustSBI version 0.3.1, adapting to RISC-V SBI v1.0.0
+.______       __    __      _______.___________.  _______..______   __
+|   _  \     |  |  |  |    /       |           | /       ||   _  \ |  |
+|  |_)  |    |  |  |  |   |   (----`---|  |----`|   (----`|  |_)  ||  |
+|      /     |  |  |  |    \   \       |  |      \   \    |   _  < |  |
+|  |\  \----.|  `--'  |.----)   |      |  |  .----)   |   |  |_)  ||  |
+| _| `._____| \______/ |_______/       |__|  |_______/    |______/ |__|
+[rustsbi] Implementation     : RustSBI-QEMU Version 0.2.0-alpha.2
+[rustsbi] Platform Name      : riscv-virtio,qemu
+[rustsbi] Platform SMP       : 1
+[rustsbi] Platform Memory    : 0x80000000..0x88000000
+[rustsbi] Boot HART          : 0
+[rustsbi] Device Tree Region : 0x87000000..0x87000ef2
+[rustsbi] Firmware Address   : 0x80000000
+[rustsbi] Supervisor Address : 0x80200000
+[rustsbi] pmp01: 0x00000000..0x80000000 (-wr)
+[rustsbi] pmp02: 0x80000000..0x80200000 (---)
+[rustsbi] pmp03: 0x80200000..0x88000000 (xwr)
+[rustsbi] pmp04: 0x88000000..0x00000000 (-wr)
+[34m[ INFO] CLOCK_FREQ from device tree: 10000000[0m
+[34m[ INFO] KERN: init gpu[0m
+[34m[ INFO] Device features EDID | NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] Config: Config { events_read: ReadOnly(Volatile(0)), num_scanouts: Volatile(1) }[0m
+[34m[ INFO] => RespDisplayInfo { header: CtrlHeader { hdr_type: OkDisplayInfo, flags: 0, fence_id: 0, ctx_id: 0, _padding: 0 }, rect: Rect { x: 0, y: 0, width: 1280, height: 800 }, enabled: 1, flags: 0 }[0m
+[34m[ INFO] KERN: init keyboard[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init mouse[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init trap[0m
+/**** APPS ****
+[34m[ INFO] device features: SEG_MAX | GEOMETRY | BLK_SIZE | SCSI | FLUSH | TOPOLOGY | CONFIG_WCE | DISCARD | WRITE_ZEROES | NOTIFY_ON_EMPTY | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] config: BlkConfig { capacity: Volatile(65536), size_max: Volatile(0), seg_max: Volatile(254), cylinders: Volatile(65), heads: Volatile(16), sectors: Volatile(63), blk_size: Volatile(512), physical_block_exp: Volatile(0), alignment_offset: Volatile(0), min_io_size: Volatile(0), opt_io_size: Volatile(0) }[0m
+[34m[ INFO] found a block device of size 32768KB[0m
+huge_write_mt
+filetest_simple
+adder_mutex_blocking
+gui_tri
+adder_simple_spin
+agent_worker
+adder_mutex_spin
+until_timeout
+gui_shape
+stackless_coroutine
+cat
+stack_overflow
+sleep
+tcp_simplehttp
+forktest
+priv_inst
+mpsc_sem
+agent_acceptance
+adder_atomic
+infloop
+huge_write
+peterson
+inputdev_event
+user_shell
+priv_csr
+condsync_condvar
+threads
+threads_arg
+agent_file_worker
+gui_move
+sleep_simple
+agent_demo
+random_num
+oscode_bridge
+sync_sem
+adder_peterson_spin
+barrier_condvar
+udp
+adder
+agent_scenario
+store_fault
+context_smoke
+yield
+count_lines
+condsync_sem
+forktree
+forktest2
+usertests
+gui_snake
+matrix
+pipe_large_test
+hello_world
+agent_smoke
+initproc
+forktest_simple
+adder_peterson_yield
+eisenberg
+adder_simple_yield
+agent_loop_monitor
+barrier_fail
+pipetest
+stackful_coroutine
+phil_din_mutex
+fantastic_text
+cmdline_args
+run_pipe_test
+exit
+race_adder_arg
+cap_smoke
+**************/
+Rust user shell
+>> agent_demo monitor
+CONC_WRITE n=1 trial=0 method=poll50 worker=0 written=1495
+CONC n=1 trial=0 method=poll50 worker=0 detected=1550 dispatches=20 empty_polls=19
+NOISE n=1 trial=0 still_waiting=1
+CONC_WRITE n=1 trial=0 method=event worker=0 written=2610
+CONC n=1 trial=0 method=event worker=0 detected=2616 dispatches=1 empty_polls=0
+NOISE n=1 trial=1 still_waiting=1
+CONC_WRITE n=1 trial=1 method=event worker=0 written=3709
+CONC n=1 trial=1 method=event worker=0 detected=3719 dispatches=1 empty_polls=0
+CONC_WRITE n=1 trial=1 method=poll50 worker=0 written=4836
+CONC n=1 trial=1 method=poll50 worker=0 detected=4849 dispatches=20 empty_polls=19
+CONC_WRITE n=1 trial=2 method=poll50 worker=0 written=5916
+CONC n=1 trial=2 method=poll50 worker=0 detected=5923 dispatches=19 empty_polls=18
+NOISE n=1 trial=2 still_waiting=1
+CONC_WRITE n=1 trial=2 method=event worker=0 written=7010
+CONC n=1 trial=2 method=event worker=0 detected=7019 dispatches=1 empty_polls=0
+NOISE n=1 trial=3 still_waiting=1
+CONC_WRITE n=1 trial=3 method=event worker=0 written=8119
+CONC n=1 trial=3 method=event worker=0 detected=8128 dispatches=1 empty_polls=0
+CONC_WRITE n=1 trial=3 method=poll50 worker=0 written=9230
+CONC n=1 trial=3 method=poll50 worker=0 detected=9240 dispatches=20 empty_polls=19
+CONC_WRITE n=1 trial=4 method=poll50 worker=0 written=10308
+CONC n=1 trial=4 method=poll50 worker=0 detected=10351 dispatches=20 empty_polls=19
+NOISE n=1 trial=4 still_waiting=1
+CONC_WRITE n=1 trial=4 method=event worker=0 written=11433
+CONC n=1 trial=4 method=event worker=0 detected=11440 dispatches=1 empty_polls=0
+NOISE n=1 trial=5 still_waiting=1
+CONC_WRITE n=1 trial=5 method=event worker=0 written=12535
+CONC n=1 trial=5 method=event worker=0 detected=12544 dispatches=1 empty_polls=0
+CONC_WRITE n=1 trial=5 method=poll50 worker=0 written=13640
+CONC n=1 trial=5 method=poll50 worker=0 detected=13651 dispatches=20 empty_polls=19
+CONC_WRITE n=1 trial=6 method=poll50 worker=0 written=14715
+CONC n=1 trial=6 method=poll50 worker=0 detected=14757 dispatches=20 empty_polls=19
+NOISE n=1 trial=6 still_waiting=1
+CONC_WRITE n=1 trial=6 method=event worker=0 written=15816
+CONC n=1 trial=6 method=event worker=0 detected=15823 dispatches=1 empty_polls=0
+NOISE n=1 trial=7 still_waiting=1
+CONC_WRITE n=1 trial=7 method=event worker=0 written=16948
+CONC n=1 trial=7 method=event worker=0 detected=16953 dispatches=1 empty_polls=0
+CONC_WRITE n=1 trial=7 method=poll50 worker=0 written=18055
+CONC n=1 trial=7 method=poll50 worker=0 detected=18066 dispatches=20 empty_polls=19
+CONC_WRITE n=4 trial=0 method=poll50 worker=0 written=19141
+CONC_WRITE n=4 trial=0 method=poll50 worker=1 written=19147
+CONC_WRITE n=4 trial=0 method=poll50 worker=2 written=19153
+CONC_WRITE n=4 trial=0 method=poll50 worker=3 written=19158
+CONC n=4 trial=0 method=poll50 worker=3 detected=19162 dispatches=19 empty_polls=18
+CONC n=4 trial=0 method=poll50 worker=2 detected=19163 dispatches=19 empty_polls=18
+CONC n=4 trial=0 method=poll50 worker=0 detected=19164 dispatches=20 empty_polls=18
+CONC n=4 trial=0 method=poll50 worker=1 detected=19165 dispatches=19 empty_polls=18
+NOISE n=4 trial=0 still_waiting=4
+CONC_WRITE n=4 trial=0 method=event worker=0 written=20260
+CONC_WRITE n=4 trial=0 method=event worker=1 written=20270
+CONC_WRITE n=4 trial=0 method=event worker=2 written=20276
+CONC_WRITE n=4 trial=0 method=event worker=3 written=20281
+CONC n=4 trial=0 method=event worker=0 detected=20286 dispatches=1 empty_polls=0
+CONC n=4 trial=0 method=event worker=1 detected=20287 dispatches=2 empty_polls=0
+CONC n=4 trial=0 method=event worker=2 detected=20288 dispatches=1 empty_polls=0
+CONC n=4 trial=0 method=event worker=3 detected=20289 dispatches=1 empty_polls=0
+NOISE n=4 trial=1 still_waiting=4
+CONC_WRITE n=4 trial=1 method=event worker=0 written=21411
+CONC_WRITE n=4 trial=1 method=event worker=1 written=21417
+CONC_WRITE n=4 trial=1 method=event worker=2 written=21422
+CONC_WRITE n=4 trial=1 method=event worker=3 written=21427
+CONC n=4 trial=1 method=event worker=0 detected=21433 dispatches=1 empty_polls=0
+CONC n=4 trial=1 method=event worker=1 detected=21434 dispatches=1 empty_polls=0
+CONC n=4 trial=1 method=event worker=2 detected=21435 dispatches=1 empty_polls=0
+CONC n=4 trial=1 method=event worker=3 detected=21436 dispatches=1 empty_polls=0
+CONC_WRITE n=4 trial=1 method=poll50 worker=0 written=22539
+CONC_WRITE n=4 trial=1 method=poll50 worker=1 written=22546
+CONC_WRITE n=4 trial=1 method=poll50 worker=2 written=22550
+CONC_WRITE n=4 trial=1 method=poll50 worker=3 written=22553
+CONC n=4 trial=1 method=poll50 worker=2 detected=22559 dispatches=20 empty_polls=19
+CONC n=4 trial=1 method=poll50 worker=0 detected=22561 dispatches=20 empty_polls=19
+CONC n=4 trial=1 method=poll50 worker=1 detected=22562 dispatches=20 empty_polls=19
+CONC n=4 trial=1 method=poll50 worker=3 detected=22563 dispatches=20 empty_polls=19
+CONC_WRITE n=4 trial=2 method=poll50 worker=0 written=23644
+CONC_WRITE n=4 trial=2 method=poll50 worker=1 written=23651
+CONC_WRITE n=4 trial=2 method=poll50 worker=2 written=23657
+CONC_WRITE n=4 trial=2 method=poll50 worker=3 written=23661
+CONC n=4 trial=2 method=poll50 worker=1 detected=23685 dispatches=20 empty_polls=19
+CONC n=4 trial=2 method=poll50 worker=2 detected=23686 dispatches=20 empty_polls=19
+CONC n=4 trial=2 method=poll50 worker=0 detected=23687 dispatches=20 empty_polls=19
+CONC n=4 trial=2 method=poll50 worker=3 detected=23688 dispatches=20 empty_polls=19
+NOISE n=4 trial=2 still_waiting=4
+CONC_WRITE n=4 trial=2 method=event worker=0 written=24776
+CONC_WRITE n=4 trial=2 method=event worker=1 written=24783
+CONC_WRITE n=4 trial=2 method=event worker=2 written=24789
+CONC_WRITE n=4 trial=2 method=event worker=3 written=24793
+CONC n=4 trial=2 method=event worker=0 detected=24798 dispatches=1 empty_polls=0
+CONC n=4 trial=2 method=event worker=1 detected=24799 dispatches=1 empty_polls=0
+CONC n=4 trial=2 method=event worker=2 detected=24799 dispatches=1 empty_polls=0
+CONC n=4 trial=2 method=event worker=3 detected=24800 dispatches=1 empty_polls=0
+NOISE n=4 trial=3 still_waiting=4
+CONC_WRITE n=4 trial=3 method=event worker=0 written=25916
+CONC_WRITE n=4 trial=3 method=event worker=1 written=25922
+CONC_WRITE n=4 trial=3 method=event worker=2 written=25927
+CONC_WRITE n=4 trial=3 method=event worker=3 written=25931
+CONC n=4 trial=3 method=event worker=1 detected=25937 dispatches=1 empty_polls=0
+CONC n=4 trial=3 method=event worker=2 detected=25938 dispatches=1 empty_polls=0
+CONC n=4 trial=3 method=event worker=3 detected=25939 dispatches=1 empty_polls=0
+CONC n=4 trial=3 method=event worker=0 detected=25936 dispatches=1 empty_polls=0
+CONC_WRITE n=4 trial=3 method=poll50 worker=0 written=27049
+CONC_WRITE n=4 trial=3 method=poll50 worker=1 written=27054
+CONC_WRITE n=4 trial=3 method=poll50 worker=2 written=27058
+CONC_WRITE n=4 trial=3 method=poll50 worker=3 written=27063
+CONC n=4 trial=3 method=poll50 worker=3 detected=27068 dispatches=20 empty_polls=19
+CONC n=4 trial=3 method=poll50 worker=1 detected=27069 dispatches=20 empty_polls=19
+CONC n=4 trial=3 method=poll50 worker=2 detected=27070 dispatches=20 empty_polls=19
+CONC n=4 trial=3 method=poll50 worker=0 detected=27071 dispatches=20 empty_polls=19
+CONC_WRITE n=4 trial=4 method=poll50 worker=0 written=28151
+CONC_WRITE n=4 trial=4 method=poll50 worker=1 written=28156
+CONC_WRITE n=4 trial=4 method=poll50 worker=2 written=28160
+CONC_WRITE n=4 trial=4 method=poll50 worker=3 written=28165
+CONC n=4 trial=4 method=poll50 worker=2 detected=28193 dispatches=20 empty_polls=19
+CONC n=4 trial=4 method=poll50 worker=0 detected=28194 dispatches=20 empty_polls=19
+CONC n=4 trial=4 method=poll50 worker=3 detected=28195 dispatches=20 empty_polls=19
+CONC n=4 trial=4 method=poll50 worker=1 detected=28196 dispatches=20 empty_polls=19
+NOISE n=4 trial=4 still_waiting=4
+CONC_WRITE n=4 trial=4 method=event worker=0 written=29298
+CONC_WRITE n=4 trial=4 method=event worker=1 written=29306
+CONC_WRITE n=4 trial=4 method=event worker=2 written=29310
+CONC_WRITE n=4 trial=4 method=event worker=3 written=29316
+CONC n=4 trial=4 method=event worker=0 detected=29320 dispatches=1 empty_polls=0
+CONC n=4 trial=4 method=event worker=1 detected=29321 dispatches=1 empty_polls=0
+CONC n=4 trial=4 method=event worker=2 detected=29322 dispatches=1 empty_polls=0
+CONC n=4 trial=4 method=event worker=3 detected=29323 dispatches=1 empty_polls=0
+NOISE n=4 trial=5 still_waiting=4
+CONC_WRITE n=4 trial=5 method=event worker=0 written=30457
+CONC_WRITE n=4 trial=5 method=event worker=1 written=30462
+CONC_WRITE n=4 trial=5 method=event worker=2 written=30469
+CONC_WRITE n=4 trial=5 method=event worker=3 written=30474
+CONC n=4 trial=5 method=event worker=0 detected=30478 dispatches=1 empty_polls=0
+CONC n=4 trial=5 method=event worker=1 detected=30479 dispatches=1 empty_polls=0
+CONC n=4 trial=5 method=event worker=2 detected=30480 dispatches=1 empty_polls=0
+CONC n=4 trial=5 method=event worker=3 detected=30481 dispatches=1 empty_polls=0
+CONC_WRITE n=4 trial=5 method=poll50 worker=0 written=31593
+CONC_WRITE n=4 trial=5 method=poll50 worker=1 written=31600
+CONC_WRITE n=4 trial=5 method=poll50 worker=2 written=31605
+CONC n=4 trial=5 method=poll50 worker=1 detected=31613 dispatches=20 empty_polls=19
+CONC n=4 trial=5 method=poll50 worker=2 detected=31615 dispatches=20 empty_polls=19
+CONC n=4 trial=5 method=poll50 worker=3 detected=31616 dispatches=20 empty_polls=19
+CONC n=4 trial=5 method=poll50 worker=0 detected=31617 dispatches=20 empty_polls=19
+CONC_WRITE n=4 trial=5 method=poll50 worker=3 written=31610
+CONC_WRITE n=4 trial=6 method=poll50 worker=0 written=32698
+CONC_WRITE n=4 trial=6 method=poll50 worker=1 written=32704
+CONC_WRITE n=4 trial=6 method=poll50 worker=2 written=32709
+CONC_WRITE n=4 trial=6 method=poll50 worker=3 written=32714
+CONC n=4 trial=6 method=poll50 worker=0 detected=32741 dispatches=20 empty_polls=19
+CONC n=4 trial=6 method=poll50 worker=1 detected=32742 dispatches=20 empty_polls=19
+CONC n=4 trial=6 method=poll50 worker=2 detected=32743 dispatches=20 empty_polls=19
+CONC n=4 trial=6 method=poll50 worker=3 detected=32744 dispatches=20 empty_polls=19
+NOISE n=4 trial=6 still_waiting=4
+CONC_WRITE n=4 trial=6 method=event worker=0 written=33841
+CONC_WRITE n=4 trial=6 method=event worker=1 written=33847
+CONC_WRITE n=4 trial=6 method=event worker=2 written=33852
+CONC_WRITE n=4 trial=6 method=event worker=3 written=33864
+CONC n=4 trial=6 method=event worker=0 detected=33869 dispatches=1 empty_polls=0
+CONC n=4 trial=6 method=event worker=1 detected=33870 dispatches=2 empty_polls=0
+CONC n=4 trial=6 method=event worker=3 detected=33872 dispatches=1 empty_polls=0
+CONC n=4 trial=6 method=event worker=2 detected=33872 dispatches=1 empty_polls=0
+NOISE n=4 trial=7 still_waiting=4
+CONC_WRITE n=4 trial=7 method=event worker=0 written=35040
+CONC_WRITE n=4 trial=7 method=event worker=1 written=35054
+CONC_WRITE n=4 trial=7 method=event worker=2 written=35078
+CONC_WRITE n=4 trial=7 method=event worker=3 written=35094
+CONC n=4 trial=7 method=event worker=0 detected=35117 dispatches=1 empty_polls=0
+CONC n=4 trial=7 method=event worker=1 detected=35118 dispatches=1 empty_polls=0
+CONC n=4 trial=7 method=event worker=2 detected=35120 dispatches=1 empty_polls=0
+CONC n=4 trial=7 method=event worker=3 detected=35121 dispatches=1 empty_polls=0
+CONC_WRITE n=4 trial=7 method=poll50 worker=0 written=36287
+CONC_WRITE n=4 trial=7 method=poll50 worker=1 written=36307
+CONC_WRITE n=4 trial=7 method=poll50 worker=2 written=36327
+CONC_WRITE n=4 trial=7 method=poll50 worker=3 written=36349
+CONC n=4 trial=7 method=poll50 worker=0 detected=36360 dispatches=21 empty_polls=20
+CONC n=4 trial=7 method=poll50 worker=1 detected=36363 dispatches=21 empty_polls=20
+CONC n=4 trial=7 method=poll50 worker=2 detected=36366 dispatches=21 empty_polls=20
+CONC n=4 trial=7 method=poll50 worker=3 detected=36369 dispatches=21 empty_polls=20
+CONC_WRITE n=8 trial=0 method=poll50 worker=0 written=37616
+CONC_WRITE n=8 trial=0 method=poll50 worker=1 written=37622
+CONC_WRITE n=8 trial=0 method=poll50 worker=2 written=37627
+CONC_WRITE n=8 trial=0 method=poll50 worker=3 written=37632
+CONC_WRITE n=8 trial=0 method=poll50 worker=4 written=37638
+CONC_WRITE n=8 trial=0 method=poll50 worker=5 written=37646
+CONC_WRITE n=8 trial=0 method=poll50 worker=6 written=37652
+CONC_WRITE n=8 trial=0 method=poll50 worker=7 written=37657
+CONC n=8 trial=0 method=poll50 worker=0 detected=37663 dispatches=20 empty_polls=19
+CONC n=8 trial=0 method=poll50 worker=1 detected=37665 dispatches=20 empty_polls=19
+CONC n=8 trial=0 method=poll50 worker=2 detected=37668 dispatches=20 empty_polls=19
+CONC n=8 trial=0 method=poll50 worker=3 detected=37670 dispatches=20 empty_polls=19
+CONC n=8 trial=0 method=poll50 worker=6 detected=37671 dispatches=20 empty_polls=19
+CONC n=8 trial=0 method=poll50 worker=7 detected=37672 dispatches=20 empty_polls=19
+CONC n=8 trial=0 method=poll50 worker=5 detected=37674 dispatches=21 empty_polls=19
+CONC n=8 trial=0 method=poll50 worker=4 detected=37667 dispatches=20 empty_polls=19
+NOISE n=8 trial=0 still_waiting=8
+CONC_WRITE n=8 trial=0 method=event worker=0 written=38788
+CONC_WRITE n=8 trial=0 method=event worker=1 written=38799
+CONC_WRITE n=8 trial=0 method=event worker=2 written=38806
+CONC_WRITE n=8 trial=0 method=event worker=3 written=38811
+CONC_WRITE n=8 trial=0 method=event worker=4 written=38815
+CONC_WRITE n=8 trial=0 method=event worker=5 written=38821
+CONC_WRITE n=8 trial=0 method=event worker=6 written=38827
+CONC_WRITE n=8 trial=0 method=event worker=7 written=38832
+CONC n=8 trial=0 method=event worker=0 detected=38840 dispatches=1 empty_polls=0
+CONC n=8 trial=0 method=event worker=1 detected=38841 dispatches=1 empty_polls=0
+CONC n=8 trial=0 method=event worker=2 detected=38842 dispatches=1 empty_polls=0
+CONC n=8 trial=0 method=event worker=3 detected=38843 dispatches=1 empty_polls=0
+CONC n=8 trial=0 method=event worker=4 detected=38844 dispatches=1 empty_polls=0
+CONC n=8 trial=0 method=event worker=5 detected=38845 dispatches=1 empty_polls=0
+CONC n=8 trial=0 method=event worker=6 detected=38846 dispatches=1 empty_polls=0
+CONC n=8 trial=0 method=event worker=7 detected=38848 dispatches=1 empty_polls=0
+NOISE n=8 trial=1 still_waiting=8
+CONC_WRITE n=8 trial=1 method=event worker=0 written=40009
+CONC_WRITE n=8 trial=1 method=event worker=1 written=40015
+CONC_WRITE n=8 trial=1 method=event worker=2 written=40018
+CONC_WRITE n=8 trial=1 method=event worker=3 written=40023
+CONC_WRITE n=8 trial=1 method=event worker=4 written=40029
+CONC_WRITE n=8 trial=1 method=event worker=5 written=40033
+CONC_WRITE n=8 trial=1 method=event worker=6 written=40038
+CONC_WRITE n=8 trial=1 method=event worker=7 written=40042
+CONC n=8 trial=1 method=event worker=0 detected=40047 dispatches=1 empty_polls=0
+CONC n=8 trial=1 method=event worker=1 detected=40048 dispatches=1 empty_polls=0
+CONC n=8 trial=1 method=event worker=3 detected=40050 dispatches=1 empty_polls=0
+CONC n=8 trial=1 method=event worker=4 detected=40051 dispatches=1 empty_polls=0
+CONC n=8 trial=1 method=event worker=5 detected=40052 dispatches=1 empty_polls=0
+CONC n=8 trial=1 method=event worker=6 detected=40053 dispatches=1 empty_polls=0
+CONC n=8 trial=1 method=event worker=7 detected=40054 dispatches=1 empty_polls=0
+CONC n=8 trial=1 method=event worker=2 detected=40049 dispatches=1 empty_polls=0
+CONC_WRITE n=8 trial=1 method=poll50 worker=0 written=41199
+CONC_WRITE n=8 trial=1 method=poll50 worker=1 written=41204
+CONC_WRITE n=8 trial=1 method=poll50 worker=2 written=41209
+CONC_WRITE n=8 trial=1 method=poll50 worker=3 written=41214
+CONC_WRITE n=8 trial=1 method=poll50 worker=4 written=41220
+CONC_WRITE n=8 trial=1 method=poll50 worker=5 written=41224
+CONC_WRITE n=8 trial=1 method=poll50 worker=6 written=41231
+CONC_WRITE n=8 trial=1 method=poll50 worker=7 written=41235
+CONC n=8 trial=1 method=poll50 worker=0 detected=41242 dispatches=21 empty_polls=20
+CONC n=8 trial=1 method=poll50 worker=4 detected=41243 dispatches=21 empty_polls=20
+CONC n=8 trial=1 method=poll50 worker=3 detected=41245 dispatches=21 empty_polls=20
+CONC n=8 trial=1 method=poll50 worker=2 detected=41246 dispatches=21 empty_polls=20
+CONC n=8 trial=1 method=poll50 worker=5 detected=41247 dispatches=21 empty_polls=20
+CONC n=8 trial=1 method=poll50 worker=7 detected=41248 dispatches=21 empty_polls=20
+CONC n=8 trial=1 method=poll50 worker=1 detected=41250 dispatches=21 empty_polls=20
+CONC n=8 trial=1 method=poll50 worker=6 detected=41251 dispatches=21 empty_polls=20
+CONC_WRITE n=8 trial=2 method=poll50 worker=0 written=42357
+CONC_WRITE n=8 trial=2 method=poll50 worker=1 written=42363
+CONC_WRITE n=8 trial=2 method=poll50 worker=2 written=42368
+CONC_WRITE n=8 trial=2 method=poll50 worker=3 written=42373
+CONC_WRITE n=8 trial=2 method=poll50 worker=4 written=42377
+CONC_WRITE n=8 trial=2 method=poll50 worker=5 written=42382
+CONC_WRITE n=8 trial=2 method=poll50 worker=6 written=42386
+CONC_WRITE n=8 trial=2 method=poll50 worker=7 written=42391
+CONC n=8 trial=2 method=poll50 worker=6 detected=42395 dispatches=20 empty_polls=19
+CONC n=8 trial=2 method=poll50 worker=5 detected=42397 dispatches=20 empty_polls=19
+CONC n=8 trial=2 method=poll50 worker=0 detected=42399 dispatches=21 empty_polls=19
+CONC n=8 trial=2 method=poll50 worker=3 detected=42400 dispatches=20 empty_polls=19
+CONC n=8 trial=2 method=poll50 worker=7 detected=42402 dispatches=20 empty_polls=19
+CONC n=8 trial=2 method=poll50 worker=4 detected=42403 dispatches=20 empty_polls=19
+CONC n=8 trial=2 method=poll50 worker=1 detected=42405 dispatches=21 empty_polls=20
+CONC n=8 trial=2 method=poll50 worker=2 detected=42406 dispatches=21 empty_polls=20
+NOISE n=8 trial=2 still_waiting=8
+CONC_WRITE n=8 trial=2 method=event worker=0 written=43491
+CONC_WRITE n=8 trial=2 method=event worker=1 written=43498
+CONC_WRITE n=8 trial=2 method=event worker=2 written=43502
+CONC_WRITE n=8 trial=2 method=event worker=3 written=43507
+CONC_WRITE n=8 trial=2 method=event worker=4 written=43510
+CONC_WRITE n=8 trial=2 method=event worker=5 written=43514
+CONC_WRITE n=8 trial=2 method=event worker=6 written=43518
+CONC_WRITE n=8 trial=2 method=event worker=7 written=43522
+CONC n=8 trial=2 method=event worker=0 detected=43527 dispatches=1 empty_polls=0
+CONC n=8 trial=2 method=event worker=1 detected=43528 dispatches=1 empty_polls=0
+CONC n=8 trial=2 method=event worker=2 detected=43529 dispatches=2 empty_polls=0
+CONC n=8 trial=2 method=event worker=3 detected=43530 dispatches=1 empty_polls=0
+CONC n=8 trial=2 method=event worker=5 detected=43533 dispatches=1 empty_polls=0
+CONC n=8 trial=2 method=event worker=6 detected=43534 dispatches=1 empty_polls=0
+CONC n=8 trial=2 method=event worker=7 detected=43534 dispatches=1 empty_polls=0
+CONC n=8 trial=2 method=event worker=4 detected=43532 dispatches=1 empty_polls=0
+NOISE n=8 trial=3 still_waiting=8
+CONC_WRITE n=8 trial=3 method=event worker=0 written=44705
+CONC_WRITE n=8 trial=3 method=event worker=1 written=44711
+CONC_WRITE n=8 trial=3 method=event worker=2 written=44715
+CONC_WRITE n=8 trial=3 method=event worker=3 written=44720
+CONC_WRITE n=8 trial=3 method=event worker=4 written=44725
+CONC_WRITE n=8 trial=3 method=event worker=5 written=44728
+CONC_WRITE n=8 trial=3 method=event worker=6 written=44733
+CONC_WRITE n=8 trial=3 method=event worker=7 written=44737
+CONC n=8 trial=3 method=event worker=0 detected=44741 dispatches=1 empty_polls=0
+CONC n=8 trial=3 method=event worker=1 detected=44742 dispatches=1 empty_polls=0
+CONC n=8 trial=3 method=event worker=2 detected=44743 dispatches=1 empty_polls=0
+CONC n=8 trial=3 method=event worker=3 detected=44744 dispatches=1 empty_polls=0
+CONC n=8 trial=3 method=event worker=4 detected=44745 dispatches=1 empty_polls=0
+CONC n=8 trial=3 method=event worker=6 detected=44746 dispatches=1 empty_polls=0
+CONC n=8 trial=3 method=event worker=7 detected=44747 dispatches=1 empty_polls=0
+CONC n=8 trial=3 method=event worker=5 detected=44746 dispatches=1 empty_polls=0
+CONC_WRITE n=8 trial=3 method=poll50 worker=0 written=45880
+CONC_WRITE n=8 trial=3 method=poll50 worker=1 written=45885
+CONC_WRITE n=8 trial=3 method=poll50 worker=2 written=45889
+CONC_WRITE n=8 trial=3 method=poll50 worker=3 written=45897
+CONC_WRITE n=8 trial=3 method=poll50 worker=4 written=45902
+CONC_WRITE n=8 trial=3 method=poll50 worker=5 written=45906
+CONC_WRITE n=8 trial=3 method=poll50 worker=6 written=45911
+CONC n=8 trial=3 method=poll50 worker=0 detected=45921 dispatches=20 empty_polls=19
+CONC n=8 trial=3 method=poll50 worker=2 detected=45922 dispatches=20 empty_polls=19
+CONC n=8 trial=3 method=poll50 worker=1 detected=45923 dispatches=20 empty_polls=19
+CONC n=8 trial=3 method=poll50 worker=5 detected=45925 dispatches=20 empty_polls=19
+CONC n=8 trial=3 method=poll50 worker=6 detected=45926 dispatches=20 empty_polls=19
+CONC n=8 trial=3 method=poll50 worker=4 detected=45928 dispatches=20 empty_polls=19
+CONC n=8 trial=3 method=poll50 worker=3 detected=45929 dispatches=20 empty_polls=19
+CONC_WRITE n=8 trial=3 method=poll50 worker=7 written=45916
+CONC n=8 trial=3 method=poll50 worker=7 detected=45930 dispatches=20 empty_polls=19
+CONC_WRITE n=8 trial=4 method=poll50 worker=0 written=47035
+CONC_WRITE n=8 trial=4 method=poll50 worker=1 written=47041
+CONC_WRITE n=8 trial=4 method=poll50 worker=2 written=47046
+CONC_WRITE n=8 trial=4 method=poll50 worker=3 written=47051
+CONC_WRITE n=8 trial=4 method=poll50 worker=4 written=47057
+CONC_WRITE n=8 trial=4 method=poll50 worker=5 written=47062
+CONC_WRITE n=8 trial=4 method=poll50 worker=6 written=47066
+CONC_WRITE n=8 trial=4 method=poll50 worker=7 written=47071
+CONC n=8 trial=4 method=poll50 worker=0 detected=47077 dispatches=20 empty_polls=19
+CONC n=8 trial=4 method=poll50 worker=2 detected=47079 dispatches=20 empty_polls=19
+CONC n=8 trial=4 method=poll50 worker=4 detected=47080 dispatches=20 empty_polls=19
+CONC n=8 trial=4 method=poll50 worker=7 detected=47081 dispatches=20 empty_polls=19
+CONC n=8 trial=4 method=poll50 worker=3 detected=47083 dispatches=20 empty_polls=19
+CONC n=8 trial=4 method=poll50 worker=5 detected=47084 dispatches=20 empty_polls=19
+CONC n=8 trial=4 method=poll50 worker=6 detected=47085 dispatches=20 empty_polls=19
+CONC n=8 trial=4 method=poll50 worker=1 detected=47087 dispatches=20 empty_polls=19
+NOISE n=8 trial=4 still_waiting=8
+CONC_WRITE n=8 trial=4 method=event worker=0 written=48215
+CONC_WRITE n=8 trial=4 method=event worker=1 written=48225
+CONC_WRITE n=8 trial=4 method=event worker=2 written=48232
+CONC_WRITE n=8 trial=4 method=event worker=3 written=48236
+CONC_WRITE n=8 trial=4 method=event worker=4 written=48241
+CONC_WRITE n=8 trial=4 method=event worker=5 written=48246
+CONC_WRITE n=8 trial=4 method=event worker=6 written=48250
+CONC_WRITE n=8 trial=4 method=event worker=7 written=48255
+CONC n=8 trial=4 method=event worker=0 detected=48261 dispatches=1 empty_polls=0
+CONC n=8 trial=4 method=event worker=1 detected=48262 dispatches=1 empty_polls=0
+CONC n=8 trial=4 method=event worker=2 detected=48263 dispatches=1 empty_polls=0
+CONC n=8 trial=4 method=event worker=3 detected=48264 dispatches=1 empty_polls=0
+CONC n=8 trial=4 method=event worker=4 detected=48265 dispatches=1 empty_polls=0
+CONC n=8 trial=4 method=event worker=6 detected=48266 dispatches=1 empty_polls=0
+CONC n=8 trial=4 method=event worker=7 detected=48267 dispatches=1 empty_polls=0
+CONC n=8 trial=4 method=event worker=5 detected=48266 dispatches=1 empty_polls=0
+NOISE n=8 trial=5 still_waiting=8
+CONC_WRITE n=8 trial=5 method=event worker=0 written=49394
+CONC_WRITE n=8 trial=5 method=event worker=1 written=49401
+CONC_WRITE n=8 trial=5 method=event worker=2 written=49405
+CONC_WRITE n=8 trial=5 method=event worker=3 written=49411
+CONC_WRITE n=8 trial=5 method=event worker=4 written=49416
+CONC_WRITE n=8 trial=5 method=event worker=5 written=49420
+CONC_WRITE n=8 trial=5 method=event worker=6 written=49425
+CONC_WRITE n=8 trial=5 method=event worker=7 written=49429
+CONC n=8 trial=5 method=event worker=0 detected=49433 dispatches=1 empty_polls=0
+CONC n=8 trial=5 method=event worker=1 detected=49434 dispatches=1 empty_polls=0
+CONC n=8 trial=5 method=event worker=2 detected=49435 dispatches=1 empty_polls=0
+CONC n=8 trial=5 method=event worker=4 detected=49436 dispatches=1 empty_polls=0
+CONC n=8 trial=5 method=event worker=5 detected=49437 dispatches=1 empty_polls=0
+CONC n=8 trial=5 method=event worker=6 detected=49438 dispatches=1 empty_polls=0
+CONC n=8 trial=5 method=event worker=7 detected=49439 dispatches=1 empty_polls=0
+CONC n=8 trial=5 method=event worker=3 detected=49436 dispatches=1 empty_polls=0
+CONC_WRITE n=8 trial=5 method=poll50 worker=0 written=50573
+CONC_WRITE n=8 trial=5 method=poll50 worker=1 written=50579
+CONC_WRITE n=8 trial=5 method=poll50 worker=2 written=50584
+CONC_WRITE n=8 trial=5 method=poll50 worker=3 written=50588
+CONC_WRITE n=8 trial=5 method=poll50 worker=4 written=50592
+CONC_WRITE n=8 trial=5 method=poll50 worker=5 written=50601
+CONC_WRITE n=8 trial=5 method=poll50 worker=6 written=50605
+CONC_WRITE n=8 trial=5 method=poll50 worker=7 written=50609
+CONC n=8 trial=5 method=poll50 worker=1 detected=50614 dispatches=20 empty_polls=19
+CONC n=8 trial=5 method=poll50 worker=5 detected=50615 dispatches=20 empty_polls=19
+CONC n=8 trial=5 method=poll50 worker=3 detected=50616 dispatches=20 empty_polls=19
+CONC n=8 trial=5 method=poll50 worker=0 detected=50618 dispatches=20 empty_polls=19
+CONC n=8 trial=5 method=poll50 worker=2 detected=50619 dispatches=20 empty_polls=19
+CONC n=8 trial=5 method=poll50 worker=6 detected=50620 dispatches=20 empty_polls=19
+CONC n=8 trial=5 method=poll50 worker=4 detected=50622 dispatches=20 empty_polls=19
+CONC n=8 trial=5 method=poll50 worker=7 detected=50624 dispatches=20 empty_polls=19
+CONC_WRITE n=8 trial=6 method=poll50 worker=0 written=51710
+CONC_WRITE n=8 trial=6 method=poll50 worker=1 written=51716
+CONC_WRITE n=8 trial=6 method=poll50 worker=2 written=51720
+CONC_WRITE n=8 trial=6 method=poll50 worker=3 written=51725
+CONC_WRITE n=8 trial=6 method=poll50 worker=4 written=51730
+CONC_WRITE n=8 trial=6 method=poll50 worker=5 written=51734
+CONC_WRITE n=8 trial=6 method=poll50 worker=6 written=51738
+CONC_WRITE n=8 trial=6 method=poll50 worker=7 written=51742
+CONC n=8 trial=6 method=poll50 worker=0 detected=51749 dispatches=19 empty_polls=18
+CONC n=8 trial=6 method=poll50 worker=7 detected=51751 dispatches=19 empty_polls=18
+CONC n=8 trial=6 method=poll50 worker=6 detected=51752 dispatches=19 empty_polls=18
+CONC n=8 trial=6 method=poll50 worker=4 detected=51754 dispatches=19 empty_polls=18
+CONC n=8 trial=6 method=poll50 worker=1 detected=51756 dispatches=19 empty_polls=18
+CONC n=8 trial=6 method=poll50 worker=3 detected=51757 dispatches=19 empty_polls=18
+CONC n=8 trial=6 method=poll50 worker=2 detected=51759 dispatches=19 empty_polls=18
+CONC n=8 trial=6 method=poll50 worker=5 detected=51750 dispatches=19 empty_polls=18
+NOISE n=8 trial=6 still_waiting=8
+CONC_WRITE n=8 trial=6 method=event worker=0 written=52890
+CONC_WRITE n=8 trial=6 method=event worker=1 written=52895
+CONC_WRITE n=8 trial=6 method=event worker=2 written=52900
+CONC_WRITE n=8 trial=6 method=event worker=3 written=52905
+CONC_WRITE n=8 trial=6 method=event worker=4 written=52910
+CONC_WRITE n=8 trial=6 method=event worker=5 written=52915
+CONC_WRITE n=8 trial=6 method=event worker=6 written=52921
+CONC_WRITE n=8 trial=6 method=event worker=7 written=52927
+CONC n=8 trial=6 method=event worker=0 detected=52932 dispatches=1 empty_polls=0
+CONC n=8 trial=6 method=event worker=1 detected=52933 dispatches=1 empty_polls=0
+CONC n=8 trial=6 method=event worker=2 detected=52934 dispatches=1 empty_polls=0
+CONC n=8 trial=6 method=event worker=3 detected=52935 dispatches=1 empty_polls=0
+CONC n=8 trial=6 method=event worker=4 detected=52936 dispatches=1 empty_polls=0
+CONC n=8 trial=6 method=event worker=5 detected=52937 dispatches=1 empty_polls=0
+CONC n=8 trial=6 method=event worker=6 detected=52938 dispatches=1 empty_polls=0
+CONC n=8 trial=6 method=event worker=7 detected=52939 dispatches=1 empty_polls=0
+NOISE n=8 trial=7 still_waiting=8
+CONC_WRITE n=8 trial=7 method=event worker=0 written=54085
+CONC_WRITE n=8 trial=7 method=event worker=1 written=54093
+CONC_WRITE n=8 trial=7 method=event worker=2 written=54098
+CONC_WRITE n=8 trial=7 method=event worker=3 written=54103
+CONC_WRITE n=8 trial=7 method=event worker=4 written=54107
+CONC_WRITE n=8 trial=7 method=event worker=5 written=54111
+CONC n=8 trial=7 method=event worker=0 detected=54116 dispatches=1 empty_polls=0
+CONC n=8 trial=7 method=event worker=1 detected=54117 dispatches=1 empty_polls=0
+CONC n=8 trial=7 method=event worker=2 detected=54118 dispatches=1 empty_polls=0
+CONC n=8 trial=7 method=event worker=3 detected=54119 dispatches=1 empty_polls=0
+CONC n=8 trial=7 method=event worker=4 detected=54120 dispatches=1 empty_polls=0
+CONC n=8 trial=7 method=event worker=5 detected=54121 dispatches=1 empty_polls=0
+CONC_WRITE n=8 trial=7 method=event worker=6 written=54122
+CONC_WRITE n=8 trial=7 method=event worker=7 written=54127
+CONC n=8 trial=7 method=event worker=6 detected=54132 dispatches=1 empty_polls=0
+CONC n=8 trial=7 method=event worker=7 detected=54133 dispatches=1 empty_polls=0
+CONC_WRITE n=8 trial=7 method=poll50 worker=0 written=55286
+CONC_WRITE n=8 trial=7 method=poll50 worker=1 written=55291
+CONC_WRITE n=8 trial=7 method=poll50 worker=2 written=55296
+CONC_WRITE n=8 trial=7 method=poll50 worker=3 written=55299
+CONC_WRITE n=8 trial=7 method=poll50 worker=4 written=55304
+CONC_WRITE n=8 trial=7 method=poll50 worker=5 written=55310
+CONC_WRITE n=8 trial=7 method=poll50 worker=6 written=55315
+CONC_WRITE n=8 trial=7 method=poll50 worker=7 written=55320
+CONC n=8 trial=7 method=poll50 worker=3 detected=55325 dispatches=20 empty_polls=19
+CONC n=8 trial=7 method=poll50 worker=7 detected=55326 dispatches=20 empty_polls=19
+CONC n=8 trial=7 method=poll50 worker=1 detected=55328 dispatches=20 empty_polls=19
+CONC n=8 trial=7 method=poll50 worker=4 detected=55329 dispatches=20 empty_polls=19
+CONC n=8 trial=7 method=poll50 worker=5 detected=55331 dispatches=20 empty_polls=19
+CONC n=8 trial=7 method=poll50 worker=6 detected=55331 dispatches=20 empty_polls=19
+CONC n=8 trial=7 method=poll50 worker=0 detected=55333 dispatches=20 empty_polls=19
+CONC n=8 trial=7 method=poll50 worker=2 detected=55327 dispatches=21 empty_polls=19
+CONC_WRITE n=16 trial=0 method=poll50 worker=0 written=56489
+CONC_WRITE n=16 trial=0 method=poll50 worker=1 written=56494
+CONC_WRITE n=16 trial=0 method=poll50 worker=2 written=56499
+CONC_WRITE n=16 trial=0 method=poll50 worker=3 written=56504
+CONC_WRITE n=16 trial=0 method=poll50 worker=4 written=56509
+CONC_WRITE n=16 trial=0 method=poll50 worker=5 written=56515
+CONC_WRITE n=16 trial=0 method=poll50 worker=6 written=56521
+CONC_WRITE n=16 trial=0 method=poll50 worker=7 written=56525
+CONC_WRITE n=16 trial=0 method=poll50 worker=8 written=56529
+CONC_WRITE n=16 trial=0 method=poll50 worker=9 written=56533
+CONC_WRITE n=16 trial=0 method=poll50 worker=10 written=56538
+CONC_WRITE n=16 trial=0 method=poll50 worker=11 written=56543
+CONC_WRITE n=16 trial=0 method=poll50 worker=12 written=56547
+CONC_WRITE n=16 trial=0 method=poll50 worker=13 written=56553
+CONC_WRITE n=16 trial=0 method=poll50 worker=14 written=56558
+CONC_WRITE n=16 trial=0 method=poll50 worker=15 written=56562
+CONC n=16 trial=0 method=poll50 worker=10 detected=56568 dispatches=19 empty_polls=18
+CONC n=16 trial=0 method=poll50 worker=12 detected=56570 dispatches=20 empty_polls=18
+CONC n=16 trial=0 method=poll50 worker=9 detected=56573 dispatches=19 empty_polls=18
+CONC n=16 trial=0 method=poll50 worker=11 detected=56574 dispatches=19 empty_polls=18
+CONC n=16 trial=0 method=poll50 worker=5 detected=56575 dispatches=20 empty_polls=18
+CONC n=16 trial=0 method=poll50 worker=13 detected=56577 dispatches=19 empty_polls=18
+CONC n=16 trial=0 method=poll50 worker=14 detected=56578 dispatches=19 empty_polls=18
+CONC n=16 trial=0 method=poll50 worker=2 detected=56580 dispatches=20 empty_polls=19
+CONC n=16 trial=0 method=poll50 worker=1 detected=56583 dispatches=20 empty_polls=19
+CONC n=16 trial=0 method=poll50 worker=7 detected=56584 dispatches=20 empty_polls=19
+CONC n=16 trial=0 method=poll50 worker=4 detected=56585 dispatches=20 empty_polls=19
+CONC n=16 trial=0 method=poll50 worker=0 detected=56587 dispatches=20 empty_polls=19
+CONC n=16 trial=0 method=poll50 worker=8 detected=56588 dispatches=20 empty_polls=19
+CONC n=16 trial=0 method=poll50 worker=15 detected=56590 dispatches=20 empty_polls=19
+CONC n=16 trial=0 method=poll50 worker=6 detected=56571 dispatches=19 empty_polls=18
+CONC n=16 trial=0 method=poll50 worker=3 detected=56582 dispatches=20 empty_polls=19
+NOISE n=16 trial=0 still_waiting=16
+CONC_WRITE n=16 trial=0 method=event worker=0 written=57767
+CONC_WRITE n=16 trial=0 method=event worker=1 written=57774
+CONC_WRITE n=16 trial=0 method=event worker=2 written=57780
+CONC_WRITE n=16 trial=0 method=event worker=3 written=57785
+CONC_WRITE n=16 trial=0 method=event worker=4 written=57790
+CONC_WRITE n=16 trial=0 method=event worker=5 written=57794
+CONC_WRITE n=16 trial=0 method=event worker=6 written=57799
+CONC_WRITE n=16 trial=0 method=event worker=7 written=57805
+CONC_WRITE n=16 trial=0 method=event worker=8 written=57813
+CONC_WRITE n=16 trial=0 method=event worker=9 written=57819
+CONC_WRITE n=16 trial=0 method=event worker=10 written=57826
+CONC_WRITE n=16 trial=0 method=event worker=11 written=57831
+CONC_WRITE n=16 trial=0 method=event worker=12 written=57836
+CONC_WRITE n=16 trial=0 method=event worker=13 written=57841
+CONC_WRITE n=16 trial=0 method=event worker=14 written=57847
+CONC_WRITE n=16 trial=0 method=event worker=15 written=57851
+CONC n=16 trial=0 method=event worker=0 detected=57856 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=1 detected=57858 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=2 detected=57859 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=3 detected=57860 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=4 detected=57861 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=5 detected=57862 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=6 detected=57863 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=7 detected=57865 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=8 detected=57866 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=9 detected=57867 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=10 detected=57868 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=11 detected=57869 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=12 detected=57871 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=13 detected=57872 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=14 detected=57873 dispatches=1 empty_polls=0
+CONC n=16 trial=0 method=event worker=15 detected=57874 dispatches=1 empty_polls=0
+NOISE n=16 trial=1 still_waiting=16
+CONC_WRITE n=16 trial=1 method=event worker=0 written=59095
+CONC_WRITE n=16 trial=1 method=event worker=1 written=59101
+CONC_WRITE n=16 trial=1 method=event worker=2 written=59106
+CONC_WRITE n=16 trial=1 method=event worker=3 written=59111
+CONC_WRITE n=16 trial=1 method=event worker=4 written=59115
+CONC_WRITE n=16 trial=1 method=event worker=5 written=59121
+CONC_WRITE n=16 trial=1 method=event worker=6 written=59127
+CONC_WRITE n=16 trial=1 method=event worker=7 written=59132
+CONC_WRITE n=16 trial=1 method=event worker=8 written=59136
+CONC_WRITE n=16 trial=1 method=event worker=9 written=59140
+CONC_WRITE n=16 trial=1 method=event worker=10 written=59144
+CONC_WRITE n=16 trial=1 method=event worker=11 written=59149
+CONC_WRITE n=16 trial=1 method=event worker=12 written=59153
+CONC_WRITE n=16 trial=1 method=event worker=13 written=59158
+CONC_WRITE n=16 trial=1 method=event worker=14 written=59162
+CONC_WRITE n=16 trial=1 method=event worker=15 written=59166
+CONC n=16 trial=1 method=event worker=0 detected=59171 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=1 detected=59172 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=2 detected=59173 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=3 detected=59174 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=4 detected=59175 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=5 detected=59176 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=7 detected=59178 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=8 detected=59179 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=9 detected=59180 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=10 detected=59182 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=11 detected=59183 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=12 detected=59184 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=13 detected=59185 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=14 detected=59186 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=15 detected=59187 dispatches=1 empty_polls=0
+CONC n=16 trial=1 method=event worker=6 detected=59177 dispatches=1 empty_polls=0
+CONC_WRITE n=16 trial=1 method=poll50 worker=0 written=60382
+CONC_WRITE n=16 trial=1 method=poll50 worker=1 written=60390
+CONC_WRITE n=16 trial=1 method=poll50 worker=2 written=60395
+CONC_WRITE n=16 trial=1 method=poll50 worker=3 written=60399
+CONC_WRITE n=16 trial=1 method=poll50 worker=4 written=60404
+CONC_WRITE n=16 trial=1 method=poll50 worker=5 written=60408
+CONC_WRITE n=16 trial=1 method=poll50 worker=6 written=60414
+CONC_WRITE n=16 trial=1 method=poll50 worker=7 written=60418
+CONC_WRITE n=16 trial=1 method=poll50 worker=8 written=60423
+CONC_WRITE n=16 trial=1 method=poll50 worker=9 written=60427
+CONC_WRITE n=16 trial=1 method=poll50 worker=10 written=60432
+CONC_WRITE n=16 trial=1 method=poll50 worker=11 written=60437
+CONC_WRITE n=16 trial=1 method=poll50 worker=12 written=60441
+CONC_WRITE n=16 trial=1 method=poll50 worker=13 written=60446
+CONC_WRITE n=16 trial=1 method=poll50 worker=14 written=60450
+CONC_WRITE n=16 trial=1 method=poll50 worker=15 written=60455
+CONC n=16 trial=1 method=poll50 worker=4 detected=60460 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=1 detected=60461 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=3 detected=60462 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=0 detected=60464 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=5 detected=60465 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=8 detected=60467 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=2 detected=60468 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=11 detected=60470 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=6 detected=60472 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=12 detected=60474 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=14 detected=60476 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=9 detected=60477 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=15 detected=60478 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=13 detected=60480 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=7 detected=60482 dispatches=20 empty_polls=19
+CONC n=16 trial=1 method=poll50 worker=10 detected=60475 dispatches=20 empty_polls=19
+CONC_WRITE n=16 trial=2 method=poll50 worker=0 written=61632
+CONC_WRITE n=16 trial=2 method=poll50 worker=1 written=61637
+CONC_WRITE n=16 trial=2 method=poll50 worker=2 written=61642
+CONC_WRITE n=16 trial=2 method=poll50 worker=3 written=61646
+CONC_WRITE n=16 trial=2 method=poll50 worker=4 written=61651
+CONC_WRITE n=16 trial=2 method=poll50 worker=5 written=61655
+CONC_WRITE n=16 trial=2 method=poll50 worker=6 written=61660
+CONC_WRITE n=16 trial=2 method=poll50 worker=7 written=61666
+CONC_WRITE n=16 trial=2 method=poll50 worker=8 written=61671
+CONC_WRITE n=16 trial=2 method=poll50 worker=9 written=61674
+CONC_WRITE n=16 trial=2 method=poll50 worker=10 written=61679
+CONC_WRITE n=16 trial=2 method=poll50 worker=11 written=61683
+CONC_WRITE n=16 trial=2 method=poll50 worker=12 written=61688
+CONC_WRITE n=16 trial=2 method=poll50 worker=13 written=61691
+CONC_WRITE n=16 trial=2 method=poll50 worker=14 written=61697
+CONC_WRITE n=16 trial=2 method=poll50 worker=15 written=61701
+CONC n=16 trial=2 method=poll50 worker=14 detected=61705 dispatches=19 empty_polls=18
+CONC n=16 trial=2 method=poll50 worker=13 detected=61706 dispatches=19 empty_polls=18
+CONC n=16 trial=2 method=poll50 worker=10 detected=61708 dispatches=19 empty_polls=18
+CONC n=16 trial=2 method=poll50 worker=9 detected=61709 dispatches=19 empty_polls=18
+CONC n=16 trial=2 method=poll50 worker=15 detected=61711 dispatches=19 empty_polls=18
+CONC n=16 trial=2 method=poll50 worker=2 detected=61714 dispatches=20 empty_polls=19
+CONC n=16 trial=2 method=poll50 worker=3 detected=61715 dispatches=20 empty_polls=19
+CONC n=16 trial=2 method=poll50 worker=5 detected=61716 dispatches=20 empty_polls=19
+CONC n=16 trial=2 method=poll50 worker=0 detected=61718 dispatches=20 empty_polls=19
+CONC n=16 trial=2 method=poll50 worker=7 detected=61720 dispatches=20 empty_polls=19
+CONC n=16 trial=2 method=poll50 worker=1 detected=61721 dispatches=20 empty_polls=19
+CONC n=16 trial=2 method=poll50 worker=12 detected=61722 dispatches=20 empty_polls=19
+CONC n=16 trial=2 method=poll50 worker=4 detected=61724 dispatches=20 empty_polls=19
+CONC n=16 trial=2 method=poll50 worker=8 detected=61725 dispatches=20 empty_polls=19
+CONC n=16 trial=2 method=poll50 worker=6 detected=61727 dispatches=20 empty_polls=19
+CONC n=16 trial=2 method=poll50 worker=11 detected=61712 dispatches=19 empty_polls=18
+NOISE n=16 trial=2 still_waiting=16
+CONC_WRITE n=16 trial=2 method=event worker=0 written=62900
+CONC_WRITE n=16 trial=2 method=event worker=1 written=62906
+CONC_WRITE n=16 trial=2 method=event worker=2 written=62911
+CONC_WRITE n=16 trial=2 method=event worker=3 written=62914
+CONC_WRITE n=16 trial=2 method=event worker=4 written=62919
+CONC_WRITE n=16 trial=2 method=event worker=5 written=62924
+CONC_WRITE n=16 trial=2 method=event worker=6 written=62930
+CONC_WRITE n=16 trial=2 method=event worker=7 written=62933
+CONC_WRITE n=16 trial=2 method=event worker=8 written=62938
+CONC_WRITE n=16 trial=2 method=event worker=9 written=62947
+CONC_WRITE n=16 trial=2 method=event worker=10 written=62952
+CONC_WRITE n=16 trial=2 method=event worker=11 written=62957
+CONC_WRITE n=16 trial=2 method=event worker=12 written=62961
+CONC_WRITE n=16 trial=2 method=event worker=13 written=62967
+CONC_WRITE n=16 trial=2 method=event worker=14 written=62972
+CONC_WRITE n=16 trial=2 method=event worker=15 written=62977
+CONC n=16 trial=2 method=event worker=0 detected=62981 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=1 detected=62982 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=2 detected=62983 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=3 detected=62984 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=5 detected=62986 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=6 detected=62987 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=7 detected=62987 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=8 detected=62988 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=9 detected=62990 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=10 detected=62991 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=11 detected=62992 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=12 detected=62993 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=13 detected=62994 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=15 detected=62996 dispatches=1 empty_polls=0
+CONC n=16 trial=2 method=event worker=4 detected=62985 dispatches=2 empty_polls=0
+CONC n=16 trial=2 method=event worker=14 detected=62996 dispatches=1 empty_polls=0
+NOISE n=16 trial=3 still_waiting=16
+CONC_WRITE n=16 trial=3 method=event worker=0 written=64216
+CONC_WRITE n=16 trial=3 method=event worker=1 written=64223
+CONC_WRITE n=16 trial=3 method=event worker=2 written=64227
+CONC_WRITE n=16 trial=3 method=event worker=3 written=64233
+CONC_WRITE n=16 trial=3 method=event worker=4 written=64238
+CONC_WRITE n=16 trial=3 method=event worker=5 written=64242
+CONC_WRITE n=16 trial=3 method=event worker=6 written=64247
+CONC_WRITE n=16 trial=3 method=event worker=7 written=64252
+CONC_WRITE n=16 trial=3 method=event worker=8 written=64257
+CONC_WRITE n=16 trial=3 method=event worker=9 written=64261
+CONC_WRITE n=16 trial=3 method=event worker=10 written=64265
+CONC_WRITE n=16 trial=3 method=event worker=11 written=64269
+CONC_WRITE n=16 trial=3 method=event worker=12 written=64273
+CONC_WRITE n=16 trial=3 method=event worker=13 written=64277
+CONC_WRITE n=16 trial=3 method=event worker=14 written=64281
+CONC_WRITE n=16 trial=3 method=event worker=15 written=64285
+CONC n=16 trial=3 method=event worker=0 detected=64290 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=1 detected=64291 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=2 detected=64292 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=3 detected=64293 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=4 detected=64294 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=5 detected=64295 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=6 detected=64296 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=7 detected=64297 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=8 detected=64298 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=9 detected=64299 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=10 detected=64300 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=11 detected=64301 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=12 detected=64303 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=13 detected=64304 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=14 detected=64305 dispatches=1 empty_polls=0
+CONC n=16 trial=3 method=event worker=15 detected=64306 dispatches=1 empty_polls=0
+CONC_WRITE n=16 trial=3 method=poll50 worker=0 written=65494
+CONC_WRITE n=16 trial=3 method=poll50 worker=1 written=65500
+CONC_WRITE n=16 trial=3 method=poll50 worker=2 written=65503
+CONC_WRITE n=16 trial=3 method=poll50 worker=3 written=65508
+CONC_WRITE n=16 trial=3 method=poll50 worker=4 written=65511
+CONC_WRITE n=16 trial=3 method=poll50 worker=5 written=65516
+CONC_WRITE n=16 trial=3 method=poll50 worker=6 written=65520
+CONC_WRITE n=16 trial=3 method=poll50 worker=7 written=65524
+CONC_WRITE n=16 trial=3 method=poll50 worker=8 written=65528
+CONC_WRITE n=16 trial=3 method=poll50 worker=9 written=65532
+CONC_WRITE n=16 trial=3 method=poll50 worker=10 written=65536
+CONC_WRITE n=16 trial=3 method=poll50 worker=11 written=65540
+CONC_WRITE n=16 trial=3 method=poll50 worker=12 written=65545
+CONC_WRITE n=16 trial=3 method=poll50 worker=13 written=65550
+CONC_WRITE n=16 trial=3 method=poll50 worker=14 written=65553
+CONC_WRITE n=16 trial=3 method=poll50 worker=15 written=65557
+CONC n=16 trial=3 method=poll50 worker=6 detected=65562 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=2 detected=65563 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=4 detected=65565 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=11 detected=65566 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=3 detected=65568 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=0 detected=65569 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=9 detected=65572 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=5 detected=65573 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=1 detected=65575 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=14 detected=65576 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=10 detected=65578 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=8 detected=65580 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=13 detected=65582 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=12 detected=65584 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=15 detected=65585 dispatches=20 empty_polls=19
+CONC n=16 trial=3 method=poll50 worker=7 detected=65586 dispatches=20 empty_polls=19
+CONC_WRITE n=16 trial=4 method=poll50 worker=0 written=66722
+CONC_WRITE n=16 trial=4 method=poll50 worker=1 written=66726
+CONC_WRITE n=16 trial=4 method=poll50 worker=2 written=66730
+CONC_WRITE n=16 trial=4 method=poll50 worker=3 written=66735
+CONC_WRITE n=16 trial=4 method=poll50 worker=4 written=66740
+CONC_WRITE n=16 trial=4 method=poll50 worker=5 written=66744
+CONC_WRITE n=16 trial=4 method=poll50 worker=6 written=66749
+CONC_WRITE n=16 trial=4 method=poll50 worker=7 written=66754
+CONC_WRITE n=16 trial=4 method=poll50 worker=8 written=66760
+CONC_WRITE n=16 trial=4 method=poll50 worker=9 written=66764
+CONC_WRITE n=16 trial=4 method=poll50 worker=10 written=66770
+CONC_WRITE n=16 trial=4 method=poll50 worker=11 written=66774
+CONC_WRITE n=16 trial=4 method=poll50 worker=12 written=66779
+CONC_WRITE n=16 trial=4 method=poll50 worker=13 written=66783
+CONC_WRITE n=16 trial=4 method=poll50 worker=14 written=66794
+CONC_WRITE n=16 trial=4 method=poll50 worker=15 written=66801
+CONC n=16 trial=4 method=poll50 worker=13 detected=66806 dispatches=19 empty_polls=18
+CONC n=16 trial=4 method=poll50 worker=15 detected=66808 dispatches=19 empty_polls=18
+CONC n=16 trial=4 method=poll50 worker=12 detected=66809 dispatches=19 empty_polls=18
+CONC n=16 trial=4 method=poll50 worker=3 detected=66810 dispatches=20 empty_polls=19
+CONC n=16 trial=4 method=poll50 worker=0 detected=66811 dispatches=20 empty_polls=19
+CONC n=16 trial=4 method=poll50 worker=1 detected=66813 dispatches=20 empty_polls=19
+CONC n=16 trial=4 method=poll50 worker=7 detected=66815 dispatches=20 empty_polls=19
+CONC n=16 trial=4 method=poll50 worker=5 detected=66817 dispatches=20 empty_polls=19
+CONC n=16 trial=4 method=poll50 worker=2 detected=66818 dispatches=20 empty_polls=19
+CONC n=16 trial=4 method=poll50 worker=4 detected=66820 dispatches=20 empty_polls=19
+CONC n=16 trial=4 method=poll50 worker=6 detected=66821 dispatches=20 empty_polls=19
+CONC n=16 trial=4 method=poll50 worker=8 detected=66822 dispatches=20 empty_polls=19
+CONC n=16 trial=4 method=poll50 worker=10 detected=66824 dispatches=20 empty_polls=19
+CONC n=16 trial=4 method=poll50 worker=9 detected=66825 dispatches=20 empty_polls=19
+CONC n=16 trial=4 method=poll50 worker=14 detected=66826 dispatches=20 empty_polls=19
+CONC n=16 trial=4 method=poll50 worker=11 detected=66813 dispatches=20 empty_polls=19
+NOISE n=16 trial=4 still_waiting=16
+CONC_WRITE n=16 trial=4 method=event worker=0 written=68000
+CONC_WRITE n=16 trial=4 method=event worker=1 written=68007
+CONC_WRITE n=16 trial=4 method=event worker=2 written=68011
+CONC_WRITE n=16 trial=4 method=event worker=3 written=68016
+CONC_WRITE n=16 trial=4 method=event worker=4 written=68020
+CONC_WRITE n=16 trial=4 method=event worker=5 written=68024
+CONC_WRITE n=16 trial=4 method=event worker=6 written=68028
+CONC_WRITE n=16 trial=4 method=event worker=7 written=68032
+CONC_WRITE n=16 trial=4 method=event worker=8 written=68036
+CONC_WRITE n=16 trial=4 method=event worker=9 written=68040
+CONC_WRITE n=16 trial=4 method=event worker=10 written=68045
+CONC_WRITE n=16 trial=4 method=event worker=11 written=68050
+CONC_WRITE n=16 trial=4 method=event worker=12 written=68056
+CONC_WRITE n=16 trial=4 method=event worker=13 written=68059
+CONC_WRITE n=16 trial=4 method=event worker=14 written=68064
+CONC_WRITE n=16 trial=4 method=event worker=15 written=68067
+CONC n=16 trial=4 method=event worker=0 detected=68072 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=1 detected=68073 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=2 detected=68074 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=3 detected=68075 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=4 detected=68076 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=5 detected=68077 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=6 detected=68078 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=7 detected=68079 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=8 detected=68080 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=9 detected=68081 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=10 detected=68082 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=11 detected=68083 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=12 detected=68084 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=13 detected=68085 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=14 detected=68087 dispatches=1 empty_polls=0
+CONC n=16 trial=4 method=event worker=15 detected=68088 dispatches=1 empty_polls=0
+NOISE n=16 trial=5 still_waiting=16
+CONC_WRITE n=16 trial=5 method=event worker=0 written=69290
+CONC_WRITE n=16 trial=5 method=event worker=1 written=69294
+CONC_WRITE n=16 trial=5 method=event worker=2 written=69303
+CONC_WRITE n=16 trial=5 method=event worker=3 written=69307
+CONC_WRITE n=16 trial=5 method=event worker=4 written=69311
+CONC_WRITE n=16 trial=5 method=event worker=5 written=69314
+CONC_WRITE n=16 trial=5 method=event worker=6 written=69319
+CONC_WRITE n=16 trial=5 method=event worker=7 written=69323
+CONC_WRITE n=16 trial=5 method=event worker=8 written=69327
+CONC_WRITE n=16 trial=5 method=event worker=9 written=69330
+CONC_WRITE n=16 trial=5 method=event worker=10 written=69334
+CONC_WRITE n=16 trial=5 method=event worker=11 written=69339
+CONC_WRITE n=16 trial=5 method=event worker=12 written=69343
+CONC_WRITE n=16 trial=5 method=event worker=13 written=69349
+CONC_WRITE n=16 trial=5 method=event worker=14 written=69353
+CONC_WRITE n=16 trial=5 method=event worker=15 written=69357
+CONC n=16 trial=5 method=event worker=0 detected=69360 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=2 detected=69362 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=3 detected=69363 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=4 detected=69364 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=5 detected=69365 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=6 detected=69365 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=7 detected=69367 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=8 detected=69368 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=9 detected=69369 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=10 detected=69370 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=11 detected=69371 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=12 detected=69372 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=13 detected=69373 dispatches=2 empty_polls=0
+CONC n=16 trial=5 method=event worker=14 detected=69374 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=15 detected=69375 dispatches=1 empty_polls=0
+CONC n=16 trial=5 method=event worker=1 detected=69361 dispatches=1 empty_polls=0
+CONC_WRITE n=16 trial=5 method=poll50 worker=0 written=70555
+CONC_WRITE n=16 trial=5 method=poll50 worker=1 written=70560
+CONC_WRITE n=16 trial=5 method=poll50 worker=2 written=70565
+CONC_WRITE n=16 trial=5 method=poll50 worker=3 written=70569
+CONC_WRITE n=16 trial=5 method=poll50 worker=4 written=70573
+CONC_WRITE n=16 trial=5 method=poll50 worker=5 written=70578
+CONC_WRITE n=16 trial=5 method=poll50 worker=6 written=70581
+CONC_WRITE n=16 trial=5 method=poll50 worker=7 written=70585
+CONC_WRITE n=16 trial=5 method=poll50 worker=8 written=70590
+CONC_WRITE n=16 trial=5 method=poll50 worker=9 written=70594
+CONC_WRITE n=16 trial=5 method=poll50 worker=10 written=70599
+CONC_WRITE n=16 trial=5 method=poll50 worker=11 written=70602
+CONC_WRITE n=16 trial=5 method=poll50 worker=12 written=70607
+CONC_WRITE n=16 trial=5 method=poll50 worker=13 written=70611
+CONC_WRITE n=16 trial=5 method=poll50 worker=14 written=70615
+CONC_WRITE n=16 trial=5 method=poll50 worker=15 written=70624
+CONC n=16 trial=5 method=poll50 worker=3 detected=70629 dispatches=20 empty_polls=19
+CONC n=16 trial=5 method=poll50 worker=2 detected=70631 dispatches=20 empty_polls=19
+CONC n=16 trial=5 method=poll50 worker=10 detected=70632 dispatches=20 empty_polls=19
+CONC n=16 trial=5 method=poll50 worker=4 detected=70634 dispatches=20 empty_polls=19
+CONC n=16 trial=5 method=poll50 worker=7 detected=70635 dispatches=20 empty_polls=19
+CONC n=16 trial=5 method=poll50 worker=8 detected=70636 dispatches=20 empty_polls=19
+CONC n=16 trial=5 method=poll50 worker=5 detected=70638 dispatches=20 empty_polls=19
+CONC n=16 trial=5 method=poll50 worker=13 detected=70639 dispatches=20 empty_polls=19
+CONC n=16 trial=5 method=poll50 worker=15 detected=70641 dispatches=20 empty_polls=19
+CONC n=16 trial=5 method=poll50 worker=6 detected=70643 dispatches=20 empty_polls=19
+CONC n=16 trial=5 method=poll50 worker=0 detected=70644 dispatches=21 empty_polls=20
+CONC n=16 trial=5 method=poll50 worker=12 detected=70645 dispatches=20 empty_polls=19
+CONC n=16 trial=5 method=poll50 worker=9 detected=70647 dispatches=20 empty_polls=19
+CONC n=16 trial=5 method=poll50 worker=1 detected=70648 dispatches=21 empty_polls=20
+CONC n=16 trial=5 method=poll50 worker=11 detected=70653 dispatches=21 empty_polls=20
+CONC n=16 trial=5 method=poll50 worker=14 detected=70651 dispatches=20 empty_polls=19
+CONC_WRITE n=16 trial=6 method=poll50 worker=0 written=71813
+CONC_WRITE n=16 trial=6 method=poll50 worker=1 written=71821
+CONC_WRITE n=16 trial=6 method=poll50 worker=2 written=71826
+CONC_WRITE n=16 trial=6 method=poll50 worker=3 written=71830
+CONC_WRITE n=16 trial=6 method=poll50 worker=4 written=71835
+CONC_WRITE n=16 trial=6 method=poll50 worker=5 written=71839
+CONC_WRITE n=16 trial=6 method=poll50 worker=6 written=71843
+CONC_WRITE n=16 trial=6 method=poll50 worker=7 written=71846
+CONC_WRITE n=16 trial=6 method=poll50 worker=8 written=71850
+CONC_WRITE n=16 trial=6 method=poll50 worker=9 written=71856
+CONC_WRITE n=16 trial=6 method=poll50 worker=10 written=71860
+CONC_WRITE n=16 trial=6 method=poll50 worker=11 written=71864
+CONC_WRITE n=16 trial=6 method=poll50 worker=12 written=71867
+CONC_WRITE n=16 trial=6 method=poll50 worker=13 written=71872
+CONC_WRITE n=16 trial=6 method=poll50 worker=14 written=71876
+CONC_WRITE n=16 trial=6 method=poll50 worker=15 written=71879
+CONC n=16 trial=6 method=poll50 worker=9 detected=71884 dispatches=19 empty_polls=18
+CONC n=16 trial=6 method=poll50 worker=3 detected=71885 dispatches=19 empty_polls=18
+CONC n=16 trial=6 method=poll50 worker=13 detected=71887 dispatches=19 empty_polls=18
+CONC n=16 trial=6 method=poll50 worker=15 detected=71888 dispatches=19 empty_polls=18
+CONC n=16 trial=6 method=poll50 worker=10 detected=71890 dispatches=20 empty_polls=18
+CONC n=16 trial=6 method=poll50 worker=14 detected=71891 dispatches=19 empty_polls=18
+CONC n=16 trial=6 method=poll50 worker=0 detected=71892 dispatches=20 empty_polls=19
+CONC n=16 trial=6 method=poll50 worker=2 detected=71894 dispatches=20 empty_polls=19
+CONC n=16 trial=6 method=poll50 worker=1 detected=71895 dispatches=20 empty_polls=19
+CONC n=16 trial=6 method=poll50 worker=6 detected=71897 dispatches=20 empty_polls=19
+CONC n=16 trial=6 method=poll50 worker=11 detected=71898 dispatches=20 empty_polls=19
+CONC n=16 trial=6 method=poll50 worker=5 detected=71900 dispatches=20 empty_polls=19
+CONC n=16 trial=6 method=poll50 worker=8 detected=71902 dispatches=20 empty_polls=19
+CONC n=16 trial=6 method=poll50 worker=7 detected=71903 dispatches=20 empty_polls=19
+CONC n=16 trial=6 method=poll50 worker=4 detected=71904 dispatches=20 empty_polls=19
+CONC n=16 trial=6 method=poll50 worker=12 detected=71907 dispatches=20 empty_polls=19
+NOISE n=16 trial=6 still_waiting=16
+CONC_WRITE n=16 trial=6 method=event worker=0 written=73055
+CONC_WRITE n=16 trial=6 method=event worker=1 written=73063
+CONC_WRITE n=16 trial=6 method=event worker=2 written=73070
+CONC_WRITE n=16 trial=6 method=event worker=3 written=73075
+CONC_WRITE n=16 trial=6 method=event worker=4 written=73081
+CONC_WRITE n=16 trial=6 method=event worker=5 written=73085
+CONC_WRITE n=16 trial=6 method=event worker=6 written=73093
+CONC_WRITE n=16 trial=6 method=event worker=7 written=73099
+CONC_WRITE n=16 trial=6 method=event worker=8 written=73104
+CONC_WRITE n=16 trial=6 method=event worker=9 written=73109
+CONC_WRITE n=16 trial=6 method=event worker=10 written=73115
+CONC_WRITE n=16 trial=6 method=event worker=11 written=73120
+CONC_WRITE n=16 trial=6 method=event worker=12 written=73126
+CONC_WRITE n=16 trial=6 method=event worker=13 written=73133
+CONC_WRITE n=16 trial=6 method=event worker=14 written=73139
+CONC_WRITE n=16 trial=6 method=event worker=15 written=73144
+CONC n=16 trial=6 method=event worker=0 detected=73150 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=1 detected=73152 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=2 detected=73153 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=3 detected=73154 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=4 detected=73155 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=5 detected=73156 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=7 detected=73158 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=8 detected=73159 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=9 detected=73160 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=10 detected=73161 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=11 detected=73162 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=12 detected=73164 dispatches=2 empty_polls=0
+CONC n=16 trial=6 method=event worker=13 detected=73165 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=14 detected=73166 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=15 detected=73167 dispatches=1 empty_polls=0
+CONC n=16 trial=6 method=event worker=6 detected=73157 dispatches=1 empty_polls=0
+NOISE n=16 trial=7 still_waiting=16
+CONC_WRITE n=16 trial=7 method=event worker=0 written=74370
+CONC_WRITE n=16 trial=7 method=event worker=1 written=74377
+CONC_WRITE n=16 trial=7 method=event worker=2 written=74382
+CONC_WRITE n=16 trial=7 method=event worker=3 written=74386
+CONC_WRITE n=16 trial=7 method=event worker=4 written=74391
+CONC_WRITE n=16 trial=7 method=event worker=5 written=74395
+CONC_WRITE n=16 trial=7 method=event worker=6 written=74400
+CONC_WRITE n=16 trial=7 method=event worker=7 written=74405
+CONC_WRITE n=16 trial=7 method=event worker=8 written=74409
+CONC_WRITE n=16 trial=7 method=event worker=9 written=74415
+CONC_WRITE n=16 trial=7 method=event worker=10 written=74420
+CONC_WRITE n=16 trial=7 method=event worker=11 written=74424
+CONC_WRITE n=16 trial=7 method=event worker=12 written=74428
+CONC_WRITE n=16 trial=7 method=event worker=13 written=74433
+CONC_WRITE n=16 trial=7 method=event worker=14 written=74438
+CONC_WRITE n=16 trial=7 method=event worker=15 written=74442
+CONC n=16 trial=7 method=event worker=0 detected=74451 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=2 detected=74453 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=3 detected=74454 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=4 detected=74456 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=5 detected=74457 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=6 detected=74458 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=7 detected=74459 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=8 detected=74460 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=9 detected=74461 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=10 detected=74462 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=11 detected=74463 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=12 detected=74464 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=13 detected=74465 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=14 detected=74466 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=15 detected=74468 dispatches=1 empty_polls=0
+CONC n=16 trial=7 method=event worker=1 detected=74453 dispatches=1 empty_polls=0
+CONC_WRITE n=16 trial=7 method=poll50 worker=0 written=75666
+CONC_WRITE n=16 trial=7 method=poll50 worker=1 written=75672
+CONC_WRITE n=16 trial=7 method=poll50 worker=2 written=75676
+CONC_WRITE n=16 trial=7 method=poll50 worker=3 written=75680
+CONC_WRITE n=16 trial=7 method=poll50 worker=4 written=75684
+CONC_WRITE n=16 trial=7 method=poll50 worker=5 written=75689
+CONC_WRITE n=16 trial=7 method=poll50 worker=6 written=75693
+CONC_WRITE n=16 trial=7 method=poll50 worker=7 written=75698
+CONC_WRITE n=16 trial=7 method=poll50 worker=8 written=75702
+CONC_WRITE n=16 trial=7 method=poll50 worker=9 written=75706
+CONC_WRITE n=16 trial=7 method=poll50 worker=10 written=75710
+CONC_WRITE n=16 trial=7 method=poll50 worker=11 written=75715
+CONC_WRITE n=16 trial=7 method=poll50 worker=12 written=75719
+CONC_WRITE n=16 trial=7 method=poll50 worker=13 written=75725
+CONC_WRITE n=16 trial=7 method=poll50 worker=14 written=75730
+CONC_WRITE n=16 trial=7 method=poll50 worker=15 written=75734
+CONC n=16 trial=7 method=poll50 worker=8 detected=75739 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=3 detected=75741 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=1 detected=75742 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=0 detected=75744 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=2 detected=75745 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=4 detected=75747 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=9 detected=75749 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=11 detected=75750 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=5 detected=75752 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=13 detected=75754 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=14 detected=75755 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=12 detected=75757 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=6 detected=75759 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=10 detected=75760 dispatches=21 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=7 detected=75748 dispatches=20 empty_polls=19
+CONC n=16 trial=7 method=poll50 worker=15 detected=75758 dispatches=20 empty_polls=19
+agent_demo pid=4 exit=0 domain_release=0

@@ -1,0 +1,9 @@
+﻿variant,operation,median_ms,min_ms,max_ms
+indexed,create,16.4792,15.5,18.9167
+indexed,tag,1.5208,1.3333,1.8333
+indexed,write,4.1042,3.875,4.6667
+indexed,query,0.0625,0.0625,0.0938
+scan,create,15.9583,15.0,16.9167
+scan,tag,1.3438,1.1875,1.5417
+scan,write,3.8021,3.4583,4.1042
+scan,query,0.25,0.2344,0.2656

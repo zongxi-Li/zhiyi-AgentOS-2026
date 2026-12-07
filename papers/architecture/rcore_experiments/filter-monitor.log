@@ -1,0 +1,288 @@
+make: Entering directory '/tmp/zhiyi-baseline-src-MN0Uli/os'
+[0;32mQEMU version is 7.0.0(>=7), OK![0m
+[rustsbi] RustSBI version 0.3.1, adapting to RISC-V SBI v1.0.0
+.______       __    __      _______.___________.  _______..______   __
+|   _  \     |  |  |  |    /       |           | /       ||   _  \ |  |
+|  |_)  |    |  |  |  |   |   (----`---|  |----`|   (----`|  |_)  ||  |
+|      /     |  |  |  |    \   \       |  |      \   \    |   _  < |  |
+|  |\  \----.|  `--'  |.----)   |      |  |  .----)   |   |  |_)  ||  |
+| _| `._____| \______/ |_______/       |__|  |_______/    |______/ |__|
+[rustsbi] Implementation     : RustSBI-QEMU Version 0.2.0-alpha.2
+[rustsbi] Platform Name      : riscv-virtio,qemu
+[rustsbi] Platform SMP       : 1
+[rustsbi] Platform Memory    : 0x80000000..0x88000000
+[rustsbi] Boot HART          : 0
+[rustsbi] Device Tree Region : 0x87000000..0x87000ef2
+[rustsbi] Firmware Address   : 0x80000000
+[rustsbi] Supervisor Address : 0x80200000
+[rustsbi] pmp01: 0x00000000..0x80000000 (-wr)
+[rustsbi] pmp02: 0x80000000..0x80200000 (---)
+[rustsbi] pmp03: 0x80200000..0x88000000 (xwr)
+[rustsbi] pmp04: 0x88000000..0x00000000 (-wr)
+[34m[ INFO] CLOCK_FREQ from device tree: 10000000[0m
+[34m[ INFO] KERN: init gpu[0m
+[34m[ INFO] Device features EDID | NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] Config: Config { events_read: ReadOnly(Volatile(0)), num_scanouts: Volatile(1) }[0m
+[34m[ INFO] => RespDisplayInfo { header: CtrlHeader { hdr_type: OkDisplayInfo, flags: 0, fence_id: 0, ctx_id: 0, _padding: 0 }, rect: Rect { x: 0, y: 0, width: 1280, height: 800 }, enabled: 1, flags: 0 }[0m
+[34m[ INFO] KERN: init keyboard[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init mouse[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init trap[0m
+/**** APPS ****
+[34m[ INFO] device features: SEG_MAX | GEOMETRY | BLK_SIZE | SCSI | FLUSH | TOPOLOGY | CONFIG_WCE | DISCARD | WRITE_ZEROES | NOTIFY_ON_EMPTY | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] config: BlkConfig { capacity: Volatile(65536), size_max: Volatile(0), seg_max: Volatile(254), cylinders: Volatile(65), heads: Volatile(16), sectors: Volatile(63), blk_size: Volatile(512), physical_block_exp: Volatile(0), alignment_offset: Volatile(0), min_io_size: Volatile(0), opt_io_size: Volatile(0) }[0m
+[34m[ INFO] found a block device of size 32768KB[0m
+huge_write_mt
+filetest_simple
+adder_mutex_blocking
+gui_tri
+adder_simple_spin
+agent_worker
+adder_mutex_spin
+until_timeout
+gui_shape
+stackless_coroutine
+cat
+stack_overflow
+sleep
+tcp_simplehttp
+forktest
+priv_inst
+mpsc_sem
+agent_acceptance
+adder_atomic
+infloop
+huge_write
+peterson
+inputdev_event
+user_shell
+priv_csr
+condsync_condvar
+threads
+threads_arg
+agent_file_worker
+gui_move
+sleep_simple
+agent_demo
+random_num
+oscode_bridge
+sync_sem
+adder_peterson_spin
+barrier_condvar
+udp
+adder
+agent_scenario
+store_fault
+context_smoke
+yield
+count_lines
+condsync_sem
+forktree
+forktest2
+usertests
+gui_snake
+matrix
+pipe_large_test
+hello_world
+agent_smoke
+initproc
+forktest_simple
+adder_peterson_yield
+eisenberg
+adder_simple_yield
+agent_loop_monitor
+barrier_fail
+pipetest
+stackful_coroutine
+phil_din_mutex
+fantastic_text
+cmdline_args
+run_pipe_test
+exit
+race_adder_arg
+cap_smoke
+**************/
+Rust user shell
+>> agent_demo monitor
+FILTER rate=0 trial=0 method=0 detected=1383 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=0 method=0 written=1329 began=276 noise_writes=0
+FILTER rate=0 trial=0 method=1 detected=2464 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=0 method=1 written=2456 began=1404 noise_writes=0
+FILTER rate=0 trial=0 method=2 detected=3555 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=0 method=2 written=3547 began=2488 noise_writes=0
+FILTER rate=0 trial=1 method=1 detected=4643 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=1 method=1 written=4633 began=3568 noise_writes=0
+FILTER rate=0 trial=1 method=2 detected=5741 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=1 method=2 written=5732 began=4665 noise_writes=0
+FILTER rate=0 trial=1 method=0 detected=6852 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=1 method=0 written=6819 began=5751 noise_writes=0
+FILTER rate=0 trial=2 method=2 detected=7964 dispatches=2 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=2 method=2 written=7953 began=6873 noise_writes=0
+FILTER rate=0 trial=2 method=0 detected=9075 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=2 method=0 written=9053 began=7973 noise_writes=0
+FILTER rate=0 trial=2 method=1 detected=10190 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=2 method=1 written=10176 began=9096 noise_writes=0
+FILTER rate=0 trial=3 method=0 detected=11337 dispatches=22 empty_checks=21 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=3 method=0 written=11286 began=10197 noise_writes=0
+FILTER rate=0 trial=3 method=1 detected=12465 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=3 method=1 written=12456 began=11357 noise_writes=0
+FILTER rate=0 trial=3 method=2 detected=13590 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=3 method=2 written=13583 began=12487 noise_writes=0
+FILTER rate=0 trial=4 method=1 detected=14672 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=4 method=1 written=14665 began=13604 noise_writes=0
+FILTER rate=0 trial=4 method=2 detected=15753 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=4 method=2 written=15742 began=14686 noise_writes=0
+FILTER rate=0 trial=4 method=0 detected=16856 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=4 method=0 written=16823 began=15764 noise_writes=0
+FILTER rate=0 trial=5 method=2 detected=17956 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=5 method=2 written=17950 began=16877 noise_writes=0
+FILTER rate=0 trial=5 method=0 detected=19053 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=5 method=0 written=19032 began=17963 noise_writes=0
+FILTER rate=0 trial=5 method=1 detected=20153 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=0 trial=5 method=1 written=20147 began=19075 noise_writes=0
+FILTER rate=5 trial=0 method=0 detected=21260 dispatches=21 empty_checks=20 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=5 trial=0 method=0 written=21219 began=20161 noise_writes=5
+FILTER rate=5 trial=0 method=1 detected=22340 dispatches=6 empty_checks=0 irrelevant_wakes=5 dropped=0
+FILTER_WRITE rate=5 trial=0 method=1 written=22331 began=21280 noise_writes=5
+FILTER rate=5 trial=0 method=2 detected=23425 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=5 trial=0 method=2 written=23417 began=22363 noise_writes=5
+FILTER rate=5 trial=1 method=1 detected=24511 dispatches=6 empty_checks=0 irrelevant_wakes=5 dropped=0
+FILTER_WRITE rate=5 trial=1 method=1 written=24504 began=23438 noise_writes=5
+FILTER rate=5 trial=1 method=2 detected=25598 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=5 trial=1 method=2 written=25591 began=24526 noise_writes=5
+FILTER rate=5 trial=1 method=0 detected=26711 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=5 trial=1 method=0 written=26678 began=25607 noise_writes=5
+FILTER rate=5 trial=2 method=2 detected=27826 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=5 trial=2 method=2 written=27818 began=26732 noise_writes=5
+FILTER rate=5 trial=2 method=0 detected=28948 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=5 trial=2 method=0 written=28915 began=27835 noise_writes=5
+FILTER rate=5 trial=2 method=1 detected=30061 dispatches=6 empty_checks=0 irrelevant_wakes=5 dropped=0
+FILTER_WRITE rate=5 trial=2 method=1 written=30052 began=28968 noise_writes=5
+FILTER rate=5 trial=3 method=0 detected=31197 dispatches=21 empty_checks=20 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=5 trial=3 method=0 written=31165 began=30069 noise_writes=5
+FILTER rate=5 trial=3 method=1 detected=32326 dispatches=6 empty_checks=0 irrelevant_wakes=5 dropped=0
+FILTER_WRITE rate=5 trial=3 method=1 written=32318 began=31219 noise_writes=5
+FILTER rate=5 trial=3 method=2 detected=33458 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=5 trial=3 method=2 written=33451 began=32353 noise_writes=5
+FILTER rate=5 trial=4 method=1 detected=34545 dispatches=6 empty_checks=0 irrelevant_wakes=5 dropped=0
+FILTER_WRITE rate=5 trial=4 method=1 written=34537 began=33472 noise_writes=5
+FILTER rate=5 trial=4 method=2 detected=35640 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=5 trial=4 method=2 written=35632 began=34569 noise_writes=5
+FILTER rate=5 trial=4 method=0 detected=36759 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=5 trial=4 method=0 written=36705 began=35647 noise_writes=5
+FILTER rate=5 trial=5 method=2 detected=37862 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=5 trial=5 method=2 written=37854 began=36781 noise_writes=5
+FILTER rate=5 trial=5 method=0 detected=38960 dispatches=21 empty_checks=20 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=5 trial=5 method=0 written=38938 began=37870 noise_writes=5
+FILTER rate=5 trial=5 method=1 detected=40064 dispatches=6 empty_checks=0 irrelevant_wakes=5 dropped=0
+FILTER_WRITE rate=5 trial=5 method=1 written=40055 began=38981 noise_writes=5
+FILTER rate=10 trial=0 method=0 detected=41180 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=10 trial=0 method=0 written=41126 began=40073 noise_writes=10
+FILTER rate=10 trial=0 method=1 detected=42267 dispatches=12 empty_checks=0 irrelevant_wakes=10 dropped=0
+FILTER_WRITE rate=10 trial=0 method=1 written=42256 began=41202 noise_writes=10
+FILTER rate=10 trial=0 method=2 detected=43348 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=10 trial=0 method=2 written=43339 began=42287 noise_writes=10
+FILTER rate=10 trial=1 method=1 detected=44451 dispatches=11 empty_checks=0 irrelevant_wakes=10 dropped=0
+FILTER_WRITE rate=10 trial=1 method=1 written=44438 began=43371 noise_writes=10
+FILTER rate=10 trial=1 method=2 detected=45550 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=10 trial=1 method=2 written=45542 began=44470 noise_writes=10
+FILTER rate=10 trial=1 method=0 detected=46640 dispatches=21 empty_checks=20 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=10 trial=1 method=0 written=46630 began=45560 noise_writes=10
+FILTER rate=10 trial=2 method=2 detected=47747 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=10 trial=2 method=2 written=47740 began=46661 noise_writes=10
+FILTER rate=10 trial=2 method=0 detected=48849 dispatches=21 empty_checks=20 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=10 trial=2 method=0 written=48842 began=47757 noise_writes=10
+FILTER rate=10 trial=2 method=1 detected=49954 dispatches=11 empty_checks=0 irrelevant_wakes=10 dropped=0
+FILTER_WRITE rate=10 trial=2 method=1 written=49945 began=48863 noise_writes=10
+FILTER rate=10 trial=3 method=0 detected=51065 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=10 trial=3 method=0 written=51061 began=49963 noise_writes=10
+FILTER rate=10 trial=3 method=1 detected=52184 dispatches=11 empty_checks=0 irrelevant_wakes=10 dropped=0
+FILTER_WRITE rate=10 trial=3 method=1 written=52176 began=51082 noise_writes=10
+FILTER rate=10 trial=3 method=2 detected=53309 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=10 trial=3 method=2 written=53303 began=52208 noise_writes=10
+FILTER rate=10 trial=4 method=1 detected=54397 dispatches=11 empty_checks=0 irrelevant_wakes=10 dropped=0
+FILTER_WRITE rate=10 trial=4 method=1 written=54386 began=53324 noise_writes=10
+FILTER rate=10 trial=4 method=2 detected=55489 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=10 trial=4 method=2 written=55483 began=54418 noise_writes=10
+FILTER rate=10 trial=4 method=0 detected=56591 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=10 trial=4 method=0 written=56560 began=55496 noise_writes=10
+FILTER rate=10 trial=5 method=2 detected=57690 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=10 trial=5 method=2 written=57682 began=56610 noise_writes=10
+FILTER rate=10 trial=5 method=0 detected=58809 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=10 trial=5 method=0 written=58777 began=57700 noise_writes=10
+FILTER rate=10 trial=5 method=1 detected=59911 dispatches=11 empty_checks=0 irrelevant_wakes=10 dropped=0
+FILTER_WRITE rate=10 trial=5 method=1 written=59904 began=58830 noise_writes=10
+FILTER rate=20 trial=0 method=0 detected=61025 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=20 trial=0 method=0 written=60971 began=59919 noise_writes=20
+FILTER rate=20 trial=0 method=1 detected=62110 dispatches=21 empty_checks=0 irrelevant_wakes=20 dropped=0
+FILTER_WRITE rate=20 trial=0 method=1 written=62102 began=61047 noise_writes=20
+FILTER rate=20 trial=0 method=2 detected=63199 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=20 trial=0 method=2 written=63192 began=62135 noise_writes=20
+FILTER rate=20 trial=1 method=1 detected=64301 dispatches=21 empty_checks=0 irrelevant_wakes=20 dropped=0
+FILTER_WRITE rate=20 trial=1 method=1 written=64290 began=63224 noise_writes=20
+FILTER rate=20 trial=1 method=2 detected=65396 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=20 trial=1 method=2 written=65390 began=64322 noise_writes=20
+FILTER rate=20 trial=1 method=0 detected=66511 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=20 trial=1 method=0 written=66467 began=65404 noise_writes=20
+FILTER rate=20 trial=2 method=2 detected=67618 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=20 trial=2 method=2 written=67609 began=66532 noise_writes=20
+FILTER rate=20 trial=2 method=0 detected=68756 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=20 trial=2 method=0 written=68713 began=67627 noise_writes=20
+FILTER rate=20 trial=2 method=1 detected=69865 dispatches=21 empty_checks=0 irrelevant_wakes=20 dropped=0
+FILTER_WRITE rate=20 trial=2 method=1 written=69854 began=68778 noise_writes=20
+FILTER rate=20 trial=3 method=0 detected=70981 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=20 trial=3 method=0 written=70970 began=69877 noise_writes=20
+FILTER rate=20 trial=3 method=1 detected=72103 dispatches=21 empty_checks=0 irrelevant_wakes=20 dropped=0
+FILTER_WRITE rate=20 trial=3 method=1 written=72096 began=71002 noise_writes=20
+FILTER rate=20 trial=3 method=2 detected=73218 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=20 trial=3 method=2 written=73212 began=72116 noise_writes=20
+FILTER rate=20 trial=4 method=1 detected=74295 dispatches=21 empty_checks=0 irrelevant_wakes=20 dropped=0
+FILTER_WRITE rate=20 trial=4 method=1 written=74287 began=73232 noise_writes=20
+FILTER rate=20 trial=4 method=2 detected=75386 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=20 trial=4 method=2 written=75378 began=74319 noise_writes=20
+FILTER rate=20 trial=4 method=0 detected=76471 dispatches=19 empty_checks=18 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=20 trial=4 method=0 written=76460 began=75396 noise_writes=20
+FILTER rate=20 trial=5 method=2 detected=77574 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=20 trial=5 method=2 written=77566 began=76493 noise_writes=20
+FILTER rate=20 trial=5 method=0 detected=78700 dispatches=20 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=20 trial=5 method=0 written=78656 began=77588 noise_writes=20
+FILTER rate=20 trial=5 method=1 detected=79808 dispatches=21 empty_checks=0 irrelevant_wakes=20 dropped=0
+FILTER_WRITE rate=20 trial=5 method=1 written=79799 began=78721 noise_writes=20
+FILTER rate=40 trial=0 method=0 detected=80899 dispatches=19 empty_checks=18 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=40 trial=0 method=0 written=80877 began=79819 noise_writes=40
+FILTER rate=40 trial=0 method=1 detected=81987 dispatches=41 empty_checks=0 irrelevant_wakes=40 dropped=0
+FILTER_WRITE rate=40 trial=0 method=1 written=81980 began=80920 noise_writes=40
+FILTER rate=40 trial=0 method=2 detected=83071 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=40 trial=0 method=2 written=83063 began=82012 noise_writes=40
+FILTER rate=40 trial=1 method=1 detected=84165 dispatches=41 empty_checks=0 irrelevant_wakes=40 dropped=0
+FILTER_WRITE rate=40 trial=1 method=1 written=84158 began=83094 noise_writes=40
+FILTER rate=40 trial=1 method=2 detected=85268 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=40 trial=1 method=2 written=85260 began=84190 noise_writes=40
+FILTER rate=40 trial=1 method=0 detected=86355 dispatches=19 empty_checks=18 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=40 trial=1 method=0 written=86345 began=85276 noise_writes=40
+FILTER rate=40 trial=2 method=2 detected=87472 dispatches=2 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=40 trial=2 method=2 written=87461 began=86376 noise_writes=40
+FILTER rate=40 trial=2 method=0 detected=88615 dispatches=21 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=40 trial=2 method=0 written=88569 began=87481 noise_writes=40
+FILTER rate=40 trial=2 method=1 detected=89729 dispatches=41 empty_checks=0 irrelevant_wakes=40 dropped=0
+FILTER_WRITE rate=40 trial=2 method=1 written=89721 began=88636 noise_writes=40
+FILTER rate=40 trial=3 method=0 detected=90872 dispatches=21 empty_checks=19 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=40 trial=3 method=0 written=90839 began=89741 noise_writes=40
+FILTER rate=40 trial=3 method=1 detected=91988 dispatches=41 empty_checks=0 irrelevant_wakes=40 dropped=0
+FILTER_WRITE rate=40 trial=3 method=1 written=91982 began=90893 noise_writes=40
+FILTER rate=40 trial=3 method=2 detected=93109 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=40 trial=3 method=2 written=93101 began=92003 noise_writes=40
+FILTER rate=40 trial=4 method=1 detected=94201 dispatches=41 empty_checks=0 irrelevant_wakes=40 dropped=0
+FILTER_WRITE rate=40 trial=4 method=1 written=94195 began=93135 noise_writes=40
+FILTER rate=40 trial=4 method=2 detected=95279 dispatches=1 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=40 trial=4 method=2 written=95272 began=94217 noise_writes=40
+FILTER rate=40 trial=4 method=0 detected=96361 dispatches=19 empty_checks=18 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=40 trial=4 method=0 written=96350 began=95287 noise_writes=40
+FILTER rate=40 trial=5 method=2 detected=97458 dispatches=2 empty_checks=0 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=40 trial=5 method=2 written=97450 began=96382 noise_writes=40
+FILTER rate=40 trial=5 method=0 detected=98548 dispatches=19 empty_checks=18 irrelevant_wakes=0 dropped=0
+FILTER_WRITE rate=40 trial=5 method=0 written=98538 began=97466 noise_writes=40
+FILTER rate=40 trial=5 method=1 detected=99654 dispatches=41 empty_checks=0 irrelevant_wakes=40 dropped=0
+FILTER_WRITE rate=40 trial=5 method=1 written=99646 began=98569 noise_writes=40
+agent_demo pid=4 exit=0 domain_release=0

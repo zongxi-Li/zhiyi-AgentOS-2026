@@ -1,0 +1,9 @@
+﻿agents,method,trials,agent_samples,median_total_dispatches,median_empty_queries,p95_latency_ms
+1,poll50,8,8,20.0,19.0,50.8
+4,poll50,8,32,80.0,76.0,48.85
+8,poll50,8,64,160.5,152.0,45.85
+16,poll50,8,128,318.5,302.5,86.65
+1,event,8,8,1.0,0.0,9.65
+4,event,8,32,4.0,0.0,51.9
+8,event,8,64,8.0,0.0,41.55
+16,event,8,128,16.0,0.0,80.3

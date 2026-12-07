@@ -1,0 +1,348 @@
+make: Entering directory '/tmp/zhiyi-react-src-kECvaY/os'
+[0;32mQEMU version is 7.0.0(>=7), OK![0m
+[rustsbi] RustSBI version 0.3.1, adapting to RISC-V SBI v1.0.0
+.______       __    __      _______.___________.  _______..______   __
+|   _  \     |  |  |  |    /       |           | /       ||   _  \ |  |
+|  |_)  |    |  |  |  |   |   (----`---|  |----`|   (----`|  |_)  ||  |
+|      /     |  |  |  |    \   \       |  |      \   \    |   _  < |  |
+|  |\  \----.|  `--'  |.----)   |      |  |  .----)   |   |  |_)  ||  |
+| _| `._____| \______/ |_______/       |__|  |_______/    |______/ |__|
+[rustsbi] Implementation     : RustSBI-QEMU Version 0.2.0-alpha.2
+[rustsbi] Platform Name      : riscv-virtio,qemu
+[rustsbi] Platform SMP       : 1
+[rustsbi] Platform Memory    : 0x80000000..0x88000000
+[rustsbi] Boot HART          : 0
+[rustsbi] Device Tree Region : 0x87000000..0x87000ef2
+[rustsbi] Firmware Address   : 0x80000000
+[rustsbi] Supervisor Address : 0x80200000
+[rustsbi] pmp01: 0x00000000..0x80000000 (-wr)
+[rustsbi] pmp02: 0x80000000..0x80200000 (---)
+[rustsbi] pmp03: 0x80200000..0x88000000 (xwr)
+[rustsbi] pmp04: 0x88000000..0x00000000 (-wr)
+[34m[ INFO] CLOCK_FREQ from device tree: 10000000[0m
+[34m[ INFO] KERN: init gpu[0m
+[34m[ INFO] Device features EDID | NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] Config: Config { events_read: ReadOnly(Volatile(0)), num_scanouts: Volatile(1) }[0m
+[34m[ INFO] => RespDisplayInfo { header: CtrlHeader { hdr_type: OkDisplayInfo, flags: 0, fence_id: 0, ctx_id: 0, _padding: 0 }, rect: Rect { x: 0, y: 0, width: 1280, height: 800 }, enabled: 1, flags: 0 }[0m
+[34m[ INFO] KERN: init keyboard[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init mouse[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init trap[0m
+/**** APPS ****
+[34m[ INFO] device features: SEG_MAX | GEOMETRY | BLK_SIZE | SCSI | FLUSH | TOPOLOGY | CONFIG_WCE | DISCARD | WRITE_ZEROES | NOTIFY_ON_EMPTY | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] config: BlkConfig { capacity: Volatile(65536), size_max: Volatile(0), seg_max: Volatile(254), cylinders: Volatile(65), heads: Volatile(16), sectors: Volatile(63), blk_size: Volatile(512), physical_block_exp: Volatile(0), alignment_offset: Volatile(0), min_io_size: Volatile(0), opt_io_size: Volatile(0) }[0m
+[34m[ INFO] found a block device of size 32768KB[0m
+huge_write_mt
+filetest_simple
+adder_mutex_blocking
+gui_tri
+adder_simple_spin
+agent_worker
+adder_mutex_spin
+until_timeout
+gui_shape
+stackless_coroutine
+cat
+stack_overflow
+sleep
+tcp_simplehttp
+forktest
+priv_inst
+mpsc_sem
+agent_acceptance
+adder_atomic
+infloop
+huge_write
+peterson
+inputdev_event
+user_shell
+priv_csr
+condsync_condvar
+threads
+threads_arg
+agent_file_worker
+gui_move
+sleep_simple
+agent_demo
+random_num
+oscode_bridge
+sync_sem
+adder_peterson_spin
+barrier_condvar
+udp
+adder
+agent_scenario
+store_fault
+context_smoke
+yield
+count_lines
+condsync_sem
+forktree
+forktest2
+usertests
+gui_snake
+matrix
+pipe_large_test
+hello_world
+agent_smoke
+initproc
+forktest_simple
+adder_peterson_yield
+eisenberg
+adder_simple_yield
+agent_loop_monitor
+barrier_fail
+pipetest
+stackful_coroutine
+phil_din_mutex
+fantastic_text
+cmdline_args
+run_pipe_test
+exit
+race_adder_arg
+cap_smoke
+**************/
+Rust user shell
+>> agent_demo monitor
+SCHED trial=0 period=0 detected=1308 dispatches=1 polls=0
+TRIGGER trial=0 period=0 written=1273 planned_ms=1019
+SCHED trial=0 period=10 detected=2376 dispatches=91 polls=90
+TRIGGER trial=0 period=10 written=2346 planned_ms=1019
+SCHED trial=0 period=50 detected=3428 dispatches=19 polls=18
+TRIGGER trial=0 period=50 written=3406 planned_ms=1019
+SCHED trial=0 period=100 detected=4525 dispatches=10 polls=9
+TRIGGER trial=0 period=100 written=4467 planned_ms=1019
+SCHED trial=1 period=10 detected=5667 dispatches=100 polls=99
+TRIGGER trial=1 period=10 written=5636 planned_ms=1092
+SCHED trial=1 period=50 detected=6787 dispatches=20 polls=19
+TRIGGER trial=1 period=50 written=6772 planned_ms=1092
+SCHED trial=1 period=100 detected=7990 dispatches=11 polls=10
+TRIGGER trial=1 period=100 written=7903 planned_ms=1092
+SCHED trial=1 period=0 detected=9117 dispatches=1 polls=0
+TRIGGER trial=1 period=0 written=9107 planned_ms=1092
+SCHED trial=2 period=50 detected=10226 dispatches=20 polls=19
+TRIGGER trial=2 period=50 written=10172 planned_ms=1044
+SCHED trial=2 period=100 detected=11332 dispatches=10 polls=9
+TRIGGER trial=2 period=100 written=11280 planned_ms=1044
+SCHED trial=2 period=0 detected=12436 dispatches=1 polls=0
+TRIGGER trial=2 period=0 written=12406 planned_ms=1044
+SCHED trial=2 period=10 detected=13533 dispatches=92 polls=91
+TRIGGER trial=2 period=10 written=13494 planned_ms=1044
+SCHED trial=3 period=100 detected=14740 dispatches=11 polls=10
+TRIGGER trial=3 period=100 written=14684 planned_ms=1117
+SCHED trial=3 period=0 detected=15893 dispatches=1 polls=0
+TRIGGER trial=3 period=0 written=15885 planned_ms=1117
+SCHED trial=3 period=10 detected=17062 dispatches=101 polls=100
+TRIGGER trial=3 period=10 written=17029 planned_ms=1117
+SCHED trial=3 period=50 detected=18264 dispatches=21 polls=20
+TRIGGER trial=3 period=50 written=18195 planned_ms=1117
+SCHED trial=4 period=0 detected=19365 dispatches=1 polls=0
+TRIGGER trial=4 period=0 written=19358 planned_ms=1069
+SCHED trial=4 period=10 detected=20459 dispatches=96 polls=95
+TRIGGER trial=4 period=10 written=20449 planned_ms=1069
+SCHED trial=4 period=50 detected=21570 dispatches=20 polls=19
+TRIGGER trial=4 period=50 written=21549 planned_ms=1069
+SCHED trial=4 period=100 detected=22676 dispatches=10 polls=9
+TRIGGER trial=4 period=100 written=22655 planned_ms=1069
+SCHED trial=5 period=10 detected=23750 dispatches=93 polls=92
+TRIGGER trial=5 period=10 written=23717 planned_ms=1021
+SCHED trial=5 period=50 detected=24822 dispatches=19 polls=18
+TRIGGER trial=5 period=50 written=24791 planned_ms=1021
+SCHED trial=5 period=100 detected=25904 dispatches=10 polls=9
+TRIGGER trial=5 period=100 written=25855 planned_ms=1021
+SCHED trial=5 period=0 detected=26967 dispatches=3 polls=0
+TRIGGER trial=5 period=0 written=26957 planned_ms=1021
+SCHED trial=6 period=50 detected=28131 dispatches=21 polls=20
+TRIGGER trial=6 period=50 written=28074 planned_ms=1094
+SCHED trial=6 period=100 detected=29336 dispatches=11 polls=10
+TRIGGER trial=6 period=100 written=29238 planned_ms=1094
+SCHED trial=6 period=0 detected=30461 dispatches=1 polls=0
+TRIGGER trial=6 period=0 written=30455 planned_ms=1094
+SCHED trial=6 period=10 detected=31595 dispatches=98 polls=97
+TRIGGER trial=6 period=10 written=31565 planned_ms=1094
+SCHED trial=7 period=100 detected=32676 dispatches=10 polls=9
+TRIGGER trial=7 period=100 written=32655 planned_ms=1046
+SCHED trial=7 period=0 detected=33759 dispatches=1 polls=0
+TRIGGER trial=7 period=0 written=33751 planned_ms=1046
+SCHED trial=7 period=10 detected=34831 dispatches=95 polls=94
+TRIGGER trial=7 period=10 written=34822 planned_ms=1046
+SCHED trial=7 period=50 detected=35933 dispatches=20 polls=19
+TRIGGER trial=7 period=50 written=35890 planned_ms=1046
+SCHED trial=8 period=0 detected=37089 dispatches=1 polls=0
+TRIGGER trial=8 period=0 written=37083 planned_ms=1119
+SCHED trial=8 period=10 detected=38225 dispatches=102 polls=101
+TRIGGER trial=8 period=10 written=38218 planned_ms=1119
+SCHED trial=8 period=50 detected=39391 dispatches=21 polls=20
+TRIGGER trial=8 period=50 written=39359 planned_ms=1119
+SCHED trial=8 period=100 detected=40601 dispatches=11 polls=10
+TRIGGER trial=8 period=100 written=40531 planned_ms=1119
+SCHED trial=9 period=10 detected=41718 dispatches=97 polls=96
+TRIGGER trial=9 period=10 written=41689 planned_ms=1071
+SCHED trial=9 period=50 detected=42837 dispatches=20 polls=19
+TRIGGER trial=9 period=50 written=42806 planned_ms=1071
+SCHED trial=9 period=100 detected=43930 dispatches=10 polls=9
+TRIGGER trial=9 period=100 written=43919 planned_ms=1071
+SCHED trial=9 period=0 detected=45065 dispatches=1 polls=0
+TRIGGER trial=9 period=0 written=45034 planned_ms=1071
+SCHED trial=10 period=50 detected=46121 dispatches=19 polls=18
+TRIGGER trial=10 period=50 written=46099 planned_ms=1023
+SCHED trial=10 period=100 detected=47199 dispatches=11 polls=9
+TRIGGER trial=10 period=100 written=47163 planned_ms=1023
+SCHED trial=10 period=0 detected=48259 dispatches=1 polls=0
+TRIGGER trial=10 period=0 written=48251 planned_ms=1023
+SCHED trial=10 period=10 detected=49308 dispatches=93 polls=92
+TRIGGER trial=10 period=10 written=49298 planned_ms=1023
+SCHED trial=11 period=100 detected=50526 dispatches=11 polls=10
+TRIGGER trial=11 period=100 written=50418 planned_ms=1096
+SCHED trial=11 period=0 detected=51686 dispatches=1 polls=0
+TRIGGER trial=11 period=0 written=51654 planned_ms=1096
+SCHED trial=11 period=10 detected=52841 dispatches=99 polls=98
+TRIGGER trial=11 period=10 written=52811 planned_ms=1096
+SCHED trial=11 period=50 detected=54005 dispatches=21 polls=20
+TRIGGER trial=11 period=50 written=53947 planned_ms=1096
+SCHED trial=12 period=0 detected=55115 dispatches=1 polls=0
+TRIGGER trial=12 period=0 written=55081 planned_ms=1048
+SCHED trial=12 period=10 detected=56231 dispatches=96 polls=95
+TRIGGER trial=12 period=10 written=56186 planned_ms=1048
+SCHED trial=12 period=50 detected=57344 dispatches=20 polls=19
+TRIGGER trial=12 period=50 written=57297 planned_ms=1048
+SCHED trial=12 period=100 detected=58431 dispatches=10 polls=9
+TRIGGER trial=12 period=100 written=58402 planned_ms=1048
+SCHED trial=13 period=10 detected=59446 dispatches=88 polls=87
+TRIGGER trial=13 period=10 written=59440 planned_ms=1000
+SCHED trial=13 period=50 detected=60504 dispatches=19 polls=18
+TRIGGER trial=13 period=50 written=60471 planned_ms=1000
+SCHED trial=13 period=100 detected=61611 dispatches=11 polls=9
+TRIGGER trial=13 period=100 written=61514 planned_ms=1000
+SCHED trial=13 period=0 detected=62641 dispatches=1 polls=0
+TRIGGER trial=13 period=0 written=62636 planned_ms=1000
+SCHED trial=14 period=50 detected=63739 dispatches=20 polls=19
+TRIGGER trial=14 period=50 written=63729 planned_ms=1073
+SCHED trial=14 period=100 detected=64840 dispatches=10 polls=9
+TRIGGER trial=14 period=100 written=64829 planned_ms=1073
+SCHED trial=14 period=0 detected=65961 dispatches=1 polls=0
+TRIGGER trial=14 period=0 written=65943 planned_ms=1073
+SCHED trial=14 period=10 detected=67115 dispatches=97 polls=96
+TRIGGER trial=14 period=10 written=67085 planned_ms=1073
+SCHED trial=15 period=100 detected=68218 dispatches=10 polls=9
+TRIGGER trial=15 period=100 written=68171 planned_ms=1025
+SCHED trial=15 period=0 detected=69303 dispatches=1 polls=0
+TRIGGER trial=15 period=0 written=69273 planned_ms=1025
+SCHED trial=15 period=10 detected=70377 dispatches=93 polls=92
+TRIGGER trial=15 period=10 written=70346 planned_ms=1025
+SCHED trial=15 period=50 detected=71430 dispatches=19 polls=18
+TRIGGER trial=15 period=50 written=71423 planned_ms=1025
+SCHED trial=16 period=0 detected=72555 dispatches=1 polls=0
+TRIGGER trial=16 period=0 written=72549 planned_ms=1098
+SCHED trial=16 period=10 detected=73672 dispatches=98 polls=97
+TRIGGER trial=16 period=10 written=73663 planned_ms=1098
+SCHED trial=16 period=50 detected=74833 dispatches=21 polls=20
+TRIGGER trial=16 period=50 written=74779 planned_ms=1098
+SCHED trial=16 period=100 detected=76039 dispatches=11 polls=10
+TRIGGER trial=16 period=100 written=75948 planned_ms=1098
+SCHED trial=17 period=10 detected=77110 dispatches=93 polls=92
+TRIGGER trial=17 period=10 written=77103 planned_ms=1050
+SCHED trial=17 period=50 detected=78220 dispatches=20 polls=19
+TRIGGER trial=17 period=50 written=78173 planned_ms=1050
+SCHED trial=17 period=100 detected=79310 dispatches=10 polls=9
+TRIGGER trial=17 period=100 written=79280 planned_ms=1050
+SCHED trial=17 period=0 detected=80384 dispatches=1 polls=0
+TRIGGER trial=17 period=0 written=80378 planned_ms=1050
+SCHED trial=18 period=50 detected=81429 dispatches=19 polls=18
+TRIGGER trial=18 period=50 written=81396 planned_ms=1002
+SCHED trial=18 period=100 detected=82521 dispatches=10 polls=9
+TRIGGER trial=18 period=100 written=82445 planned_ms=1002
+SCHED trial=18 period=0 detected=83557 dispatches=1 polls=0
+TRIGGER trial=18 period=0 written=83553 planned_ms=1002
+SCHED trial=18 period=10 detected=84604 dispatches=90 polls=89
+TRIGGER trial=18 period=10 written=84574 planned_ms=1002
+SCHED trial=19 period=100 detected=85802 dispatches=11 polls=10
+TRIGGER trial=19 period=100 written=85693 planned_ms=1075
+SCHED trial=19 period=0 detected=86913 dispatches=1 polls=0
+TRIGGER trial=19 period=0 written=86906 planned_ms=1075
+SCHED trial=19 period=10 detected=88036 dispatches=97 polls=96
+TRIGGER trial=19 period=10 written=88004 planned_ms=1075
+SCHED trial=19 period=50 detected=89142 dispatches=20 polls=19
+TRIGGER trial=19 period=50 written=89121 planned_ms=1075
+SCHED trial=20 period=0 detected=90202 dispatches=1 polls=0
+TRIGGER trial=20 period=0 written=90192 planned_ms=1027
+SCHED trial=20 period=10 detected=91269 dispatches=95 polls=94
+TRIGGER trial=20 period=10 written=91238 planned_ms=1027
+SCHED trial=20 period=50 detected=92338 dispatches=19 polls=18
+TRIGGER trial=20 period=50 written=92309 planned_ms=1027
+SCHED trial=20 period=100 detected=93424 dispatches=10 polls=9
+TRIGGER trial=20 period=100 written=93377 planned_ms=1027
+SCHED trial=21 period=10 detected=94573 dispatches=101 polls=100
+TRIGGER trial=21 period=10 written=94541 planned_ms=1100
+SCHED trial=21 period=50 detected=95744 dispatches=21 polls=20
+TRIGGER trial=21 period=50 written=95689 planned_ms=1100
+SCHED trial=21 period=100 detected=96953 dispatches=11 polls=10
+TRIGGER trial=21 period=100 written=96855 planned_ms=1100
+SCHED trial=21 period=0 detected=98120 dispatches=1 polls=0
+TRIGGER trial=21 period=0 written=98082 planned_ms=1100
+SCHED trial=22 period=50 detected=99232 dispatches=20 polls=19
+TRIGGER trial=22 period=50 written=99188 planned_ms=1052
+SCHED trial=22 period=100 detected=100335 dispatches=10 polls=9
+TRIGGER trial=22 period=100 written=100299 planned_ms=1052
+SCHED trial=22 period=0 detected=101451 dispatches=1 polls=0
+TRIGGER trial=22 period=0 written=101420 planned_ms=1052
+SCHED trial=22 period=10 detected=102529 dispatches=95 polls=94
+TRIGGER trial=22 period=10 written=102520 planned_ms=1052
+SCHED trial=23 period=100 detected=103597 dispatches=10 polls=9
+TRIGGER trial=23 period=100 written=103544 planned_ms=1004
+SCHED trial=23 period=0 detected=104653 dispatches=1 polls=0
+TRIGGER trial=23 period=0 written=104622 planned_ms=1004
+SCHED trial=23 period=10 detected=105677 dispatches=89 polls=88
+TRIGGER trial=23 period=10 written=105668 planned_ms=1004
+SCHED trial=23 period=50 detected=106732 dispatches=20 polls=18
+TRIGGER trial=23 period=50 written=106696 planned_ms=1004
+SCHED trial=24 period=0 detected=107872 dispatches=1 polls=0
+TRIGGER trial=24 period=0 written=107834 planned_ms=1077
+SCHED trial=24 period=10 detected=108993 dispatches=98 polls=97
+TRIGGER trial=24 period=10 written=108958 planned_ms=1077
+SCHED trial=24 period=50 detected=110119 dispatches=20 polls=19
+TRIGGER trial=24 period=50 written=110085 planned_ms=1077
+SCHED trial=24 period=100 detected=111240 dispatches=10 polls=9
+TRIGGER trial=24 period=100 written=111210 planned_ms=1077
+SCHED trial=25 period=10 detected=112299 dispatches=93 polls=92
+TRIGGER trial=25 period=10 written=112291 planned_ms=1029
+SCHED trial=25 period=50 detected=113377 dispatches=19 polls=18
+TRIGGER trial=25 period=50 written=113346 planned_ms=1029
+SCHED trial=25 period=100 detected=114483 dispatches=10 polls=9
+TRIGGER trial=25 period=100 written=114429 planned_ms=1029
+SCHED trial=25 period=0 detected=115551 dispatches=1 polls=0
+TRIGGER trial=25 period=0 written=115543 planned_ms=1029
+SCHED trial=26 period=50 detected=116716 dispatches=21 polls=20
+TRIGGER trial=26 period=50 written=116673 planned_ms=1102
+SCHED trial=26 period=100 detected=117915 dispatches=11 polls=10
+TRIGGER trial=26 period=100 written=117835 planned_ms=1102
+SCHED trial=26 period=0 detected=119071 dispatches=2 polls=0
+TRIGGER trial=26 period=0 written=119041 planned_ms=1102
+SCHED trial=26 period=10 detected=120219 dispatches=100 polls=99
+TRIGGER trial=26 period=10 written=120189 planned_ms=1102
+SCHED trial=27 period=100 detected=121305 dispatches=10 polls=9
+TRIGGER trial=27 period=100 written=121283 planned_ms=1054
+SCHED trial=27 period=0 detected=122395 dispatches=1 polls=0
+TRIGGER trial=27 period=0 written=122389 planned_ms=1054
+SCHED trial=27 period=10 detected=123474 dispatches=96 polls=95
+TRIGGER trial=27 period=10 written=123466 planned_ms=1054
+SCHED trial=27 period=50 detected=124549 dispatches=19 polls=18
+TRIGGER trial=27 period=50 written=124541 planned_ms=1054
+SCHED trial=28 period=0 detected=125603 dispatches=1 polls=0
+TRIGGER trial=28 period=0 written=125571 planned_ms=1006
+SCHED trial=28 period=10 detected=126637 dispatches=90 polls=89
+TRIGGER trial=28 period=10 written=126627 planned_ms=1006
+SCHED trial=28 period=50 detected=127693 dispatches=19 polls=18
+TRIGGER trial=28 period=50 written=127660 planned_ms=1006
+SCHED trial=28 period=100 detected=128804 dispatches=10 polls=9
+TRIGGER trial=28 period=100 written=128717 planned_ms=1006
+SCHED trial=29 period=10 detected=129903 dispatches=97 polls=96
+TRIGGER trial=29 period=10 written=129896 planned_ms=1079
+SCHED trial=29 period=50 detected=131016 dispatches=20 polls=19
+TRIGGER trial=29 period=50 written=131006 planned_ms=1079
+SCHED trial=29 period=100 detected=132206 dispatches=11 polls=10
+TRIGGER trial=29 period=100 written=132114 planned_ms=1079
+SCHED trial=29 period=0 detected=133357 dispatches=1 polls=0
+TRIGGER trial=29 period=0 written=133342 planned_ms=1079
+agent_demo pid=4 exit=0 domain_release=0

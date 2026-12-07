@@ -1,0 +1,133 @@
+make: Entering directory '/tmp/zhiyi-isolation-ipc-915d3z/os'
+[0;32mQEMU version is 7.0.0(>=7), OK![0m
+[rustsbi] RustSBI version 0.3.1, adapting to RISC-V SBI v1.0.0
+.______       __    __      _______.___________.  _______..______   __
+|   _  \     |  |  |  |    /       |           | /       ||   _  \ |  |
+|  |_)  |    |  |  |  |   |   (----`---|  |----`|   (----`|  |_)  ||  |
+|      /     |  |  |  |    \   \       |  |      \   \    |   _  < |  |
+|  |\  \----.|  `--'  |.----)   |      |  |  .----)   |   |  |_)  ||  |
+| _| `._____| \______/ |_______/       |__|  |_______/    |______/ |__|
+[rustsbi] Implementation     : RustSBI-QEMU Version 0.2.0-alpha.2
+[rustsbi] Platform Name      : riscv-virtio,qemu
+[rustsbi] Platform SMP       : 1
+[rustsbi] Platform Memory    : 0x80000000..0x88000000
+[rustsbi] Boot HART          : 0
+[rustsbi] Device Tree Region : 0x87000000..0x87000ef2
+[rustsbi] Firmware Address   : 0x80000000
+[rustsbi] Supervisor Address : 0x80200000
+[rustsbi] pmp01: 0x00000000..0x80000000 (-wr)
+[rustsbi] pmp02: 0x80000000..0x80200000 (---)
+[rustsbi] pmp03: 0x80200000..0x88000000 (xwr)
+[rustsbi] pmp04: 0x88000000..0x00000000 (-wr)
+[34m[ INFO] CLOCK_FREQ from device tree: 10000000[0m
+[34m[ INFO] KERN: init gpu[0m
+[34m[ INFO] Device features EDID | NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] Config: Config { events_read: ReadOnly(Volatile(0)), num_scanouts: Volatile(1) }[0m
+[34m[ INFO] => RespDisplayInfo { header: CtrlHeader { hdr_type: OkDisplayInfo, flags: 0, fence_id: 0, ctx_id: 0, _padding: 0 }, rect: Rect { x: 0, y: 0, width: 1280, height: 800 }, enabled: 1, flags: 0 }[0m
+[34m[ INFO] KERN: init keyboard[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init mouse[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init trap[0m
+/**** APPS ****
+[34m[ INFO] device features: SEG_MAX | GEOMETRY | BLK_SIZE | SCSI | FLUSH | TOPOLOGY | CONFIG_WCE | DISCARD | WRITE_ZEROES | NOTIFY_ON_EMPTY | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] config: BlkConfig { capacity: Volatile(65536), size_max: Volatile(0), seg_max: Volatile(254), cylinders: Volatile(65), heads: Volatile(16), sectors: Volatile(63), blk_size: Volatile(512), physical_block_exp: Volatile(0), alignment_offset: Volatile(0), min_io_size: Volatile(0), opt_io_size: Volatile(0) }[0m
+[34m[ INFO] found a block device of size 32768KB[0m
+huge_write_mt
+filetest_simple
+adder_mutex_blocking
+gui_tri
+adder_simple_spin
+agent_worker
+adder_mutex_spin
+until_timeout
+gui_shape
+stackless_coroutine
+cat
+stack_overflow
+sleep
+tcp_simplehttp
+forktest
+priv_inst
+mpsc_sem
+agent_acceptance
+adder_atomic
+infloop
+huge_write
+peterson
+inputdev_event
+user_shell
+priv_csr
+condsync_condvar
+threads
+threads_arg
+agent_file_worker
+gui_move
+sleep_simple
+agent_demo
+random_num
+oscode_bridge
+sync_sem
+adder_peterson_spin
+barrier_condvar
+udp
+adder
+agent_scenario
+store_fault
+context_smoke
+yield
+count_lines
+condsync_sem
+forktree
+forktest2
+usertests
+gui_snake
+matrix
+pipe_large_test
+hello_world
+agent_smoke
+initproc
+forktest_simple
+adder_peterson_yield
+eisenberg
+adder_simple_yield
+agent_loop_monitor
+barrier_fail
+pipetest
+stackful_coroutine
+phil_din_mutex
+fantastic_text
+cmdline_args
+run_pipe_test
+exit
+race_adder_arg
+cap_smoke
+**************/
+Rust user shell
+>> agent_demo lease
+CAP_WORKER handle=1 before=-13 live=0 no_handle=-13 wrong_file=-13 write=-13 terminal=-125 expires=5384 observed_ms=840 granted_ms=21 reads=256
+CAP_OWNER trial=0 revoke=1 handle=1 owner_ms=21 reads=256 lease_ms=5000 action_ms=839 domain=2 unchanged=1
+CAP_WORKER handle=2 before=-13 live=0 no_handle=-13 wrong_file=-13 write=-13 terminal=-110 expires=2310 observed_ms=2315 granted_ms=20 reads=256
+CAP_OWNER trial=1 revoke=0 handle=2 owner_ms=18 reads=256 lease_ms=1300 action_ms=0 domain=3 unchanged=1
+CAP_WORKER handle=3 before=-13 live=0 no_handle=-13 wrong_file=-13 write=-13 terminal=-125 expires=7464 observed_ms=2922 granted_ms=20 reads=256
+CAP_OWNER trial=2 revoke=1 handle=3 owner_ms=18 reads=256 lease_ms=5000 action_ms=2922 domain=4 unchanged=1
+CAP_WORKER handle=4 before=-13 live=0 no_handle=-13 wrong_file=-13 write=-13 terminal=-110 expires=4389 observed_ms=4395 granted_ms=20 reads=256
+CAP_OWNER trial=3 revoke=0 handle=4 owner_ms=19 reads=256 lease_ms=1300 action_ms=0 domain=5 unchanged=1
+CAP_WORKER handle=5 before=-13 live=0 no_handle=-13 wrong_file=-13 write=-13 terminal=-125 expires=9584 observed_ms=5042 granted_ms=22 reads=256
+CAP_OWNER trial=4 revoke=1 handle=5 owner_ms=18 reads=256 lease_ms=5000 action_ms=5042 domain=6 unchanged=1
+CAP_WORKER handle=6 before=-13 live=0 no_handle=-13 wrong_file=-13 write=-13 terminal=-110 expires=6506 observed_ms=6515 granted_ms=20 reads=256
+CAP_OWNER trial=5 revoke=0 handle=6 owner_ms=18 reads=256 lease_ms=1300 action_ms=0 domain=7 unchanged=1
+CAP_WORKER handle=7 before=-13 live=0 no_handle=-13 wrong_file=-13 write=-13 terminal=-125 expires=11663 observed_ms=7122 granted_ms=20 reads=256
+CAP_OWNER trial=6 revoke=1 handle=7 owner_ms=17 reads=256 lease_ms=5000 action_ms=7122 domain=8 unchanged=1
+CAP_WORKER handle=8 before=-13 live=0 no_handle=-13 wrong_file=-13 write=-13 terminal=-110 expires=8587 observed_ms=8596 granted_ms=19 reads=256
+CAP_OWNER trial=7 revoke=0 handle=8 owner_ms=18 reads=256 lease_ms=1300 action_ms=0 domain=9 unchanged=1
+CAP_WORKER handle=9 before=-13 live=0 no_handle=-13 wrong_file=-13 write=-13 terminal=-125 expires=13784 observed_ms=9244 granted_ms=20 reads=256
+CAP_OWNER trial=8 revoke=1 handle=9 owner_ms=18 reads=256 lease_ms=5000 action_ms=9243 domain=10 unchanged=1
+CAP_WORKER handle=10 before=-13 live=0 no_handle=-13 wrong_file=-13 write=-13 terminal=-110 expires=10715 observed_ms=10717 granted_ms=20 reads=256
+CAP_OWNER trial=9 revoke=0 handle=10 owner_ms=18 reads=256 lease_ms=1300 action_ms=0 domain=11 unchanged=1
+CAP_WORKER handle=11 before=-13 live=0 no_handle=-13 wrong_file=-13 write=-13 terminal=-125 expires=15865 observed_ms=11324 granted_ms=20 reads=256
+CAP_OWNER trial=10 revoke=1 handle=11 owner_ms=18 reads=256 lease_ms=5000 action_ms=11324 domain=12 unchanged=1
+CAP_WORKER handle=12 before=-13 live=0 no_handle=-13 wrong_file=-13 write=-13 terminal=-110 expires=12793 observed_ms=12793 granted_ms=19 reads=256
+CAP_OWNER trial=11 revoke=0 handle=12 owner_ms=19 reads=256 lease_ms=1300 action_ms=0 domain=13 unchanged=1
+CAP_MATRIX_PASS trials=12
+agent_demo pid=4 exit=0 domain_release=0

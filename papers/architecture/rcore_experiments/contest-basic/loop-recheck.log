@@ -1,0 +1,189 @@
+make: Entering directory '/tmp/zhiyi-contest-src-mwEj2C/os'
+[0;32mQEMU version is 7.0.0(>=7), OK![0m
+(rustup target list | grep "riscv64gc-unknown-none-elf (installed)") || rustup target add riscv64gc-unknown-none-elf
+riscv64gc-unknown-none-elf (installed)
+(command -v rust-objcopy >/dev/null && command -v rust-objdump >/dev/null) || cargo install cargo-binutils
+rustup component add rust-src
+info: component rust-src is up to date
+rustup component add llvm-tools-preview
+info: component llvm-tools is up to date
+Platform: qemu
+warning: variants `Recovering` and `Failed` are never constructed
+  --> src/agent_domain.rs:25:5
+   |
+21 | pub enum AgentDomainState {
+   |          ---------------- variants in this enum
+...
+25 |     Recovering = 3,
+   |     ^^^^^^^^^^
+26 |     Completed = 4,
+27 |     Failed = 5,
+   |     ^^^^^^
+   |
+   = note: `AgentDomainState` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `begin_recovery` and `mark_recovery_active` are never used
+   --> src/agent_domain.rs:360:12
+    |
+161 | impl AgentDomain {
+    | ---------------- methods in this implementation
+...
+360 |     pub fn begin_recovery(self: &Arc<Self>, new_primary_pid: usize) -> Option<AgentDomainBinding> {
+    |            ^^^^^^^^^^^^^^
+...
+386 |     pub fn mark_recovery_active(&self, generation: u64) -> bool {
+    |            ^^^^^^^^^^^^^^^^^^^^
+
+warning: `os` (bin "os") generated 2 warnings
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.02s
+make[1]: Entering directory '/tmp/zhiyi-contest-src-mwEj2C/user'
+warning: use of deprecated method `core::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> src/tool.rs:114:10
+    |
+114 |         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+    |          ^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+    |
+114 -         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+114 +         .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+    |
+
+warning: `user_lib` (lib) generated 1 warning (run `cargo fix --lib -p user_lib` to apply 1 suggestion)
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.02s
+make[1]: Leaving directory '/tmp/zhiyi-contest-src-mwEj2C/user'
+warning: unused dependency `rand`
+  --> Cargo.toml:12:1
+   |
+12 | rand = "0.8.0"
+   | ^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `rand`
+warning: `easy-fs-fuse` (manifest) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running `target/release/easy-fs-fuse -s ../user/src/bin/ -t ../user/target/riscv64gc-unknown-none-elf/release/ --output /tmp/zhiyi-react-build/contest-loop/loop.img`
+src_path = ../user/src/bin/
+target_path = ../user/target/riscv64gc-unknown-none-elf/release/
+[rustsbi] RustSBI version 0.3.1, adapting to RISC-V SBI v1.0.0
+.______       __    __      _______.___________.  _______..______   __
+|   _  \     |  |  |  |    /       |           | /       ||   _  \ |  |
+|  |_)  |    |  |  |  |   |   (----`---|  |----`|   (----`|  |_)  ||  |
+|      /     |  |  |  |    \   \       |  |      \   \    |   _  < |  |
+|  |\  \----.|  `--'  |.----)   |      |  |  .----)   |   |  |_)  ||  |
+| _| `._____| \______/ |_______/       |__|  |_______/    |______/ |__|
+[rustsbi] Implementation     : RustSBI-QEMU Version 0.2.0-alpha.2
+[rustsbi] Platform Name      : riscv-virtio,qemu
+[rustsbi] Platform SMP       : 1
+[rustsbi] Platform Memory    : 0x80000000..0x88000000
+[rustsbi] Boot HART          : 0
+[rustsbi] Device Tree Region : 0x87000000..0x87000ef2
+[rustsbi] Firmware Address   : 0x80000000
+[rustsbi] Supervisor Address : 0x80200000
+[rustsbi] pmp01: 0x00000000..0x80000000 (-wr)
+[rustsbi] pmp02: 0x80000000..0x80200000 (---)
+[rustsbi] pmp03: 0x80200000..0x88000000 (xwr)
+[rustsbi] pmp04: 0x88000000..0x00000000 (-wr)
+[34m[ INFO] CLOCK_FREQ from device tree: 10000000[0m
+[34m[ INFO] KERN: init gpu[0m
+[34m[ INFO] Device features EDID | NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] Config: Config { events_read: ReadOnly(Volatile(0)), num_scanouts: Volatile(1) }[0m
+[34m[ INFO] => RespDisplayInfo { header: CtrlHeader { hdr_type: OkDisplayInfo, flags: 0, fence_id: 0, ctx_id: 0, _padding: 0 }, rect: Rect { x: 0, y: 0, width: 1280, height: 800 }, enabled: 1, flags: 0 }[0m
+[34m[ INFO] KERN: init keyboard[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init mouse[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init trap[0m
+/**** APPS ****
+[34m[ INFO] device features: SEG_MAX | GEOMETRY | BLK_SIZE | SCSI | FLUSH | TOPOLOGY | CONFIG_WCE | DISCARD | WRITE_ZEROES | NOTIFY_ON_EMPTY | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] config: BlkConfig { capacity: Volatile(65536), size_max: Volatile(0), seg_max: Volatile(254), cylinders: Volatile(65), heads: Volatile(16), sectors: Volatile(63), blk_size: Volatile(512), physical_block_exp: Volatile(0), alignment_offset: Volatile(0), min_io_size: Volatile(0), opt_io_size: Volatile(0) }[0m
+[34m[ INFO] found a block device of size 32768KB[0m
+huge_write_mt
+filetest_simple
+adder_mutex_blocking
+gui_tri
+adder_simple_spin
+agent_worker
+adder_mutex_spin
+until_timeout
+gui_shape
+stackless_coroutine
+cat
+stack_overflow
+sleep
+tcp_simplehttp
+forktest
+priv_inst
+mpsc_sem
+agent_acceptance
+adder_atomic
+infloop
+huge_write
+peterson
+inputdev_event
+user_shell
+priv_csr
+condsync_condvar
+threads
+threads_arg
+agent_file_worker
+gui_move
+sleep_simple
+agent_demo
+random_num
+oscode_bridge
+sync_sem
+adder_peterson_spin
+barrier_condvar
+udp
+adder
+agent_scenario
+store_fault
+context_smoke
+yield
+count_lines
+condsync_sem
+forktree
+forktest2
+usertests
+gui_snake
+matrix
+pipe_large_test
+hello_world
+agent_smoke
+initproc
+forktest_simple
+adder_peterson_yield
+eisenberg
+adder_simple_yield
+agent_loop_monitor
+barrier_fail
+pipetest
+stackful_coroutine
+phil_din_mutex
+fantastic_text
+cmdline_args
+run_pipe_test
+exit
+race_adder_arg
+cap_smoke
+**************/
+Rust user shell
+>> agent_demo loop
+LOOP_IDLE_COMPARE window_ms=52 polls=3 poll_dispatches=3 unrelated_file_ignored=true
+LOOP_TRACE file_changed file=1 wait_ms=86 dispatches=2 wakeups=1 context_sequence=6
+LOOP_TRACE heartbeat file=1 wait_ms=101 dispatches=3 wakeups=2 context_sequence=9
+agent_demo pid=4 exit=0 domain_release=0
+>> agent_demo loop
+LOOP_IDLE_COMPARE window_ms=32 polls=3 poll_dispatches=3 unrelated_file_ignored=true
+LOOP_TRACE file_changed file=3 wait_ms=69 dispatches=3 wakeups=1 context_sequence=6
+LOOP_TRACE heartbeat file=3 wait_ms=100 dispatches=4 wakeups=2 context_sequence=9
+agent_demo pid=4 exit=0 domain_release=0
+>> agent_demo loop
+LOOP_IDLE_COMPARE window_ms=35 polls=3 poll_dispatches=3 unrelated_file_ignored=true
+LOOP_TRACE file_changed file=5 wait_ms=67 dispatches=2 wakeups=1 context_sequence=6
+LOOP_TRACE heartbeat file=5 wait_ms=106 dispatches=3 wakeups=2 context_sequence=9
+agent_demo pid=4 exit=0 domain_release=0
+>> 

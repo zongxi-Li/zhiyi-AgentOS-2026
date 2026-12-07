@@ -1,0 +1,1473 @@
+make: Entering directory '/tmp/zhiyi-contest-src-mwEj2C/os'
+[0;32mQEMU version is 7.0.0(>=7), OK![0m
+(rustup target list | grep "riscv64gc-unknown-none-elf (installed)") || rustup target add riscv64gc-unknown-none-elf
+riscv64gc-unknown-none-elf (installed)
+(command -v rust-objcopy >/dev/null && command -v rust-objdump >/dev/null) || cargo install cargo-binutils
+rustup component add rust-src
+info: component rust-src is up to date
+rustup component add llvm-tools-preview
+info: component llvm-tools is up to date
+Platform: qemu
+     Locking 38 packages to highest Rust 1.100.1 compatible versions
+      Adding bitflags v1.3.2 (available: v2.6.0)
+      Adding memchr v2.3.4 (available: v2.7.4)
+   Compiling autocfg v1.5.1
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling memchr v2.3.4
+   Compiling version_check v0.9.5
+   Compiling az v1.3.0
+   Compiling byteorder v1.5.1
+   Compiling static_assertions v1.1.0
+   Compiling bitflags v1.3.2
+   Compiling spin v0.7.2
+   Compiling spin v0.9.9
+   Compiling micromath v1.1.1
+   Compiling volatile v0.3.0
+   Compiling log v0.4.35
+   Compiling pastey v0.2.3
+   Compiling riscv-types v0.1.0
+   Compiling zero v0.1.3
+   Compiling embedded-hal v1.0.0
+   Compiling os v0.1.0 (/tmp/zhiyi-contest-src-mwEj2C/os)
+   Compiling critical-section v1.2.0
+   Compiling fdt v0.2.0-alpha3
+   Compiling sbi-spec v0.0.4
+   Compiling lose-net-stack v0.1.0 (https://github.com/yfblock/lose-net-stack?rev=db42380#db423800)
+   Compiling xmas-elf v0.7.0
+   Compiling lazy_static v1.5.1
+   Compiling sbi-rt v0.0.2
+   Compiling virtio-drivers v0.1.0 (https://github.com/rcore-os/virtio-drivers?rev=4ee80e5#4ee80e50)
+   Compiling easy-fs v0.1.0 (/tmp/zhiyi-contest-src-mwEj2C/easy-fs)
+   Compiling buddy_system_allocator v0.6.0
+   Compiling nom v6.2.2
+   Compiling num-traits v0.2.19
+   Compiling syn v2.0.119
+   Compiling float-cmp v0.8.0
+   Compiling embedded-graphics-core v0.3.3
+   Compiling embedded-graphics v0.7.1
+   Compiling riscv-macros v0.4.1
+   Compiling tinybmp v0.3.3
+   Compiling riscv v0.16.1
+warning: variants `Recovering` and `Failed` are never constructed
+  --> src/agent_domain.rs:25:5
+   |
+21 | pub enum AgentDomainState {
+   |          ---------------- variants in this enum
+...
+25 |     Recovering = 3,
+   |     ^^^^^^^^^^
+26 |     Completed = 4,
+27 |     Failed = 5,
+   |     ^^^^^^
+   |
+   = note: `AgentDomainState` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `begin_recovery` and `mark_recovery_active` are never used
+   --> src/agent_domain.rs:360:12
+    |
+161 | impl AgentDomain {
+    | ---------------- methods in this implementation
+...
+360 |     pub fn begin_recovery(self: &Arc<Self>, new_primary_pid: usize) -> Option<AgentDomainBinding> {
+    |            ^^^^^^^^^^^^^^
+...
+386 |     pub fn mark_recovery_active(&self, generation: u64) -> bool {
+    |            ^^^^^^^^^^^^^^^^^^^^
+
+warning: `os` (bin "os") generated 2 warnings
+    Finished `release` profile [optimized + debuginfo] target(s) in 7.57s
+make[1]: Entering directory '/tmp/zhiyi-contest-src-mwEj2C/user'
+     Locking 25 packages to highest Rust 1.100.1 compatible versions
+      Adding bitflags v1.3.2 (available: v2.6.0)
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling autocfg v1.5.1
+   Compiling az v1.3.0
+   Compiling byteorder v1.5.1
+   Compiling user_lib v0.1.0 (/tmp/zhiyi-contest-src-mwEj2C/user)
+   Compiling spin v0.7.2
+   Compiling riscv-types v0.1.0
+   Compiling spin v0.9.9
+   Compiling critical-section v1.2.0
+   Compiling pastey v0.2.3
+   Compiling embedded-hal v1.0.0
+   Compiling micromath v1.1.1
+   Compiling virtio-input-decoder v0.1.4
+   Compiling bitflags v1.3.2
+   Compiling oorandom v11.1.5
+   Compiling lazy_static v1.5.1
+   Compiling buddy_system_allocator v0.6.0
+   Compiling num-traits v0.2.19
+   Compiling syn v2.0.119
+   Compiling embedded-graphics-core v0.3.3
+   Compiling float-cmp v0.8.0
+   Compiling embedded-graphics v0.7.1
+   Compiling riscv-macros v0.4.1
+   Compiling riscv v0.16.1
+warning: use of deprecated method `core::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> src/tool.rs:114:10
+    |
+114 |         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+    |          ^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+    |
+114 -         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+114 +         .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+    |
+
+warning: `user_lib` (lib) generated 1 warning (run `cargo fix --lib -p user_lib` to apply 1 suggestion)
+    Finished `release` profile [optimized + debuginfo] target(s) in 6.20s
+make[1]: Leaving directory '/tmp/zhiyi-contest-src-mwEj2C/user'
+     Locking 30 packages to highest compatible versions
+      Adding clap v2.34.0 (available: v4.4.18)
+   Compiling libc v0.2.191
+   Compiling zerocopy v0.8.66
+   Compiling cfg-if v1.0.5
+   Compiling spin v0.9.9
+   Compiling unicode-width v0.1.14
+   Compiling ansi_term v0.12.1
+   Compiling bitflags v1.3.2
+   Compiling strsim v0.8.0
+   Compiling spin v0.7.2
+   Compiling vec_map v0.8.2
+   Compiling lazy_static v1.5.1
+   Compiling easy-fs v0.1.0 (/tmp/zhiyi-contest-src-mwEj2C/easy-fs)
+   Compiling textwrap v0.11.0
+   Compiling getrandom v0.2.17
+   Compiling atty v0.2.14
+   Compiling clap v2.34.0
+   Compiling rand_core v0.6.4
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.3.1
+   Compiling rand v0.8.8
+   Compiling easy-fs-fuse v0.1.0 (/tmp/zhiyi-contest-src-mwEj2C/easy-fs-fuse)
+warning: unused dependency `rand`
+  --> Cargo.toml:12:1
+   |
+12 | rand = "0.8.0"
+   | ^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `rand`
+warning: `easy-fs-fuse` (manifest) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 6.01s
+     Running `target/release/easy-fs-fuse -s ../user/src/bin/ -t ../user/target/riscv64gc-unknown-none-elf/release/ --output /tmp/zhiyi-react-build/contest-basic/suite.img --test`
+src_path = ../user/src/bin/
+target_path = ../user/target/riscv64gc-unknown-none-elf/release/
+[rustsbi] RustSBI version 0.3.1, adapting to RISC-V SBI v1.0.0
+.______       __    __      _______.___________.  _______..______   __
+|   _  \     |  |  |  |    /       |           | /       ||   _  \ |  |
+|  |_)  |    |  |  |  |   |   (----`---|  |----`|   (----`|  |_)  ||  |
+|      /     |  |  |  |    \   \       |  |      \   \    |   _  < |  |
+|  |\  \----.|  `--'  |.----)   |      |  |  .----)   |   |  |_)  ||  |
+| _| `._____| \______/ |_______/       |__|  |_______/    |______/ |__|
+[rustsbi] Implementation     : RustSBI-QEMU Version 0.2.0-alpha.2
+[rustsbi] Platform Name      : riscv-virtio,qemu
+[rustsbi] Platform SMP       : 1
+[rustsbi] Platform Memory    : 0x80000000..0x88000000
+[rustsbi] Boot HART          : 0
+[rustsbi] Device Tree Region : 0x87000000..0x87000ef2
+[rustsbi] Firmware Address   : 0x80000000
+[rustsbi] Supervisor Address : 0x80200000
+[rustsbi] pmp01: 0x00000000..0x80000000 (-wr)
+[rustsbi] pmp02: 0x80000000..0x80200000 (---)
+[rustsbi] pmp03: 0x80200000..0x88000000 (xwr)
+[rustsbi] pmp04: 0x88000000..0x00000000 (-wr)
+[34m[ INFO] CLOCK_FREQ from device tree: 10000000[0m
+[34m[ INFO] KERN: init gpu[0m
+[34m[ INFO] Device features EDID | NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] Config: Config { events_read: ReadOnly(Volatile(0)), num_scanouts: Volatile(1) }[0m
+[34m[ INFO] => RespDisplayInfo { header: CtrlHeader { hdr_type: OkDisplayInfo, flags: 0, fence_id: 0, ctx_id: 0, _padding: 0 }, rect: Rect { x: 0, y: 0, width: 1280, height: 800 }, enabled: 1, flags: 0 }[0m
+[34m[ INFO] KERN: init keyboard[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init mouse[0m
+[34m[ INFO] Device features: NOTIFY_ON_EMPTY | ANY_LAYOUT | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] KERN: init trap[0m
+/**** APPS ****
+[34m[ INFO] device features: SEG_MAX | GEOMETRY | BLK_SIZE | SCSI | FLUSH | TOPOLOGY | CONFIG_WCE | DISCARD | WRITE_ZEROES | NOTIFY_ON_EMPTY | RING_INDIRECT_DESC | RING_EVENT_IDX[0m
+[34m[ INFO] config: BlkConfig { capacity: Volatile(65536), size_max: Volatile(0), seg_max: Volatile(254), cylinders: Volatile(65), heads: Volatile(16), sectors: Volatile(63), blk_size: Volatile(512), physical_block_exp: Volatile(0), alignment_offset: Volatile(0), min_io_size: Volatile(0), opt_io_size: Volatile(0) }[0m
+[34m[ INFO] found a block device of size 32768KB[0m
+huge_write_mt
+filetest_simple
+adder_mutex_blocking
+gui_tri
+adder_simple_spin
+agent_worker
+adder_mutex_spin
+until_timeout
+gui_shape
+stackless_coroutine
+cat
+stack_overflow
+sleep
+tcp_simplehttp
+forktest
+priv_inst
+mpsc_sem
+agent_acceptance
+adder_atomic
+infloop
+huge_write
+peterson
+inputdev_event
+user_shell
+priv_csr
+condsync_condvar
+threads
+threads_arg
+agent_file_worker
+gui_move
+sleep_simple
+agent_demo
+random_num
+oscode_bridge
+sync_sem
+adder_peterson_spin
+barrier_condvar
+udp
+adder
+agent_scenario
+store_fault
+context_smoke
+yield
+count_lines
+condsync_sem
+forktree
+forktest2
+usertests
+gui_snake
+matrix
+pipe_large_test
+hello_world
+agent_smoke
+initproc
+forktest_simple
+adder_peterson_yield
+eisenberg
+adder_simple_yield
+agent_loop_monitor
+barrier_fail
+pipetest
+stackful_coroutine
+phil_din_mutex
+fantastic_text
+cmdline_args
+run_pipe_test
+exit
+race_adder_arg
+cap_smoke
+**************/
+Usertests: Running filetest_simple 
+file_test passed!
+[32mUsertests: Test filetest_simple  in Process 2 exited with code 0[0m
+Usertests: Running cat 
+argc = 2
+argv[0] = cat
+argv[1] = filea
+Hello, world![32mUsertests: Test cat  in Process 2 exited with code 0[0m
+Usertests: Running cmdline_args 
+argc = 4
+argv[0] = cmdline_args
+argv[1] = 1
+argv[2] = 2
+argv[3] = 3
+[32mUsertests: Test cmdline_args  in Process 2 exited with code 0[0m
+Usertests: Running eisenberg 
+Thread[0] init.
+Thread[0] try enter
+Thread[0] enter
+Thread[7] init.
+Thread[7] try enter
+Thread[7]: prior thread 0 exist, sleep and retry
+Thread[4] init.
+Thread[4] try enter
+Thread[4]: prior thread 0 exist, sleep and retry
+Thread[6] init.
+Thread[6] try enter
+Thread[6]: prior thread 0 exist, sleep and retry
+Thread[2] init.
+Thread[2] try enter
+Thread[2]: prior thread 0 exist, sleep and retry
+Thread[9] init.
+Thread[9] try enter
+Thread[9]: prior thread 0 exist, sleep and retry
+Thread[8] init.
+Thread[8] try enter
+Thread[8]: prior thread 0 exist, sleep and retry
+Thread[1] init.
+Thread[1] try enter
+Thread[1]: prior thread 0 exist, sleep and retry
+Thread[3] init.
+Thread[3] try enter
+Thread[3]: prior thread 0 exist, sleep and retry
+Thread[5] init.
+Thread[5] try enter
+Thread[5]: prior thread 0 exist, sleep and retry
+Thread[7]: prior thread 0 exist, sleep and retry
+Thread[4]: prior thread 0 exist, sleep and retry
+Thread[6]: prior thread 0 exist, sleep and retry
+Thread[9]: prior thread 0 exist, sleep and retry
+Thread[2]: prior thread 0 exist, sleep and retry
+Thread[8]: prior thread 0 exist, sleep and retry
+Thread[1]: prior thread 0 exist, sleep and retry
+Thread[3]: prior thread 0 exist, sleep and retry
+Thread[5]: prior thread 0 exist, sleep and retry
+Thread[7]: prior thread 0 exist, sleep and retry
+Thread[6]: prior thread 0 exist, sleep and retry
+Thread[4]: prior thread 0 exist, sleep and retry
+Thread[9]: prior thread 0 exist, sleep and retry
+Thread[8]: prior thread 0 exist, sleep and retry
+Thread[2]: prior thread 0 exist, sleep and retry
+Thread[1]: prior thread 0 exist, sleep and retry
+Thread[5]: prior thread 0 exist, sleep and retry
+Thread[3]: prior thread 0 exist, sleep and retry
+Thread[4]: prior thread 0 exist, sleep and retry
+Thread[6]: prior thread 0 exist, sleep and retry
+Thread[7]: prior thread 0 exist, sleep and retry
+Thread[9]: prior thread 0 exist, sleep and retry
+Thread[8]: prior thread 0 exist, sleep and retry
+Thread[0] exit, give turn to 1
+Thread[0] try enter
+Thread[0]: prior thread 1 exist, sleep and retry
+Thread[2]: prior thread 1 exist, sleep and retry
+Thread[1] enter
+Thread[3]: prior thread 1 exist, sleep and retry
+Thread[5]: prior thread 1 exist, sleep and retry
+Thread[4]: prior thread 1 exist, sleep and retry
+Thread[7]: prior thread 1 exist, sleep and retry
+Thread[6]: prior thread 1 exist, sleep and retry
+Thread[9]: prior thread 1 exist, sleep and retry
+Thread[8]: prior thread 1 exist, sleep and retry
+Thread[2]: prior thread 1 exist, sleep and retry
+Thread[0]: prior thread 1 exist, sleep and retry
+Thread[3]: prior thread 1 exist, sleep and retry
+Thread[5]: prior thread 1 exist, sleep and retry
+Thread[4]: prior thread 1 exist, sleep and retry
+Thread[9]: prior thread 1 exist, sleep and retry
+Thread[6]: prior thread 1 exist, sleep and retry
+Thread[7]: prior thread 1 exist, sleep and retry
+Thread[8]: prior thread 1 exist, sleep and retry
+Thread[2]: prior thread 1 exist, sleep and retry
+Thread[0]: prior thread 1 exist, sleep and retry
+Thread[3]: prior thread 1 exist, sleep and retry
+Thread[5]: prior thread 1 exist, sleep and retry
+Thread[9]: prior thread 1 exist, sleep and retry
+Thread[4]: prior thread 1 exist, sleep and retry
+Thread[6]: prior thread 1 exist, sleep and retry
+Thread[7]: prior thread 1 exist, sleep and retry
+Thread[8]: prior thread 1 exist, sleep and retry
+Thread[2]: prior thread 1 exist, sleep and retry
+Thread[0]: prior thread 1 exist, sleep and retry
+Thread[3]: prior thread 1 exist, sleep and retry
+Thread[9]: prior thread 1 exist, sleep and retry
+Thread[5]: prior thread 1 exist, sleep and retry
+Thread[4]: prior thread 1 exist, sleep and retry
+Thread[7]: prior thread 1 exist, sleep and retry
+Thread[6]: prior thread 1 exist, sleep and retry
+Thread[1] exit, give turn to 2
+Thread[1] try enter
+Thread[1]: prior thread 2 exist, sleep and retry
+Thread[0]: prior thread 2 exist, sleep and retry
+Thread[8]: prior thread 2 exist, sleep and retry
+Thread[2] enter
+Thread[3]: prior thread 2 exist, sleep and retry
+Thread[5]: prior thread 2 exist, sleep and retry
+Thread[9]: prior thread 2 exist, sleep and retry
+Thread[6]: prior thread 2 exist, sleep and retry
+Thread[7]: prior thread 2 exist, sleep and retry
+Thread[4]: prior thread 2 exist, sleep and retry
+Thread[1]: prior thread 2 exist, sleep and retry
+Thread[8]: prior thread 2 exist, sleep and retry
+Thread[0]: prior thread 2 exist, sleep and retry
+Thread[3]: prior thread 2 exist, sleep and retry
+Thread[9]: prior thread 2 exist, sleep and retry
+Thread[5]: prior thread 2 exist, sleep and retry
+Thread[4]: prior thread 2 exist, sleep and retry
+Thread[7]: prior thread 2 exist, sleep and retry
+Thread[6]: prior thread 2 exist, sleep and retry
+Thread[1]: prior thread 2 exist, sleep and retry
+Thread[0]: prior thread 2 exist, sleep and retry
+Thread[8]: prior thread 2 exist, sleep and retry
+Thread[3]: prior thread 2 exist, sleep and retry
+Thread[5]: prior thread 2 exist, sleep and retry
+Thread[9]: prior thread 2 exist, sleep and retry
+Thread[4]: prior thread 2 exist, sleep and retry
+Thread[1]: prior thread 2 exist, sleep and retry
+Thread[6]: prior thread 2 exist, sleep and retry
+Thread[7]: prior thread 2 exist, sleep and retry
+Thread[0]: prior thread 2 exist, sleep and retry
+Thread[8]: prior thread 2 exist, sleep and retry
+Thread[2] exit, give turn to 3
+Thread[2] try enter
+Thread[2]: prior thread 3 exist, sleep and retry
+Thread[3] enter
+Thread[9]: prior thread 3 exist, sleep and retry
+Thread[5]: prior thread 3 exist, sleep and retry
+Thread[4]: prior thread 3 exist, sleep and retry
+Thread[6]: prior thread 3 exist, sleep and retry
+Thread[1]: prior thread 3 exist, sleep and retry
+Thread[7]: prior thread 3 exist, sleep and retry
+Thread[8]: prior thread 3 exist, sleep and retry
+Thread[0]: prior thread 3 exist, sleep and retry
+Thread[2]: prior thread 3 exist, sleep and retry
+Thread[9]: prior thread 3 exist, sleep and retry
+Thread[5]: prior thread 3 exist, sleep and retry
+Thread[1]: prior thread 3 exist, sleep and retry
+Thread[6]: prior thread 3 exist, sleep and retry
+Thread[4]: prior thread 3 exist, sleep and retry
+Thread[7]: prior thread 3 exist, sleep and retry
+Thread[8]: prior thread 3 exist, sleep and retry
+Thread[0]: prior thread 3 exist, sleep and retry
+Thread[2]: prior thread 3 exist, sleep and retry
+Thread[9]: prior thread 3 exist, sleep and retry
+Thread[5]: prior thread 3 exist, sleep and retry
+Thread[1]: prior thread 3 exist, sleep and retry
+Thread[4]: prior thread 3 exist, sleep and retry
+Thread[6]: prior thread 3 exist, sleep and retry
+Thread[7]: prior thread 3 exist, sleep and retry
+Thread[0]: prior thread 3 exist, sleep and retry
+Thread[8]: prior thread 3 exist, sleep and retry
+Thread[2]: prior thread 3 exist, sleep and retry
+Thread[9]: prior thread 3 exist, sleep and retry
+Thread[1]: prior thread 3 exist, sleep and retry
+Thread[5]: prior thread 3 exist, sleep and retry
+Thread[7]: prior thread 3 exist, sleep and retry
+Thread[6]: prior thread 3 exist, sleep and retry
+Thread[4]: prior thread 3 exist, sleep and retry
+Thread[0]: prior thread 3 exist, sleep and retry
+Thread[2]: prior thread 3 exist, sleep and retry
+Thread[8]: prior thread 3 exist, sleep and retry
+Thread[3] exit, give turn to 4
+Thread[3] try enter
+Thread[3]: prior thread 4 exist, sleep and retry
+Thread[9]: prior thread 4 exist, sleep and retry
+Thread[5]: prior thread 4 exist, sleep and retry
+Thread[1]: prior thread 4 exist, sleep and retry
+Thread[6]: prior thread 4 exist, sleep and retry
+Thread[7]: prior thread 4 exist, sleep and retry
+Thread[0]: prior thread 4 exist, sleep and retry
+Thread[4] enter
+Thread[2]: prior thread 4 exist, sleep and retry
+Thread[8]: prior thread 4 exist, sleep and retry
+Thread[3]: prior thread 4 exist, sleep and retry
+Thread[9]: prior thread 4 exist, sleep and retry
+Thread[1]: prior thread 4 exist, sleep and retry
+Thread[5]: prior thread 4 exist, sleep and retry
+Thread[0]: prior thread 4 exist, sleep and retry
+Thread[7]: prior thread 4 exist, sleep and retry
+Thread[6]: prior thread 4 exist, sleep and retry
+Thread[2]: prior thread 4 exist, sleep and retry
+Thread[8]: prior thread 4 exist, sleep and retry
+Thread[3]: prior thread 4 exist, sleep and retry
+Thread[9]: prior thread 4 exist, sleep and retry
+Thread[5]: prior thread 4 exist, sleep and retry
+Thread[1]: prior thread 4 exist, sleep and retry
+Thread[0]: prior thread 4 exist, sleep and retry
+Thread[2]: prior thread 4 exist, sleep and retry
+Thread[6]: prior thread 4 exist, sleep and retry
+Thread[7]: prior thread 4 exist, sleep and retry
+Thread[3]: prior thread 4 exist, sleep and retry
+Thread[8]: prior thread 4 exist, sleep and retry
+Thread[9]: prior thread 4 exist, sleep and retry
+Thread[1]: prior thread 4 exist, sleep and retry
+Thread[5]: prior thread 4 exist, sleep and retry
+Thread[0]: prior thread 4 exist, sleep and retry
+Thread[6]: prior thread 4 exist, sleep and retry
+Thread[2]: prior thread 4 exist, sleep and retry
+Thread[7]: prior thread 4 exist, sleep and retry
+Thread[3]: prior thread 4 exist, sleep and retry
+Thread[8]: prior thread 4 exist, sleep and retry
+Thread[4] exit, give turn to 5
+Thread[4] try enter
+Thread[4]: prior thread 5 exist, sleep and retry
+Thread[9]: prior thread 5 exist, sleep and retry
+Thread[5] enter
+Thread[1]: prior thread 5 exist, sleep and retry
+Thread[0]: prior thread 5 exist, sleep and retry
+Thread[7]: prior thread 5 exist, sleep and retry
+Thread[2]: prior thread 5 exist, sleep and retry
+Thread[6]: prior thread 5 exist, sleep and retry
+Thread[3]: prior thread 5 exist, sleep and retry
+Thread[8]: prior thread 5 exist, sleep and retry
+Thread[4]: prior thread 5 exist, sleep and retry
+Thread[9]: prior thread 5 exist, sleep and retry
+Thread[1]: prior thread 5 exist, sleep and retry
+Thread[0]: prior thread 5 exist, sleep and retry
+Thread[2]: prior thread 5 exist, sleep and retry
+Thread[7]: prior thread 5 exist, sleep and retry
+Thread[6]: prior thread 5 exist, sleep and retry
+Thread[8]: prior thread 5 exist, sleep and retry
+Thread[3]: prior thread 5 exist, sleep and retry
+Thread[4]: prior thread 5 exist, sleep and retry
+Thread[9]: prior thread 5 exist, sleep and retry
+Thread[1]: prior thread 5 exist, sleep and retry
+Thread[0]: prior thread 5 exist, sleep and retry
+Thread[2]: prior thread 5 exist, sleep and retry
+Thread[6]: prior thread 5 exist, sleep and retry
+Thread[7]: prior thread 5 exist, sleep and retry
+Thread[8]: prior thread 5 exist, sleep and retry
+Thread[3]: prior thread 5 exist, sleep and retry
+Thread[4]: prior thread 5 exist, sleep and retry
+Thread[9]: prior thread 5 exist, sleep and retry
+Thread[1]: prior thread 5 exist, sleep and retry
+Thread[0]: prior thread 5 exist, sleep and retry
+Thread[2]: prior thread 5 exist, sleep and retry
+Thread[8]: prior thread 5 exist, sleep and retry
+Thread[7]: prior thread 5 exist, sleep and retry
+Thread[6]: prior thread 5 exist, sleep and retry
+Thread[4]: prior thread 5 exist, sleep and retry
+Thread[3]: prior thread 5 exist, sleep and retry
+Thread[5] exit, give turn to 6
+Thread[5] try enter
+Thread[5]: prior thread 6 exist, sleep and retry
+Thread[9]: prior thread 6 exist, sleep and retry
+Thread[0]: prior thread 6 exist, sleep and retry
+Thread[1]: prior thread 6 exist, sleep and retry
+Thread[2]: prior thread 6 exist, sleep and retry
+Thread[6] enter
+Thread[7]: prior thread 6 exist, sleep and retry
+Thread[8]: prior thread 6 exist, sleep and retry
+Thread[4]: prior thread 6 exist, sleep and retry
+Thread[3]: prior thread 6 exist, sleep and retry
+Thread[5]: prior thread 6 exist, sleep and retry
+Thread[9]: prior thread 6 exist, sleep and retry
+Thread[0]: prior thread 6 exist, sleep and retry
+Thread[1]: prior thread 6 exist, sleep and retry
+Thread[2]: prior thread 6 exist, sleep and retry
+Thread[8]: prior thread 6 exist, sleep and retry
+Thread[7]: prior thread 6 exist, sleep and retry
+Thread[4]: prior thread 6 exist, sleep and retry
+Thread[5]: prior thread 6 exist, sleep and retry
+Thread[3]: prior thread 6 exist, sleep and retry
+Thread[9]: prior thread 6 exist, sleep and retry
+Thread[0]: prior thread 6 exist, sleep and retry
+Thread[1]: prior thread 6 exist, sleep and retry
+Thread[2]: prior thread 6 exist, sleep and retry
+Thread[7]: prior thread 6 exist, sleep and retry
+Thread[8]: prior thread 6 exist, sleep and retry
+Thread[4]: prior thread 6 exist, sleep and retry
+Thread[5]: prior thread 6 exist, sleep and retry
+Thread[3]: prior thread 6 exist, sleep and retry
+Thread[9]: prior thread 6 exist, sleep and retry
+Thread[0]: prior thread 6 exist, sleep and retry
+Thread[1]: prior thread 6 exist, sleep and retry
+Thread[2]: prior thread 6 exist, sleep and retry
+Thread[4]: prior thread 6 exist, sleep and retry
+Thread[8]: prior thread 6 exist, sleep and retry
+Thread[7]: prior thread 6 exist, sleep and retry
+Thread[5]: prior thread 6 exist, sleep and retry
+Thread[3]: prior thread 6 exist, sleep and retry
+Thread[6] exit, give turn to 7
+Thread[6] try enter
+Thread[6]: prior thread 7 exist, sleep and retry
+Thread[9]: prior thread 7 exist, sleep and retry
+Thread[1]: prior thread 7 exist, sleep and retry
+Thread[0]: prior thread 7 exist, sleep and retry
+Thread[8]: prior thread 7 exist, sleep and retry
+Thread[4]: prior thread 7 exist, sleep and retry
+Thread[2]: prior thread 7 exist, sleep and retry
+Thread[7] enter
+Thread[3]: prior thread 7 exist, sleep and retry
+Thread[5]: prior thread 7 exist, sleep and retry
+Thread[6]: prior thread 7 exist, sleep and retry
+Thread[9]: prior thread 7 exist, sleep and retry
+Thread[0]: prior thread 7 exist, sleep and retry
+Thread[1]: prior thread 7 exist, sleep and retry
+Thread[4]: prior thread 7 exist, sleep and retry
+Thread[8]: prior thread 7 exist, sleep and retry
+Thread[2]: prior thread 7 exist, sleep and retry
+Thread[3]: prior thread 7 exist, sleep and retry
+Thread[6]: prior thread 7 exist, sleep and retry
+Thread[5]: prior thread 7 exist, sleep and retry
+Thread[9]: prior thread 7 exist, sleep and retry
+Thread[1]: prior thread 7 exist, sleep and retry
+Thread[0]: prior thread 7 exist, sleep and retry
+Thread[8]: prior thread 7 exist, sleep and retry
+Thread[4]: prior thread 7 exist, sleep and retry
+Thread[3]: prior thread 7 exist, sleep and retry
+Thread[2]: prior thread 7 exist, sleep and retry
+Thread[6]: prior thread 7 exist, sleep and retry
+Thread[5]: prior thread 7 exist, sleep and retry
+Thread[9]: prior thread 7 exist, sleep and retry
+Thread[0]: prior thread 7 exist, sleep and retry
+Thread[1]: prior thread 7 exist, sleep and retry
+Thread[3]: prior thread 7 exist, sleep and retry
+Thread[4]: prior thread 7 exist, sleep and retry
+Thread[8]: prior thread 7 exist, sleep and retry
+Thread[2]: prior thread 7 exist, sleep and retry
+Thread[6]: prior thread 7 exist, sleep and retry
+Thread[5]: prior thread 7 exist, sleep and retry
+Thread[7] exit, give turn to 8
+Thread[7] try enter
+Thread[7]: prior thread 8 exist, sleep and retry
+Thread[9]: prior thread 8 exist, sleep and retry
+Thread[1]: prior thread 8 exist, sleep and retry
+Thread[0]: prior thread 8 exist, sleep and retry
+Thread[3]: prior thread 8 exist, sleep and retry
+Thread[8] enter
+Thread[4]: prior thread 8 exist, sleep and retry
+Thread[2]: prior thread 8 exist, sleep and retry
+Thread[5]: prior thread 8 exist, sleep and retry
+Thread[6]: prior thread 8 exist, sleep and retry
+Thread[7]: prior thread 8 exist, sleep and retry
+Thread[9]: prior thread 8 exist, sleep and retry
+Thread[0]: prior thread 8 exist, sleep and retry
+Thread[1]: prior thread 8 exist, sleep and retry
+Thread[4]: prior thread 8 exist, sleep and retry
+Thread[3]: prior thread 8 exist, sleep and retry
+Thread[2]: prior thread 8 exist, sleep and retry
+Thread[5]: prior thread 8 exist, sleep and retry
+Thread[6]: prior thread 8 exist, sleep and retry
+Thread[7]: prior thread 8 exist, sleep and retry
+Thread[9]: prior thread 8 exist, sleep and retry
+Thread[0]: prior thread 8 exist, sleep and retry
+Thread[1]: prior thread 8 exist, sleep and retry
+Thread[4]: prior thread 8 exist, sleep and retry
+Thread[2]: prior thread 8 exist, sleep and retry
+Thread[3]: prior thread 8 exist, sleep and retry
+Thread[5]: prior thread 8 exist, sleep and retry
+Thread[6]: prior thread 8 exist, sleep and retry
+Thread[7]: prior thread 8 exist, sleep and retry
+Thread[9]: prior thread 8 exist, sleep and retry
+Thread[1]: prior thread 8 exist, sleep and retry
+Thread[0]: prior thread 8 exist, sleep and retry
+Thread[4]: prior thread 8 exist, sleep and retry
+Thread[3]: prior thread 8 exist, sleep and retry
+Thread[2]: prior thread 8 exist, sleep and retry
+Thread[7]: prior thread 8 exist, sleep and retry
+Thread[6]: prior thread 8 exist, sleep and retry
+Thread[5]: prior thread 8 exist, sleep and retry
+Thread[8] exit, give turn to 9
+Thread[8] try enter
+Thread[8]: prior thread 9 exist, sleep and retry
+Thread[9] enter
+Thread[1]: prior thread 9 exist, sleep and retry
+Thread[0]: prior thread 9 exist, sleep and retry
+Thread[4]: prior thread 9 exist, sleep and retry
+Thread[7]: prior thread 9 exist, sleep and retry
+Thread[2]: prior thread 9 exist, sleep and retry
+Thread[3]: prior thread 9 exist, sleep and retry
+Thread[5]: prior thread 9 exist, sleep and retry
+Thread[6]: prior thread 9 exist, sleep and retry
+Thread[8]: prior thread 9 exist, sleep and retry
+Thread[1]: prior thread 9 exist, sleep and retry
+Thread[0]: prior thread 9 exist, sleep and retry
+Thread[7]: prior thread 9 exist, sleep and retry
+Thread[4]: prior thread 9 exist, sleep and retry
+Thread[3]: prior thread 9 exist, sleep and retry
+Thread[2]: prior thread 9 exist, sleep and retry
+Thread[6]: prior thread 9 exist, sleep and retry
+Thread[5]: prior thread 9 exist, sleep and retry
+Thread[8]: prior thread 9 exist, sleep and retry
+Thread[1]: prior thread 9 exist, sleep and retry
+Thread[0]: prior thread 9 exist, sleep and retry
+Thread[3]: prior thread 9 exist, sleep and retry
+Thread[4]: prior thread 9 exist, sleep and retry
+Thread[7]: prior thread 9 exist, sleep and retry
+Thread[2]: prior thread 9 exist, sleep and retry
+Thread[6]: prior thread 9 exist, sleep and retry
+Thread[5]: prior thread 9 exist, sleep and retry
+Thread[8]: prior thread 9 exist, sleep and retry
+Thread[1]: prior thread 9 exist, sleep and retry
+Thread[0]: prior thread 9 exist, sleep and retry
+Thread[9] exit, give turn to 0
+Thread[9] try enter
+Thread[9]: prior thread 0 exist, sleep and retry
+Thread[7]: prior thread 0 exist, sleep and retry
+Thread[4]: prior thread 0 exist, sleep and retry
+Thread[3]: prior thread 0 exist, sleep and retry
+Thread[2]: prior thread 0 exist, sleep and retry
+Thread[6]: prior thread 0 exist, sleep and retry
+Thread[5]: prior thread 0 exist, sleep and retry
+Thread[8]: prior thread 0 exist, sleep and retry
+Thread[1]: prior thread 0 exist, sleep and retry
+Thread[0] enter
+Thread[9]: prior thread 0 exist, sleep and retry
+Thread[7]: prior thread 0 exist, sleep and retry
+Thread[2]: prior thread 0 exist, sleep and retry
+Thread[3]: prior thread 0 exist, sleep and retry
+Thread[4]: prior thread 0 exist, sleep and retry
+Thread[8]: prior thread 0 exist, sleep and retry
+Thread[5]: prior thread 0 exist, sleep and retry
+Thread[6]: prior thread 0 exist, sleep and retry
+Thread[1]: prior thread 0 exist, sleep and retry
+Thread[9]: prior thread 0 exist, sleep and retry
+Thread[7]: prior thread 0 exist, sleep and retry
+Thread[4]: prior thread 0 exist, sleep and retry
+Thread[3]: prior thread 0 exist, sleep and retry
+Thread[2]: prior thread 0 exist, sleep and retry
+Thread[8]: prior thread 0 exist, sleep and retry
+Thread[6]: prior thread 0 exist, sleep and retry
+Thread[5]: prior thread 0 exist, sleep and retry
+Thread[1]: prior thread 0 exist, sleep and retry
+Thread[7]: prior thread 0 exist, sleep and retry
+Thread[9]: prior thread 0 exist, sleep and retry
+Thread[4]: prior thread 0 exist, sleep and retry
+Thread[2]: prior thread 0 exist, sleep and retry
+Thread[3]: prior thread 0 exist, sleep and retry
+Thread[8]: prior thread 0 exist, sleep and retry
+Thread[5]: prior thread 0 exist, sleep and retry
+Thread[6]: prior thread 0 exist, sleep and retry
+Thread[1]: prior thread 0 exist, sleep and retry
+Thread[9]: prior thread 0 exist, sleep and retry
+Thread[7]: prior thread 0 exist, sleep and retry
+Thread[4]: prior thread 0 exist, sleep and retry
+Thread[8]: prior thread 0 exist, sleep and retry
+Thread[3]: prior thread 0 exist, sleep and retry
+Thread[2]: prior thread 0 exist, sleep and retry
+Thread[6]: prior thread 0 exist, sleep and retry
+Thread[5]: prior thread 0 exist, sleep and retry
+Thread[0] exit, give turn to 1
+thread#1 exited with code 0
+Thread[1] enter
+Thread[9]: prior thread 1 exist, sleep and retry
+Thread[7]: prior thread 1 exist, sleep and retry
+Thread[8]: prior thread 1 exist, sleep and retry
+Thread[4]: prior thread 1 exist, sleep and retry
+Thread[2]: prior thread 1 exist, sleep and retry
+Thread[6]: prior thread 1 exist, sleep and retry
+Thread[3]: prior thread 1 exist, sleep and retry
+Thread[5]: prior thread 1 exist, sleep and retry
+Thread[9]: prior thread 1 exist, sleep and retry
+Thread[7]: prior thread 1 exist, sleep and retry
+Thread[4]: prior thread 1 exist, sleep and retry
+Thread[8]: prior thread 1 exist, sleep and retry
+Thread[6]: prior thread 1 exist, sleep and retry
+Thread[2]: prior thread 1 exist, sleep and retry
+Thread[3]: prior thread 1 exist, sleep and retry
+Thread[5]: prior thread 1 exist, sleep and retry
+Thread[9]: prior thread 1 exist, sleep and retry
+Thread[7]: prior thread 1 exist, sleep and retry
+Thread[4]: prior thread 1 exist, sleep and retry
+Thread[6]: prior thread 1 exist, sleep and retry
+Thread[2]: prior thread 1 exist, sleep and retry
+Thread[8]: prior thread 1 exist, sleep and retry
+Thread[3]: prior thread 1 exist, sleep and retry
+Thread[5]: prior thread 1 exist, sleep and retry
+Thread[9]: prior thread 1 exist, sleep and retry
+Thread[4]: prior thread 1 exist, sleep and retry
+Thread[7]: prior thread 1 exist, sleep and retry
+Thread[8]: prior thread 1 exist, sleep and retry
+Thread[2]: prior thread 1 exist, sleep and retry
+Thread[6]: prior thread 1 exist, sleep and retry
+Thread[1] exit, give turn to 2
+Thread[3]: prior thread 2 exist, sleep and retry
+Thread[5]: prior thread 2 exist, sleep and retry
+Thread[9]: prior thread 2 exist, sleep and retry
+Thread[7]: prior thread 2 exist, sleep and retry
+Thread[4]: prior thread 2 exist, sleep and retry
+Thread[6]: prior thread 2 exist, sleep and retry
+Thread[2] enter
+Thread[8]: prior thread 2 exist, sleep and retry
+Thread[3]: prior thread 2 exist, sleep and retry
+Thread[5]: prior thread 2 exist, sleep and retry
+Thread[9]: prior thread 2 exist, sleep and retry
+Thread[4]: prior thread 2 exist, sleep and retry
+Thread[7]: prior thread 2 exist, sleep and retry
+Thread[3]: prior thread 2 exist, sleep and retry
+Thread[8]: prior thread 2 exist, sleep and retry
+Thread[6]: prior thread 2 exist, sleep and retry
+Thread[5]: prior thread 2 exist, sleep and retry
+Thread[9]: prior thread 2 exist, sleep and retry
+Thread[7]: prior thread 2 exist, sleep and retry
+Thread[4]: prior thread 2 exist, sleep and retry
+Thread[8]: prior thread 2 exist, sleep and retry
+Thread[3]: prior thread 2 exist, sleep and retry
+Thread[5]: prior thread 2 exist, sleep and retry
+Thread[6]: prior thread 2 exist, sleep and retry
+Thread[9]: prior thread 2 exist, sleep and retry
+Thread[4]: prior thread 2 exist, sleep and retry
+Thread[7]: prior thread 2 exist, sleep and retry
+Thread[3]: prior thread 2 exist, sleep and retry
+Thread[8]: prior thread 2 exist, sleep and retry
+Thread[6]: prior thread 2 exist, sleep and retry
+Thread[5]: prior thread 2 exist, sleep and retry
+Thread[2] exit, give turn to 3
+Thread[9]: prior thread 3 exist, sleep and retry
+Thread[7]: prior thread 3 exist, sleep and retry
+Thread[4]: prior thread 3 exist, sleep and retry
+Thread[6]: prior thread 3 exist, sleep and retry
+Thread[8]: prior thread 3 exist, sleep and retry
+Thread[3] enter
+Thread[5]: prior thread 3 exist, sleep and retry
+Thread[9]: prior thread 3 exist, sleep and retry
+Thread[7]: prior thread 3 exist, sleep and retry
+Thread[4]: prior thread 3 exist, sleep and retry
+Thread[8]: prior thread 3 exist, sleep and retry
+Thread[6]: prior thread 3 exist, sleep and retry
+Thread[5]: prior thread 3 exist, sleep and retry
+Thread[9]: prior thread 3 exist, sleep and retry
+Thread[7]: prior thread 3 exist, sleep and retry
+Thread[4]: prior thread 3 exist, sleep and retry
+Thread[6]: prior thread 3 exist, sleep and retry
+Thread[8]: prior thread 3 exist, sleep and retry
+Thread[5]: prior thread 3 exist, sleep and retry
+Thread[9]: prior thread 3 exist, sleep and retry
+Thread[4]: prior thread 3 exist, sleep and retry
+Thread[7]: prior thread 3 exist, sleep and retry
+Thread[5]: prior thread 3 exist, sleep and retry
+Thread[8]: prior thread 3 exist, sleep and retry
+Thread[6]: prior thread 3 exist, sleep and retry
+Thread[3] exit, give turn to 4
+Thread[9]: prior thread 4 exist, sleep and retry
+Thread[7]: prior thread 4 exist, sleep and retry
+Thread[4] enter
+Thread[6]: prior thread 4 exist, sleep and retry
+Thread[5]: prior thread 4 exist, sleep and retry
+Thread[8]: prior thread 4 exist, sleep and retry
+Thread[9]: prior thread 4 exist, sleep and retry
+Thread[7]: prior thread 4 exist, sleep and retry
+Thread[6]: prior thread 4 exist, sleep and retry
+Thread[8]: prior thread 4 exist, sleep and retry
+Thread[5]: prior thread 4 exist, sleep and retry
+Thread[9]: prior thread 4 exist, sleep and retry
+Thread[6]: prior thread 4 exist, sleep and retry
+Thread[7]: prior thread 4 exist, sleep and retry
+Thread[5]: prior thread 4 exist, sleep and retry
+Thread[8]: prior thread 4 exist, sleep and retry
+Thread[9]: prior thread 4 exist, sleep and retry
+Thread[7]: prior thread 4 exist, sleep and retry
+Thread[6]: prior thread 4 exist, sleep and retry
+Thread[5]: prior thread 4 exist, sleep and retry
+Thread[4] exit, give turn to 5
+Thread[8]: prior thread 5 exist, sleep and retry
+Thread[9]: prior thread 5 exist, sleep and retry
+Thread[6]: prior thread 5 exist, sleep and retry
+Thread[7]: prior thread 5 exist, sleep and retry
+Thread[5] enter
+Thread[8]: prior thread 5 exist, sleep and retry
+Thread[9]: prior thread 5 exist, sleep and retry
+Thread[6]: prior thread 5 exist, sleep and retry
+Thread[7]: prior thread 5 exist, sleep and retry
+Thread[8]: prior thread 5 exist, sleep and retry
+Thread[9]: prior thread 5 exist, sleep and retry
+Thread[6]: prior thread 5 exist, sleep and retry
+Thread[7]: prior thread 5 exist, sleep and retry
+Thread[8]: prior thread 5 exist, sleep and retry
+Thread[9]: prior thread 5 exist, sleep and retry
+Thread[7]: prior thread 5 exist, sleep and retry
+Thread[6]: prior thread 5 exist, sleep and retry
+Thread[8]: prior thread 5 exist, sleep and retry
+Thread[5] exit, give turn to 6
+Thread[9]: prior thread 6 exist, sleep and retry
+Thread[7]: prior thread 6 exist, sleep and retry
+Thread[8]: prior thread 6 exist, sleep and retry
+Thread[6] enter
+Thread[9]: prior thread 6 exist, sleep and retry
+Thread[8]: prior thread 6 exist, sleep and retry
+Thread[7]: prior thread 6 exist, sleep and retry
+Thread[9]: prior thread 6 exist, sleep and retry
+Thread[7]: prior thread 6 exist, sleep and retry
+Thread[8]: prior thread 6 exist, sleep and retry
+Thread[9]: prior thread 6 exist, sleep and retry
+Thread[8]: prior thread 6 exist, sleep and retry
+Thread[7]: prior thread 6 exist, sleep and retry
+Thread[6] exit, give turn to 7
+Thread[9]: prior thread 7 exist, sleep and retry
+Thread[8]: prior thread 7 exist, sleep and retry
+Thread[7] enter
+Thread[9]: prior thread 7 exist, sleep and retry
+Thread[8]: prior thread 7 exist, sleep and retry
+Thread[9]: prior thread 7 exist, sleep and retry
+Thread[8]: prior thread 7 exist, sleep and retry
+Thread[9]: prior thread 7 exist, sleep and retry
+Thread[8]: prior thread 7 exist, sleep and retry
+Thread[7] exit, give turn to 8
+thread#2 exited with code 0
+thread#3 exited with code 0
+thread#4 exited with code 0
+thread#5 exited with code 0
+Thread[9]: prior thread 8 exist, sleep and retry
+Thread[8] enter
+Thread[9]: prior thread 8 exist, sleep and retry
+Thread[9]: prior thread 8 exist, sleep and retry
+Thread[9]: prior thread 8 exist, sleep and retry
+Thread[8] exit, give turn to 9
+Thread[9] enter
+Thread[9] exit, give turn to 9
+thread#6 exited with code 0
+thread#7 exited with code 0
+thread#8 exited with code 0
+thread#9 exited with code 0
+thread#10 exited with code 0
+main thread exited.
+[32mUsertests: Test eisenberg  in Process 2 exited with code 0[0m
+Usertests: Running exit 
+I am the parent. Forking the child...
+I am parent, fork a child pid 3
+I am the parent, waiting now..
+I am the child.
+waitpid 3 ok.
+exit pass.
+[32mUsertests: Test exit  in Process 2 exited with code 0[0m
+Usertests: Running fantastic_text 
+[31mH[0m[32me[0m[33ml[0m[34ml[0m[35mo[0m [36mR[0m[37mu[0m[90ms[0m[91mt[0m [92mu[0m[93mC[0m[94mo[0m[95mr[0m[96me[0m[97m![0m
+[47m[30mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m[0m
+[31mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[32mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[33mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[34mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[35mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[36mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[37mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[90mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[91mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[92mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[93mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[94mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[95mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[96mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[97mreguler [4munderline[24m [7mreverse[27m [9mstrikethrough[29m[0m
+[32mUsertests: Test fantastic_text  in Process 2 exited with code 0[0m
+Usertests: Running forktest_simple 
+sys_wait without child process test passed!
+parent start, pid = 2!
+ready waiting on parent process!
+hello child process!
+child process pid = 3, exit code = 100
+[32mUsertests: Test forktest_simple  in Process 2 exited with code 0[0m
+Usertests: Running forktest 
+forked child pid = 3
+forked child pid = 4
+forked child pid = 5
+forked child pid = 6
+forked child pid = 7
+forked child pid = 8
+forked child pid = 9
+forked child pid = 10
+forked child pid = 11
+forked child pid = 12
+forked child pid = 13
+forked child pid = 14
+forked child pid = 15
+forked child pid = 16
+forked child pid = 17
+forked child pid = 18
+forked child pid = 19
+forked child pid = 20
+forked child pid = 21
+forked child pid = 22
+forked child pid = 23
+forked child pid = 24
+forked child pid = 25
+forked child pid = 26
+forked child pid = 27
+forked child pid = 28
+forked child pid = 29
+forked child pid = 30
+forked child pid = 31
+forked child pid = 32
+I am child 0
+I am child 1
+I am child 2
+I am child 3
+I am child 4
+I am child 5
+I am child 6
+I am child 7
+I am child 8
+I am child 9
+I am child 10
+I am child 11
+I am child 12
+I am child 13
+I am child 14
+I am child 15
+I am child 16
+I am child 17
+I am child 18
+I am child 19
+I am child 20
+I am child 21
+I am child 22
+I am child 23
+I am child 24
+I am child 25
+I am child 26
+I am child 27
+I am child 28
+I am child 29
+forktest pass.
+[32mUsertests: Test forktest  in Process 2 exited with code 0[0m
+Usertests: Running forktest2 
+pid 32 sleep for 1841 ms
+pid 31 sleep for 1400 ms
+pid 30 sleep for 1961 ms
+pid 29 sleep for 1524 ms
+pid 28 sleep for 1524 ms
+pid 27 sleep for 1089 ms
+pid 26 sleep for 1225 ms
+pid 25 sleep for 1796 ms
+pid 24 sleep for 1796 ms
+pid 23 sleep for 1369 ms
+pid 22 sleep for 1944 ms
+pid 21 sleep for 1944 ms
+pid 20 sleep for 1521 ms
+pid 19 sleep for 1100 ms
+pid 18 sleep for 1100 ms
+pid 17 sleep for 1681 ms
+pid 16 sleep for 1264 ms
+pid 15 sleep for 1264 ms
+pid 14 sleep for 1849 ms
+pid 13 sleep for 1436 ms
+pid 12 sleep for 1025 ms
+pid 11 sleep for 1025 ms
+pid 10 sleep for 1616 ms
+pid 9 sleep for 1209 ms
+pid 8 sleep for 1209 ms
+pid 7 sleep for 1804 ms
+pid 6 sleep for 1401 ms
+pid 5 sleep for 1000 ms
+pid 4 sleep for 1000 ms
+pid 3 sleep for 1601 ms
+pid 5 OK!
+pid 4 OK!
+pid 12 OK!
+pid 11 OK!
+pid 27 OK!
+pid 19 OK!
+pid 18 OK!
+pid 9 OK!
+pid 8 OK!
+pid 26 OK!
+pid 16 OK!
+pid 15 OK!
+pid 23 OK!
+pid 31 OK!
+pid 6 OK!
+pid 13 OK!
+pid 29 OK!
+pid 28 OK!
+pid 20 OK!
+pid 3 OK!
+pid 10 OK!
+pid 17 OK!
+pid 25 OK!
+pid 24 OK!
+pid 7 OK!
+pid 32 OK!
+pid 14 OK!
+pid 22 OK!
+pid 21 OK!
+pid 30 OK!
+forktest2 test passed!
+[32mUsertests: Test forktest2  in Process 2 exited with code 0[0m
+Usertests: Running forktree 
+pid2: 
+pid30: 0
+pid21: 1
+pid22: 00
+pid14: 01
+pid32: 10
+pidpid24: 000
+pid25: 001
+pid17: 010
+pid10: 011
+pid3: 100
+pid20: 101
+7: 11
+pid28: 0000
+pid29: 0001
+pid13: 0010
+pid6: 0011
+pid31: 0100
+pid23: 0101
+pid15: 0110
+pid16: 0111
+pid8: 1000
+pid26: 1001
+pid9: 1010
+pid18: 1011
+pid19: 110
+pid27: 111
+pid11: 1100
+pid12: 1101
+pid4: 1110
+pid5: 1111
+[32mUsertests: Test forktree  in Process 2 exited with code 0[0m
+Usertests: Running hello_world 
+Hello world from user mode program!
+[32mUsertests: Test hello_world  in Process 2 exited with code 0[0m
+Usertests: Running huge_write 
+1MiB written, time cost = 8785ms, write speed = 119KiB/s
+[32mUsertests: Test huge_write  in Process 2 exited with code 0[0m
+Usertests: Running matrix 
+fork ok.
+pid 21 is running (2090 times)!.
+pid 7 is running (6160 times)!.
+pid 30 is running (6160 times)!.
+pid 32 is running (250 times)!.
+pid 32 done!.
+pid 27 is running (250 times)!.
+pid 27 done!.
+pid 19 is running (250 times)!.
+pid 19 done!.
+pid 20 is running (4360 times)!.
+pid 14 is running (4360 times)!.
+pid 22 is running (4360 times)!.
+pid 5 is running (8490 times)!.
+pid 4 is running (8490 times)!.
+pid 12 is running (8490 times)!.
+pid 11 is running (2640 times)!.
+pid 11 done!.
+pid 3 is running (2640 times)!.
+pid 10 is running (2640 times)!.
+pid 10 done!.
+pid 17 is running (6810 times)!.
+pid 25 is running (6810 times)!.
+pid 24 is running (6810 times)!.
+pid 9 is running (1000 times)!.
+pid 9 done!.
+pid 26 is running (1000 times)!.
+pid 26 done!.
+pid 8 is running (1000 times)!.
+pid 16 is running (5210 times)!.
+pid 15 is running (5210 times)!.
+pid 23 is running (5210 times)!.
+pid 31 is running (9440 times)!.
+pid 6 is running (9440 times)!.
+pid 13 is running (9440 times)!.
+pid 29 is running (3690 times)!.
+pid 28 is running (3690 times)!.
+pid 28 done!.
+pid 21 done!.
+pid 7 done!.
+pid 20 done!.
+pid 22 done!.
+pid 3 done!.
+pid 18 is running (4890 times)!.
+pid 25 done!.
+pid 8 done!.
+pid 16 done!.
+pid 15 done!.
+pid 29 done!.
+pid 30 done!.
+pid 14 done!.
+pid 4 done!.
+pid 12 done!.
+pid 17 done!.
+pid 24 done!.
+pid 31 done!.
+pid 6 done!.
+pid 5 done!.
+pid 18 done!.
+pid 23 done!.
+pid 13 done!.
+matrix passed.
+[32mUsertests: Test matrix  in Process 2 exited with code 0[0m
+Usertests: Running mpsc_sem 
+0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 3 0 0 0 0 0 1 2 3 0 0 0 0 0 1 2 3 0 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 0 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 
+mpsc_sem passed!
+[32mUsertests: Test mpsc_sem  in Process 2 exited with code 0[0m
+Usertests: Running peterson 
+[0] it=0
+[0] it=10
+[0] it=20
+[0] it=30
+[0] it=40
+[0] it=50
+[0] it=60
+[0] it=70
+[0] it=80
+[0] it=90
+[0] it=100
+[0] it=110
+[0] it=120
+[0] it=130
+[0] it=140
+[0] it=150
+[0] it=160
+[0] it=170
+[0] it=180
+[0] it=190
+[0] it=200
+[0] it=210
+[0] it=220
+[0] it=230
+[0] it=240
+[0] it=250
+[0] it=260
+[0] it=270
+[0] it=280
+[0] it=290
+[0] it=300
+[0] it=310
+[0] it=320
+[0] it=330
+[0] it=340
+[0] it=350
+[0] it=360
+[0] it=370
+[0] it=380
+[0] it=390
+[0] it=400
+[0] it=410
+[0] it=420
+[0] it=430
+[0] it=440
+[0] it=450
+[0] it=460
+[0] it=470
+[0] it=480
+[0] it=490
+[0] it=500
+[0] it=510
+[0] it=520
+[0] it=530
+[0] it=540
+[0] it=550
+[0] it=560
+[0] it=570
+[0] it=580
+[0] it=590
+[0] it=600
+[0] it=610
+[0] it=620
+[0] it=630
+[0] it=640
+[0] it=650
+[0] it=660
+[0] it=670
+[0] it=680
+[0] it=690
+[0] it=700
+[0] it=710
+[0] it=720
+[0] it=730
+[0] it=740
+[0] it=750
+[0] it=760
+[0] it=770
+[0] it=780
+[0] it=790
+[0] it=800
+[0] it=810
+[0] it=820
+[0] it=830
+[0] it=840
+[0] it=850
+[0] it=860
+[0] it=870
+[0] it=880
+[0] it=890
+[0] it=900
+[0] it=910
+[0] it=920
+[0] it=930
+[0] it=940
+[0] it=950
+[0] it=960
+[0] it=970
+[0] it=980
+[0] it=990
+thread#1 exited with code 0
+main thread exited.
+[32mUsertests: Test peterson  in Process 2 exited with code 0[0m
+Usertests: Running phil_din_mutex 
+time cost = 7277
+'-' -> THINKING; 'x' -> EATING; ' ' -> WAITING 
+#0: -------                 xxxxxxxx----------       xxxx-----  xxxxxx--xxx
+#1: ---xxxxxx--      xxxxxxx----------    x---xxxxxx                       
+#2: -----          xx---------xx----xxxxxx------------        xxxx         
+#3: -----xxxxxxxxxx------xxxxx--------    xxxxxx--   xxxxxxxxx             
+#4: ------         x------          xxxxxx--    xxxxx------   xx           
+#0: -------                 xxxxxxxx----------       xxxx-----  xxxxxx--xxx
+[32mUsertests: Test phil_din_mutex  in Process 2 exited with code 0[0m
+Usertests: Running pipe_large_test 
+sum = 608211(parent)
+sum = 608211(child)
+Child process exited!
+pipe_large_test passed!
+[32mUsertests: Test pipe_large_test  in Process 2 exited with code 0[0m
+Usertests: Running pipetest 
+Read OK, child process exited!
+pipetest passed!
+[32mUsertests: Test pipetest  in Process 2 exited with code 0[0m
+Usertests: Running adder_peterson_spin 
+time cost is 9ms
+[32mUsertests: Test adder_peterson_spin  in Process 2 exited with code 0[0m
+Usertests: Running adder_peterson_yield 
+time cost is 10ms
+[32mUsertests: Test adder_peterson_yield  in Process 2 exited with code 0[0m
+Usertests: Running adder_mutex_blocking 
+time cost is 21180ms
+[32mUsertests: Test adder_mutex_blocking  in Process 2 exited with code 0[0m
+Usertests: Running adder_mutex_spin 
+time cost is 6304ms
+[32mUsertests: Test adder_mutex_spin  in Process 2 exited with code 0[0m
+Usertests: Running run_pipe_test 
+sum = 186699(parent)
+sum = 186699(child)
+Child process exited!
+pipe_large_test passed!
+Iter 0 OK.
+sum = 534853(parent)
+sum = 534853(child)
+Child process exited!
+pipe_large_test passed!
+Iter 1 OK.
+sum = 156115(parent)
+sum = 156115(child)
+Child process exited!
+pipe_large_test passed!
+Iter 2 OK.
+sum = 354820(parent)
+sum = 354820(child)
+Child process exited!
+pipe_large_test passed!
+Iter 3 OK.
+sum = 640425(parent)
+sum = 640425(child)
+Child process exited!
+pipe_large_test passed!
+Iter 4 OK.
+[32mUsertests: Test run_pipe_test  in Process 2 exited with code 0[0m
+Usertests: Running sleep_simple 
+into sleep test!
+current time_msec = 83987
+time_msec = 84096 after sleeping 100 ticks, delta = 109ms!
+r_sleep passed!
+[32mUsertests: Test sleep_simple  in Process 2 exited with code 0[0m
+Usertests: Running sleep 
+sleep 1 x 100 msecs.
+sleep 2 x 100 msecs.
+sleep 3 x 100 msecs.
+sleep 4 x 100 msecs.
+sleep 5 x 100 msecs.
+use 520 msecs.
+sleep pass.
+[32mUsertests: Test sleep  in Process 2 exited with code 0[0m
+Usertests: Running sleep_simple 
+into sleep test!
+current time_msec = 84671
+time_msec = 84772 after sleeping 100 ticks, delta = 101ms!
+r_sleep passed!
+[32mUsertests: Test sleep_simple  in Process 2 exited with code 0[0m
+Usertests: Running sync_sem 
+Second want to continue,but need to wait first
+First work and wakeup Second
+Second can work now
+sync_sem passed!
+[32mUsertests: Test sync_sem  in Process 2 exited with code 0[0m
+Usertests: Running condsync_sem 
+Second want to continue,but need to wait A=1
+Second: A is 0
+First work, Change A --> 1 and wakeup Second
+A is 1, Second can work now
+test_condvar passed!
+[32mUsertests: Test condsync_sem  in Process 2 exited with code 0[0m
+Usertests: Running condsync_condvar 
+Second want to continue,but need to wait A=1
+Second: A is 0
+First work, Change A --> 1 and wakeup Second
+A is 1, Second can work now
+test_condvar passed!
+[32mUsertests: Test condsync_condvar  in Process 2 exited with code 0[0m
+Usertests: Running threads_arg 
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbthread#1 exited with code 1
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbthread#2 exited with code 2
+thread#3 exited with code 3
+main thread exited.
+[32mUsertests: Test threads_arg  in Process 2 exited with code 0[0m
+Usertests: Running threads 
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccthread#1 exited with code 1
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbthread#2 exited with code 2
+thread#3 exited with code 3
+main thread exited.
+[32mUsertests: Test threads  in Process 2 exited with code 0[0m
+Usertests: Running yield 
+Hello, I am process 2.
+Back in process 2, iteration 0.
+Back in process 2, iteration 1.
+Back in process 2, iteration 2.
+Back in process 2, iteration 3.
+Back in process 2, iteration 4.
+yield pass.
+[32mUsertests: Test yield  in Process 2 exited with code 0[0m
+Usertests: Running barrier_fail 
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+OK!
+[32mUsertests: Test barrier_fail  in Process 2 exited with code 0[0m
+Usertests: Running barrier_condvar 
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+OK!
+[32mUsertests: Test barrier_condvar  in Process 2 exited with code 0[0m
+Usertests: Running stack_overflow 
+It should trigger segmentation fault!
+depth = 0
+depth = 10
+depth = 20
+depth = 30
+depth = 40
+depth = 50
+depth = 60
+depth = 70
+depth = 80
+depth = 90
+depth = 100
+depth = 110
+depth = 120
+depth = 130
+depth = 140
+depth = 150
+depth = [kernel] Segmentation Fault, SIGSEGV=11
+[32mUsertests: Test stack_overflow  in Process 2 exited with code -11[0m
+Usertests: Running race_adder_arg 
+time cost is 146ms
+Panicked at src/bin/race_adder_arg.rs:57, assertion `left == right` failed
+  left: 9998
+ right: 16000
+[kernel] Aborted, SIGABRT=6
+[32mUsertests: Test race_adder_arg  in Process 2 exited with code -6[0m
+Usertests: Running priv_csr 
+Try to access privileged CSR in U Mode
+Kernel should kill this application!
+[kernel] Illegal Instruction, SIGILL=4
+[32mUsertests: Test priv_csr  in Process 2 exited with code -4[0m
+Usertests: Running priv_inst 
+Try to execute privileged instruction in U Mode
+Kernel should kill this application!
+[kernel] Illegal Instruction, SIGILL=4
+[32mUsertests: Test priv_inst  in Process 2 exited with code -4[0m
+Usertests: Running store_fault 
+Into Test store_fault, we will insert an invalid store operation...
+Kernel should kill this application!
+[kernel] Segmentation Fault, SIGSEGV=11
+[32mUsertests: Test store_fault  in Process 2 exited with code -11[0m
+Usertests: Running until_timeout 
+Panicked at src/bin/until_timeout.rs:11, assertion `left == right` failed: argc must be 3!
+  left: 1
+ right: 3
+[kernel] Aborted, SIGABRT=6
+[32mUsertests: Test until_timeout  in Process 2 exited with code -6[0m
+Usertests: Running adder 
+time cost is 569ms
+Panicked at src/bin/adder.rs:58, assertion `left == right` failed
+  left: 48528
+ right: 160000
+[kernel] Aborted, SIGABRT=6
+[32mUsertests: Test adder  in Process 2 exited with code -6[0m
+Usertests: Running adder_simple_spin 
+time cost is 511ms
+Panicked at src/bin/adder_simple_spin.rs:74, assertion `left == right` failed
+  left: 44236
+ right: 160000
+[kernel] Aborted, SIGABRT=6
+[32mUsertests: Test adder_simple_spin  in Process 2 exited with code -6[0m
+Usertests: Running adder_simple_yield 
+time cost is 559ms
+Panicked at src/bin/adder_simple_yield.rs:76, assertion `left == right` failed
+  left: 23647
+ right: 160000
+[kernel] Aborted, SIGABRT=6
+[32mUsertests: Test adder_simple_yield  in Process 2 exited with code -6[0m
+34 of sueecssed apps, 9 of failed apps run correctly. 
+Usertests passed!
+[kernel] Idle process exit with exit_code 0 ...
+make: Leaving directory '/tmp/zhiyi-contest-src-mwEj2C/os'
