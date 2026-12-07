@@ -1,0 +1,133 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" agent="Draw.io" version="24.7.17">
+  <diagram id="zhiyi-rcore-system" name="知弈与 rCore 系统架构">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1520" pageHeight="1060" background="#FFFFFF">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;知弈 AgentOS × rCore 系统架构&lt;/b&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=1;fontSize=34;fontColor=#142D45;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="44" y="24" width="1432" height="51" />
+        </mxCell>
+        <mxCell id="sub" value="Windows 宿主负责交互与 ReAct 决策 · QEMU Guest 负责原生工具执行 · rCore 内核负责机制与保护" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=1;fontSize=15;fontColor=#22384C;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="46" y="75" width="1428" height="25" />
+        </mxCell>
+        <mxCell id="host" value="&lt;b&gt;Windows 宿主&lt;/b&gt;　/　交互、模型决策与审批" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=7;fillColor=#F1F7FC;strokeColor=#4C90F0;strokeWidth=1.5;align=left;verticalAlign=top;spacingTop=11;spacingLeft=16;fontColor=#153D67;fontSize=17;portable=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="44" y="114" width="1432" height="152" />
+        </mxCell>
+        <mxCell id="ui" value="&lt;b style=&quot;font-size:16px;color:#153D67&quot;&gt;知弈桌面 · Electron / Vue&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;OScode 对话 · Guest 文件浏览&lt;br&gt;工具审批 · 读取凭证与轨迹展示&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#4C90F0;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="host">
+          <mxGeometry as="geometry" x="30" y="55" width="280" height="72" />
+        </mxCell>
+        <mxCell id="run" value="&lt;b style=&quot;font-size:16px;color:#153D67&quot;&gt;知弈 AI 服务 · Chat Tool Runtime&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;ReAct：根据真实结果选择下一步工具&lt;br&gt;ChatToolCatalog · 工具注册与宿主审批&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#4C90F0;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="host">
+          <mxGeometry as="geometry" x="390" y="55" width="300" height="72" />
+        </mxCell>
+        <mxCell id="llm" value="&lt;b style=&quot;font-size:16px;color:#153D67&quot;&gt;外部 LLM&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;推理与工具选择&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#4C90F0;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="host">
+          <mxGeometry as="geometry" x="774" y="55" width="200" height="72" />
+        </mxCell>
+        <mxCell id="adapter" value="&lt;b style=&quot;font-size:16px;color:#56367B&quot;&gt;rCore Host Adapter&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;RCoreBackend · QemuSerialTcpClient&lt;br&gt;会话协商 · 请求关联与结果对账&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#A581CB;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="host">
+          <mxGeometry as="geometry" x="1082" y="55" width="320" height="72" />
+        </mxCell>
+        <mxCell id="guest" value="&lt;b&gt;Docker / QEMU · RISC-V 64&lt;/b&gt;　/　rCore Guest" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=7;fillColor=#F8FAFC;strokeColor=#A0AFC0;strokeWidth=1.5;align=left;verticalAlign=top;spacingTop=11;spacingLeft=16;fontColor=#253A4D;fontSize=17;portable=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="44" y="309" width="1432" height="663" />
+        </mxCell>
+        <mxCell id="user" value="&lt;b&gt;用户态&lt;/b&gt;　/　工具参数、应用策略和可读数据" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=7;fillColor=#ECF8F5;strokeColor=#1AA888;strokeWidth=1.5;align=left;verticalAlign=top;spacingTop=11;spacingLeft=16;fontColor=#085E50;fontSize=17;portable=1;" vertex="1" parent="guest">
+          <mxGeometry as="geometry" x="22" y="53" width="1388" height="242" />
+        </mxCell>
+        <mxCell id="programs" value="&lt;b style=&quot;font-size:16px;color:#085E50&quot;&gt;Guest Agent 应用&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;Worker · 限时文件读取&lt;br&gt;Monitor · 订阅、等待、被唤醒后查询&lt;br&gt;Agent 应用经 user_lib 发起系统调用&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#1AA888;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="user">
+          <mxGeometry as="geometry" x="24" y="55" width="290" height="124" />
+        </mxCell>
+        <mxCell id="ctx" value="&lt;b&gt;Agent 用户地址空间 · Sv39&lt;/b&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=7;fillColor=#ECF8F5;strokeColor=#1AA888;strokeWidth=1.5;align=left;verticalAlign=top;spacingTop=11;spacingLeft=16;fontColor=#085E50;fontSize=17;portable=1;" vertex="1" parent="user">
+          <mxGeometry as="geometry" x="350" y="45" width="655" height="151" />
+        </mxCell>
+        <mxCell id="working" value="&lt;b style=&quot;font-size:16px;color:#085E50&quot;&gt;Working Context&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;U/R/W · NX · 8 页&lt;br&gt;查询结果、工具输出缓冲、策略缓存&lt;br&gt;Guest 自主管理缓存&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#1AA888;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="ctx">
+          <mxGeometry as="geometry" x="14" y="49" width="296" height="80" />
+        </mxCell>
+        <mxCell id="path" value="&lt;b style=&quot;font-size:16px;color:#805413&quot;&gt;Protected Context Path&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;U/R · NX · 1–16 页&lt;br&gt;工具请求与结果摘要、历史序号&lt;br&gt;用户态直接读，内核受控更新&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#E9A23B;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="ctx">
+          <mxGeometry as="geometry" x="330" y="49" width="308" height="80" />
+        </mxCell>
+        <mxCell id="bridge" value="&lt;b style=&quot;font-size:16px;color:#56367B&quot;&gt;oscode_bridge · Guest Agent&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;AOB RPC v1 解帧、白名单与会话绑定&lt;br&gt;以自身 Agent 身份发起系统调用&lt;br&gt;结构化结果与错误码返回宿主&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#A581CB;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="user">
+          <mxGeometry as="geometry" x="1050" y="55" width="312" height="124" />
+        </mxCell>
+        <mxCell id="abi" value="&lt;b&gt;用户态 / 内核态边界　·　RV64 syscall ABI&lt;/b&gt;　　Agent / Domain / Capability　　sys_tool_call / sys_tool_list　　Context / Loop / IPC" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=7;fillColor=#FFF7E8;strokeColor=#E9A23B;strokeWidth=1.5;align=left;verticalAlign=top;spacingTop=11;spacingLeft=16;fontColor=#805413;fontSize=17;portable=1;" vertex="1" parent="guest">
+          <mxGeometry as="geometry" x="22" y="314" width="1388" height="50" />
+        </mxCell>
+        <mxCell id="kernel" value="&lt;b&gt;rCore 内核态&lt;/b&gt;　/　机制、安全边界和资源所有权" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=7;fillColor=#F1F7FC;strokeColor=#4C90F0;strokeWidth=1.5;align=left;verticalAlign=top;spacingTop=11;spacingLeft=16;fontColor=#153D67;fontSize=17;portable=1;" vertex="1" parent="guest">
+          <mxGeometry as="geometry" x="22" y="382" width="1388" height="250" />
+        </mxCell>
+        <mxCell id="proc" value="&lt;b style=&quot;font-size:16px;color:#153D67&quot;&gt;Agent PCB / AgentDomain&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;身份 · 进程实例 · Domain generation&lt;br&gt;Agent Context 映射、配额与生命周期&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#4C90F0;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="kernel">
+          <mxGeometry as="geometry" x="24" y="56" width="248" height="82" />
+        </mxCell>
+        <mxCell id="cap" value="&lt;b style=&quot;font-size:16px;color:#805413&quot;&gt;Capability 授权&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;对象与权利绑定 · 短租期 · 撤销&lt;br&gt;访问时校验进程实例、代次和文件&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#E9A23B;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="kernel">
+          <mxGeometry as="geometry" x="296" y="56" width="248" height="82" />
+        </mxCell>
+        <mxCell id="tools" value="&lt;b style=&quot;font-size:16px;color:#153D67&quot;&gt;结构化工具运行时&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;解析工具 ID 与参数 · 分派与错误处理&lt;br&gt;写回结构化结果并追加 Context 摘要&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#4C90F0;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="kernel">
+          <mxGeometry as="geometry" x="568" y="56" width="252" height="82" />
+        </mxCell>
+        <mxCell id="context" value="&lt;b style=&quot;font-size:16px;color:#085E50&quot;&gt;Context Path 管理&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;PCB 元信息 · 配额 · FIFO · 回滚&lt;br&gt;内核更新 Path · 页表保护与隔离&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#1AA888;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="kernel">
+          <mxGeometry as="geometry" x="844" y="56" width="248" height="82" />
+        </mxCell>
+        <mxCell id="events" value="&lt;b style=&quot;font-size:16px;color:#085E50&quot;&gt;Agent Loop / 调度 / IPC&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;文件事件过滤 · 心跳 · 消息&lt;br&gt;阻塞等待、唤醒与调度计数&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#1AA888;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="kernel">
+          <mxGeometry as="geometry" x="1116" y="56" width="248" height="82" />
+        </mxCell>
+        <mxCell id="disk" value="&lt;b style=&quot;font-size:16px;color:#56367B&quot;&gt;Easy-FS&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;受保护文件 · 属性索引 · 内容前缀 · 访问控制&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#A581CB;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="kernel">
+          <mxGeometry as="geometry" x="197" y="169" width="442" height="57" />
+        </mxCell>
+        <mxCell id="proof" value="&lt;b style=&quot;font-size:16px;color:#085E50&quot;&gt;内核执行证据&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#354B60&quot;&gt;工具 Context 记录 · Worker 读取凭证 · Monitor 唤醒轨迹&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;rounded=1;arcSize=12;fillColor=#FFFFFF;strokeColor=#1AA888;strokeWidth=1.35;spacing=5;verticalAlign=middle;align=center;" vertex="1" parent="kernel">
+          <mxGeometry as="geometry" x="744" y="169" width="449" height="57" />
+        </mxCell>
+        <mxCell id="footer" value="&lt;b&gt;当前运行边界&lt;/b&gt;　LLM ReAct 在宿主；文件事件唤醒 Guest Agent。Monitor 轨迹由宿主查询，事件到模型轮次的自动联动尚未接入。" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=1;fontSize=14;fontColor=#22384C;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="46" y="994" width="1428" height="28" />
+        </mxCell>
+        <mxCell id="ui-run" value="" parent="1" source="ui" target="run" edge="1" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=12;strokeColor=#48647C;strokeWidth=1.8;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;fontSize=12;fontColor=#294158;labelBackgroundColor=#FFFFFF;startArrow=block;startFill=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="run-llm" value="" parent="1" source="run" target="llm" edge="1" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=12;strokeColor=#48647C;strokeWidth=1.8;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;fontSize=12;fontColor=#294158;labelBackgroundColor=#FFFFFF;startArrow=block;startFill=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="run-adapter" value="" parent="1" source="run" target="adapter" edge="1" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=12;strokeColor=#48647C;strokeWidth=1.8;endArrow=block;endFill=1;exitX=0.78;exitY=1;entryX=0.28;entryY=1;fontSize=12;fontColor=#294158;labelBackgroundColor=#FFFFFF;startArrow=block;startFill=1;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="668" y="254" />
+              <mxPoint x="1215" y="254" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="wire" value="" parent="1" source="adapter" target="bridge" edge="1" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=12;strokeColor=#7750A0;strokeWidth=1.8;endArrow=block;endFill=1;exitX=0.66;exitY=1;entryX=0.67;entryY=0;fontSize=12;fontColor=#294158;labelBackgroundColor=#FFFFFF;startArrow=block;startFill=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="app-abi" value="user_lib" parent="1" source="programs" target="abi" edge="1" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=12;strokeColor=#48647C;strokeWidth=1.8;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.12;entryY=0;fontSize=12;fontColor=#294158;labelBackgroundColor=#FFFFFF;startArrow=block;startFill=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="bridge-abi" value="" parent="1" source="bridge" target="abi" edge="1" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=12;strokeColor=#7750A0;strokeWidth=1.8;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.88;entryY=0;fontSize=12;fontColor=#294158;labelBackgroundColor=#FFFFFF;startArrow=block;startFill=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="abi-tools" value="" parent="1" source="abi" target="tools" edge="1" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=12;strokeColor=#48647C;strokeWidth=1.8;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontSize=12;fontColor=#294158;labelBackgroundColor=#FFFFFF;startArrow=block;startFill=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="tool-cap" value="" parent="1" source="tools" target="cap" edge="1" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=12;strokeColor=#48647C;strokeWidth=1.8;endArrow=block;endFill=1;exitX=0;exitY=0.5;entryX=1;entryY=0.5;fontSize=12;fontColor=#294158;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="tool-context" value="" parent="1" source="tools" target="context" edge="1" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=12;strokeColor=#48647C;strokeWidth=1.8;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;fontSize=12;fontColor=#294158;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="cap-file" value="" parent="1" source="cap" target="disk" edge="1" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=12;strokeColor=#48647C;strokeWidth=1.8;endArrow=block;endFill=1;exitX=0.55;exitY=1;entryX=0.65;entryY=0;fontSize=12;fontColor=#294158;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="context-proof" value="" parent="1" source="context" target="proof" edge="1" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=12;strokeColor=#168674;strokeWidth=1.8;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.49;entryY=0;fontSize=12;fontColor=#294158;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="events-proof" value="" parent="1" source="events" target="proof" edge="1" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=12;strokeColor=#168674;strokeWidth=1.8;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=1;entryY=0.48;fontSize=12;fontColor=#294158;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="route-label" value="工具调用 / 结构化结果" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=1;fontSize=12;fontColor=#22384C;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="833" y="271" width="210" height="24" />
+        </mxCell>
+        <mxCell id="wire-label" value="AOB RPC v1 · TCP ↔ QEMU UART" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=1;fontSize=12;fontColor=#56367B;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1022" y="284" width="250" height="22" />
+        </mxCell>
+        <mxCell id="actor-label" value="以 Bridge Agent 身份调用" style="html=1;whiteSpace=wrap;fontFamily=Microsoft YaHei;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=1;fontSize=12;fontColor=#56367B;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1072" y="584" width="220" height="24" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
