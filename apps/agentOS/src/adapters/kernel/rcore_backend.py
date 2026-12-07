@@ -17,8 +17,11 @@ _PROTOCOL_ID = "aob.rpc.v1"
 _DEFAULT_ABI = {"agent": 1, "domain": 1, "capability": 1}
 _TRANSPORT_FAILURES = {"KERNEL_UNAVAILABLE", "KERNEL_DISCONNECTED", "AOB_INCOMPLETE_FRAME"}
 _BOUND_METHODS = {
-    "agent.subject", "agent.worker_receipt", "agent.loop_trace", "file.search", "file.create", "file.write_text",
-    "file.set_attribute", "file.grant_read", "context.record",
+    "agent.subject", "agent.worker_receipt", "agent.worker_snapshot", "agent.loop_trace", "file.search", "file.create", "file.write_text",
+    "file.set_attribute", "file.grant_read", "file.read_content", "context.record",
+    "terminal.open", "terminal.exchange",
+    "shell.start", "shell.poll",
+    "watch.start", "watch.status", "watch.cancel",
 }
 
 
@@ -116,10 +119,12 @@ class RCoreBackend:
     async def _bind_agent(self, timeout: float) -> None:
         if self._bound_session == self.session_id:
             return
+        # Binding is idempotent for the same session. A fresh request key lets a
+        # restarted host rebind after the original reply has left the Guest cache.
         try:
             await self._exchange(
                 {"v": 1, "kind": "request", "id": self._request_id(), "session_id": self.session_id,
-                 "method": "agent.bind", "params": {}, "idempotency_key": f"bind:{self.session_id}"},
+                 "method": "agent.bind", "params": {}, "idempotency_key": uuid.uuid4().hex},
                 timeout_seconds=timeout,
             )
         except TimeoutError as exc:

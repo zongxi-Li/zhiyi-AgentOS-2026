@@ -1,3 +1,4 @@
+import base64
 import json
 
 import pytest
@@ -21,6 +22,13 @@ class _PermissionRecorder:
 def _provider(guest, *, timeout=0.2):
     backend = RCoreBackend(guest.transport, timeout_seconds=timeout)
     return RCoreKernelToolProvider(backend)
+
+
+def test_guest_sdk_tools_have_distinct_model_names():
+    tools = [SDK_TOOLS[name] for name in ChatToolCatalog.KERNEL_TOOL_NAMES]
+    assert len({tool.name for tool in tools}) == len(tools)
+    assert SDK_TOOLS["kernel.file.read"].name == "kernel_file_read"
+    assert SDK_TOOLS["kernel.agent.worker_receipt"].name == "kernel_agent_worker_receipt"
 
 
 @pytest.mark.parametrize(("attribute", "value"), [
@@ -76,6 +84,28 @@ async def test_oscode_catalog_registers_and_executes_guest_read_tools():
     assert permissions.calls[0]["arguments"] == {"path": "."}
     assert catalog.availability()["kernel.system.ping"]["connected"] is True
     await provider.backend.close()
+
+
+@pytest.mark.parametrize("content, expected_text", [("巡检通过".encode(), "巡检通过"), (b"\xff", None)])
+@pytest.mark.asyncio
+async def test_guest_protected_file_read_preserves_content(content, expected_text):
+    method = "file.read_content"
+    encoded = base64.b64encode(content).decode("ascii")
+    guest = MockGuest(handlers={method: lambda params: {
+        "file_id": params["file_id"], "offset": params["offset"], "bytes_read": len(content),
+        "content_b64": encoded, "context_sequence": 7,
+    }})
+    guest.features = (*guest.features, "agent.bind", method)
+    guest.handlers["agent.bind"] = lambda _: {}
+    provider = _provider(guest)
+    try:
+        response = await provider.execute("kernel.file.read", {"file_id": 23, "offset": 5})
+        assert response.output["content"] == expected_text
+        assert response.output.get("content_b64") == (encoded if expected_text is None else None)
+        assert response.output["context_sequence"] == 7
+        assert RCoreKernelToolProvider.is_read_only("kernel.file.read")
+    finally:
+        await provider.backend.close()
 
 
 @pytest.mark.asyncio

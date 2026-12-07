@@ -28,7 +28,8 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
     KERNEL_TOOL_NAMES = (
         "kernel.system.ping", "kernel.system.capabilities", "kernel.agent.create",
         "kernel.agent.info", "kernel.domain.info", "kernel.domain.release",
-        "kernel.agent.programs", "kernel.agent.subject", "kernel.file.search", "kernel.context.record",
+        "kernel.agent.programs", "kernel.agent.subject", "kernel.file.search", "kernel.file.read", "kernel.context.record",
+        "kernel.shell.run", "kernel.shell.poll",
         "kernel.agent.worker_receipt", "kernel.agent.loop_trace",
         "kernel.file.create", "kernel.file.write_text", "kernel.file.set_attribute", "kernel.file.grant_read",
         "kernel.capability.create", "kernel.capability.info", "kernel.capability.delegate",

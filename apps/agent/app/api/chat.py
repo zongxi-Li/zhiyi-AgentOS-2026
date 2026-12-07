@@ -25,6 +25,7 @@ from app.ai_engine.model_runtime import (
 )
 from app.llm.chat_stream import ChatStreamEvent, ChatStreamEventType
 from app.tools import get_chat_tool_runtime
+from app.tools.guest_watch_report import WatchReport
 from app.tools.permissions import (
     ApprovalDecision,
     ChatApprovalMode,
@@ -178,6 +179,35 @@ def _guest_kernel_provider():
     return provider
 
 
+class GuestTerminalInput(BaseModel):
+    input: str = ""
+
+
+async def _guest_terminal_rpc(method: str, parameters: dict):
+    provider = _guest_kernel_provider()
+    try:
+        response = await provider.backend.call(method, parameters, side_effect=True, tool_name=method)
+    except KernelAdapterError as exc:
+        status, message = {
+            "METHOD_NOT_FOUND": (501, "当前 rCore 镜像未启用 Guest 终端"),
+            "GUEST_TERMINAL_CLOSED": (409, "Guest 终端已退出，请重新连接"),
+        }.get(exc.code, (503, str(exc)))
+        raise HTTPException(status, detail={"code": exc.code, "message": message}) from exc
+    return response["result"]
+
+
+@router.post("/chat/guest-terminal/open")
+async def open_guest_terminal():
+    return await _guest_terminal_rpc("terminal.open", {})
+
+
+@router.post("/chat/guest-terminal/exchange")
+async def exchange_guest_terminal(request: GuestTerminalInput):
+    if len(request.input.encode("utf-8")) > 32:
+        raise HTTPException(400, detail={"code": "GUEST_TERMINAL_INPUT_LIMIT", "message": "单次输入最多 32 字节"})
+    return await _guest_terminal_rpc("terminal.exchange", {"input": request.input})
+
+
 @router.get("/chat/guest-files")
 async def guest_files(offset: int = 0):
     """Read the Guest root directory through the AOB bridge (never the host filesystem)."""
@@ -189,6 +219,90 @@ async def guest_files(offset: int = 0):
     except KernelAdapterError as exc:
         raise HTTPException(503, detail={"code": exc.code, "message": str(exc)}) from exc
     return response.get("result", {})
+
+
+@router.get("/chat/guest-agent-files")
+async def guest_agent_files(after: int = 0):
+    if not 0 <= after < 1 << 64:
+        raise HTTPException(400, detail={"message": "Guest 文件游标无效"})
+    provider = _guest_kernel_provider()
+    try:
+        response = await provider.backend.call("file.search", {"after": after}, tool_name="guest.agent-files.list")
+    except KernelAdapterError as exc:
+        raise HTTPException(503, detail={"code": exc.code, "message": str(exc)}) from exc
+    page = response["result"]
+    return {"entries": page["files"], "next_offset": page["next"], "has_more": bool(page["next"])}
+
+
+@router.get("/chat/guest-agent-file")
+async def guest_agent_file(file_id: int, offset: int = 0):
+    if not 0 < file_id < 1 << 64 or not 0 <= offset <= 64 * 1024:
+        raise HTTPException(400, detail={"message": "Guest 文件 ID 或读取位置无效"})
+    provider = _guest_kernel_provider()
+    try:
+        response = await provider.backend.call(
+            "file.read_content", {"file_id": file_id, "offset": offset, "limit": 480},
+            tool_name="guest.agent-files.read",
+        )
+    except KernelAdapterError as exc:
+        status = 403 if exc.code == "NOT_AUTHORIZED" else 503
+        raise HTTPException(status, detail={"code": exc.code, "message": str(exc)}) from exc
+    return response["result"]
+
+
+class GuestFileWatchStart(BaseModel):
+    file_id: int = Field(gt=0, lt=1 << 64)
+    generate_report: bool = False
+
+
+_watch_report: WatchReport | None = None
+_watch_start_lock = asyncio.Lock()
+
+
+async def _guest_watch_rpc(method: str, params: dict, *, side_effect: bool = False):
+    provider = _guest_kernel_provider()
+    try:
+        response = await provider.backend.call(method, params, side_effect=side_effect, tool_name=method)
+    except KernelAdapterError as exc:
+        status, message = {
+            "METHOD_NOT_FOUND": (501, "当前 rCore 镜像不支持指定文件监视"),
+            "GUEST_WATCH_BUSY": (409, "已有巡检等待中，请先停止该巡检"),
+            "NOT_AUTHORIZED": (403, "Guest 拒绝监视此文件"),
+        }.get(exc.code, (503, str(exc)))
+        raise HTTPException(status, detail={"code": exc.code, "message": message}) from exc
+    return {**response["result"], "boot_id": response.get("boot_id")}
+
+
+@router.post("/chat/guest-file-watch")
+async def guest_file_watch_start(request: GuestFileWatchStart):
+    global _watch_report
+    async with _watch_start_lock:
+        if _watch_report and _watch_report.task and not _watch_report.task.done():
+            raise HTTPException(409, detail={"message": "已有自动巡检在运行"})
+        if request.generate_report:
+            manifest = await _guest_watch_rpc("system.capabilities", {})
+            if "agent.worker_snapshot" not in manifest["features"]:
+                raise HTTPException(501, detail={"message": "当前 rCore 镜像尚未接入 Worker 正文凭证"})
+        status = await _guest_watch_rpc("watch.start", {"file_id": request.file_id}, side_effect=True)
+        if not request.generate_report:
+            return status
+        _watch_report = report = WatchReport(status["boot_id"], status["watch_id"], request.file_id)
+        report.task = asyncio.create_task(report.run(_guest_kernel_provider()))
+        return report.public(status)
+
+
+@router.get("/chat/guest-file-watch")
+async def guest_file_watch_status():
+    status = await _guest_watch_rpc("watch.status", {})
+    return _watch_report.public(status) if _watch_report else status
+
+
+@router.delete("/chat/guest-file-watch/{watch_id}")
+async def guest_file_watch_cancel(watch_id: int, boot_id: str):
+    provider = _guest_kernel_provider()
+    if provider.backend.boot_id != boot_id:
+        raise HTTPException(409, detail={"message": "Guest 已重启，请刷新巡检状态"})
+    return await _guest_watch_rpc("watch.cancel", {"watch_id": watch_id}, side_effect=True)
 
 
 @router.get("/chat/guest-file")

@@ -64,6 +64,7 @@ _guest_bridge_overrides = {
         "RCORE_KERNEL_BRIDGE_ENABLED",
         "RCORE_KERNEL_BRIDGE_HOST",
         "RCORE_KERNEL_BRIDGE_PORT",
+        "RCORE_KERNEL_BRIDGE_SESSION_ID",
         "RCORE_KERNEL_BRIDGE_TIMEOUT_SECONDS",
     )
     if key in os.environ
@@ -123,6 +124,7 @@ class Settings(BaseSettings):
     RCORE_KERNEL_BRIDGE_ENABLED: bool = False
     RCORE_KERNEL_BRIDGE_HOST: str = "127.0.0.1"
     RCORE_KERNEL_BRIDGE_PORT: int = 4321
+    RCORE_KERNEL_BRIDGE_SESSION_ID: str = ""
     RCORE_KERNEL_BRIDGE_TIMEOUT_SECONDS: float = 5.0
     TAVILY_API_KEY: str = ""
     # 0 = 不限制：agent 循环跑到模型自己收尾为止（对齐 DSH 的 no built-in turn budget）。

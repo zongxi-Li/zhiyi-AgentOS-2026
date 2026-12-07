@@ -188,6 +188,9 @@ CAPABILITY_BY_TOOL: Mapping[str, str] = {
     "kernel.agent.worker_receipt": "rcore.read",
     "kernel.agent.loop_trace": "rcore.read",
     "kernel.file.search": "rcore.read",
+    "kernel.file.read": "rcore.read",
+    "kernel.shell.run": "rcore.mutate",
+    "kernel.shell.poll": "rcore.read",
     "kernel.context.record": "rcore.read",
     "kernel.file.create": "rcore.mutate",
     "kernel.file.write_text": "rcore.mutate",
@@ -221,6 +224,8 @@ def _operation_summary(
     relative_path: str | None,
     arguments: Mapping[str, Any] | None = None,
 ) -> str:
+    if tool_name == "kernel.shell.run" and isinstance((arguments or {}).get("command"), str):
+        return f"在 rCore Guest Shell 执行 {(arguments or {})['command']}"
     if tool_name == "kernel.file.grant_read":
         values = arguments or {}
         file_id, pid, lease_ms = (values.get(key) for key in ("file_id", "pid", "lease_ms"))
@@ -247,6 +252,7 @@ def _operation_summary(
         "kernel.agent.worker_receipt": "查询 Worker 读取凭证",
         "kernel.agent.loop_trace": "查询 Monitor 唤醒记录",
         "kernel.file.search": "Search protected Guest files",
+        "kernel.file.read": "读取受保护 Guest 文件",
         "kernel.context.record": "Inspect a Guest Context Path record",
         "kernel.file.create": "Create a protected Guest file",
         "kernel.file.write_text": "Write text to a protected Guest file",

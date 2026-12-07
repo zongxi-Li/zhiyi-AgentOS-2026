@@ -1,6 +1,8 @@
 """OScode composition for the optional local rCore Guest control plane."""
 from __future__ import annotations
 
+import re
+
 from adapters.kernel import QemuSerialTcpClient, RCoreBackend, RCoreKernelToolProvider
 from app.config import settings
 
@@ -18,6 +20,11 @@ def build_rcore_kernel_tool_provider() -> RCoreKernelToolProvider | None:
         lambda: QemuSerialTcpClient(host, port, timeout_seconds=timeout),
         timeout_seconds=timeout,
     )
+    session_id = settings.RCORE_KERNEL_BRIDGE_SESSION_ID.strip()
+    if session_id:
+        if not re.fullmatch(r"[0-9a-f]{32}", session_id):
+            raise ValueError("RCORE_KERNEL_BRIDGE_SESSION_ID_INVALID")
+        backend.session_id = session_id
     return RCoreKernelToolProvider(backend)
 
 

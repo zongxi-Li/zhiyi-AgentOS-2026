@@ -561,6 +561,29 @@ async def kernel_file_search(
     )
 
 
+@function_tool(name_override="kernel_file_read", strict_mode=False, timeout=None)
+async def kernel_file_read(
+    context: ToolContext[ToolInvocationContext], file_id: int, offset: int = 0, limit: int = 480,
+) -> str:
+    """Read protected Guest file bytes by ID using the Guest Bridge Agent's permissions."""
+    return await context.context.invoke(
+        "kernel.file.read", {"file_id": file_id, "offset": offset, "limit": limit},
+        call_id=context.tool_call_id,
+    )
+
+
+@function_tool(name_override="kernel_shell_run", strict_mode=False, timeout=None)
+async def kernel_shell_run(context: ToolContext[ToolInvocationContext], command: str) -> str:
+    """Execute one command line using rCore Guest user_shell and retrieve its output and exit status."""
+    return await context.context.invoke("kernel.shell.run", {"command": command}, call_id=context.tool_call_id)
+
+
+@function_tool(name_override="kernel_shell_poll", strict_mode=False, timeout=None)
+async def kernel_shell_poll(context: ToolContext[ToolInvocationContext], pid: int) -> str:
+    """Collect more output for a Guest Shell command that has not returned an exit code."""
+    return await context.context.invoke("kernel.shell.poll", {"pid": pid}, call_id=context.tool_call_id)
+
+
 @function_tool(name_override="kernel_agent_worker_receipt", strict_mode=False, timeout=None)
 async def kernel_agent_worker_receipt(
     context: ToolContext[ToolInvocationContext], domain_id: int, generation: int,
@@ -764,6 +787,9 @@ SDK_TOOLS = {
     "kernel.agent.worker_receipt": kernel_agent_worker_receipt,
     "kernel.agent.loop_trace": kernel_agent_loop_trace,
     "kernel.file.search": kernel_file_search,
+    "kernel.file.read": kernel_file_read,
+    "kernel.shell.run": kernel_shell_run,
+    "kernel.shell.poll": kernel_shell_poll,
     "kernel.context.record": kernel_context_record,
     "kernel.file.create": kernel_file_create,
     "kernel.file.write_text": kernel_file_write_text,
@@ -1011,6 +1037,18 @@ class AgentsToolRuntime:
                 " Use kernel_file_set_attribute for kind and comma-separated tags. "
                 "To demonstrate attribute discovery, call kernel_file_search with kind, a single matching tag "
                 "and a content-prefix keyword. Take the file ID from the search result."
+            )
+        if "kernel.shell.run" in kernel_names:
+            instructions += (
+                " If the user asks to run a shell command, use kernel_shell_run. It invokes user_shell inside "
+                "the rCore Guest with Guest programs and paths. If the result has no exit code, collect the "
+                "remaining output with kernel_shell_poll and the returned PID."
+            )
+        if {"kernel.file.search", "kernel.file.read", "kernel.file.write_text"} <= kernel_names:
+            instructions += (
+                " For protected Guest reports, search by attributes or keyword, then read using the returned file ID. "
+                "Base the next decision on actual returned content. Read back any report you write to verify it. "
+                "File reads run as the Guest Bridge Agent. A Worker receipt confirms a separate restricted read."
             )
         if {"kernel.agent.programs", "kernel.agent.loop_trace"} <= kernel_names:
             instructions += (

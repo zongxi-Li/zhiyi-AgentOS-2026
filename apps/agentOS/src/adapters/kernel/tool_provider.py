@@ -1,6 +1,9 @@
 """Named, schema-validated rCore tools backed by the real Guest ABI."""
 from __future__ import annotations
 
+import asyncio
+import base64
+import binascii
 import hashlib
 import uuid
 from collections.abc import AsyncIterator, Iterable
@@ -84,6 +87,16 @@ class _FileWrite(_Args):
     content: StrictStr = Field(min_length=1, max_length=255)
 
 
+class _FileRead(_Args):
+    file_id: StrictInt = Field(gt=0, le=_U64_MAX)
+    offset: StrictInt = Field(default=0, ge=0, le=64 * 1024)
+    limit: StrictInt = Field(default=480, gt=0, le=480)
+
+
+class _ShellRun(_Args):
+    command: StrictStr = Field(min_length=1, max_length=255, pattern=r"^[^\x00-\x1f\x7f]+$")
+
+
 class _FileSetAttribute(_Args):
     file_id: StrictInt = Field(gt=0, le=_U64_MAX)
     attribute: Literal["kind", "tags"]
@@ -160,6 +173,8 @@ class _Reconcile(_Args):
 
 
 _SPECS: dict[str, tuple[str, type[_Args], bool]] = {
+    "kernel.shell.run": ("shell.start", _ShellRun, True),
+    "kernel.shell.poll": ("shell.poll", _Pid, False),
     "kernel.system.ping": ("system.ping", _Empty, False),
     "kernel.system.capabilities": ("system.capabilities", _Empty, False),
     "kernel.agent.create": ("agent.create", _Create, True),
@@ -168,6 +183,7 @@ _SPECS: dict[str, tuple[str, type[_Args], bool]] = {
     "kernel.agent.worker_receipt": ("agent.worker_receipt", _WorkerReceipt, False),
     "kernel.agent.loop_trace": ("agent.loop_trace", _AgentLoopTrace, False),
     "kernel.file.search": ("file.search", _FileSearch, False),
+    "kernel.file.read": ("file.read_content", _FileRead, False),
     "kernel.context.record": ("context.record", _ContextRecord, False),
     "kernel.file.create": ("file.create", _FileCreate, True),
     "kernel.file.write_text": ("file.write_text", _FileWrite, True),
@@ -287,7 +303,7 @@ class RCoreKernelToolProvider:
 
         call_options: dict[str, Any] = {
             "timeout_seconds": kwargs.get("timeout_seconds"),
-            "side_effect": side_effect,
+            "side_effect": side_effect or name == "kernel.shell.poll",
             "tool_name": name,
         }
         if side_effect:
@@ -302,7 +318,54 @@ class RCoreKernelToolProvider:
             "boot_id": raw.get("boot_id"),
             "bridge_pid": raw.get("bridge_pid"),
         }
+        if name == "kernel.file.read":
+            self._decode_file_read(output, values)
+        if name in {"kernel.shell.run", "kernel.shell.poll"}:
+            output.update(await self._collect_shell_output(output["pid"], output))
         return ToolResult(name=name, source="kernel", status="succeeded", output=output)
+
+    async def _collect_shell_output(self, pid: int, first: dict[str, Any]) -> dict[str, Any]:
+        chunks = bytearray()
+        frame = first
+        deadline = asyncio.get_running_loop().time() + 4
+        while True:
+            if "output_b64" in frame:
+                try:
+                    chunks.extend(base64.b64decode(frame["output_b64"], validate=True))
+                except (ValueError, TypeError, binascii.Error) as exc:
+                    raise KernelAdapterError("AOB_INVALID_RESPONSE", "Guest shell returned invalid output") from exc
+            exit_code = frame.get("exit_code")
+            if exit_code is not None or len(chunks) >= 4096 or asyncio.get_running_loop().time() >= deadline:
+                return {
+                    "pid": pid, "exit_code": exit_code, "running": exit_code is None,
+                    "output_b64": None, "output": chunks.decode("utf-8", errors="replace"),
+                }
+            if not frame.get("output_b64"):
+                await asyncio.sleep(0.05)
+            response = await self.backend.call("shell.poll", {"pid": pid}, side_effect=True)
+            if (response.get("boot_id"), response.get("session_id")) != (first.get("boot_id"), first.get("session_id")):
+                raise KernelAdapterError("GUEST_SHELL_SESSION_CHANGED", "The Guest session changed while collecting output")
+            frame = response["result"]
+
+    @staticmethod
+    def _decode_file_read(output: dict[str, Any], arguments: dict[str, Any]) -> None:
+        encoded = output.get("content_b64")
+        if not isinstance(encoded, str):
+            raise KernelAdapterError("AOB_INVALID_RESPONSE", "Guest file read omitted its content")
+        try:
+            content = base64.b64decode(encoded, validate=True)
+        except (ValueError, binascii.Error) as exc:
+            raise KernelAdapterError("AOB_INVALID_RESPONSE", "Guest returned invalid file bytes") from exc
+        if (output.get("file_id"), output.get("offset"), output.get("bytes_read")) != (
+            arguments["file_id"], arguments["offset"], len(content),
+        ) or len(content) > arguments["limit"]:
+            raise KernelAdapterError("AOB_INVALID_RESPONSE", "Guest file read does not match the request")
+        try:
+            output["content"] = content.decode("utf-8")
+        except UnicodeDecodeError:
+            output["content"] = None
+        else:
+            del output["content_b64"]
 
     async def astream_execute(
         self, name: str, arguments: dict[str, Any], **kwargs: Any

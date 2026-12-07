@@ -1,6 +1,7 @@
 """Opt-in OScode → Docker-published QEMU UART acceptance test."""
 
 import asyncio
+import base64
 import json
 import os
 import platform
@@ -41,6 +42,129 @@ def _save_evidence(name, **observations):
 @pytest.fixture(scope="module")
 def qemu_session():
     return uuid.uuid4().hex
+
+
+@pytest.mark.skipif(os.getenv("ZHIYI_AOB_QEMU_TEST") != "1", reason="requires a dedicated QEMU Guest")
+@pytest.mark.asyncio
+async def test_guest_watch_model_receives_worker_snapshot(monkeypatch, qemu_session):
+    from app.api import chat
+    from app.tools import guest_watch_report
+
+    monkeypatch.setattr(settings, "RCORE_KERNEL_BRIDGE_ENABLED", True)
+    provider = build_rcore_kernel_tool_provider()
+    assert provider is not None
+    provider.backend.session_id = qemu_session
+    monkeypatch.setattr(chat, "_guest_kernel_provider", lambda: provider)
+    monkeypatch.setattr(chat, "_watch_report", None)
+    seen = []
+
+    async def classify(content):
+        seen.append(content)
+        return "escalate"
+
+    monkeypatch.setattr(guest_watch_report, "classify_watch_content", classify)
+    try:
+        manifest = (await provider.backend.call("system.capabilities"))["result"]
+        if "agent.worker_snapshot" not in manifest["features"]:
+            pytest.skip("requires the Worker snapshot Guest ABI")
+        target = (await provider.execute("kernel.file.create", {"name": "worker-watch-test.txt"})).output["file_id"]
+        await chat.guest_file_watch_start(chat.GuestFileWatchStart(file_id=target, generate_report=True))
+        for _ in range(40):
+            if (await chat.guest_file_watch_status())["state"] == "waiting":
+                break
+            await asyncio.sleep(0.05)
+        else:
+            pytest.fail("Guest did not begin waiting")
+        await provider.execute("kernel.file.write_text", {"file_id": target, "content": "scheduler=alert"})
+        await asyncio.wait_for(chat._watch_report.task, 15)
+        status = await chat.guest_file_watch_status()
+        assert status["report_state"] == "completed", status
+        assert seen == ["scheduler=alert"]
+        assert status["worker_bytes_read"] == 15
+        assert status["worker_handle"] > 0 and status["worker_context_sequence"] > 0
+        assert status["worker_lease_ms"] == 10_000
+        report = (await provider.execute("kernel.file.read", {"file_id": status["report_file_id"]})).output
+        assert "status=escalate" in report["content"] and "bytes_read=15" in report["content"]
+    finally:
+        if chat._watch_report and not chat._watch_report.task.done():
+            chat._watch_report.task.cancel()
+            await asyncio.gather(chat._watch_report.task, return_exceptions=True)
+        await provider.backend.close()
+
+
+@pytest.mark.skipif(os.getenv("ZHIYI_AOB_QEMU_TEST") != "1", reason="requires a dedicated QEMU Guest")
+@pytest.mark.asyncio
+async def test_selected_guest_file_watch_reports_only_its_target(monkeypatch, qemu_session):
+    from app.api import chat
+
+    monkeypatch.setattr(settings, "RCORE_KERNEL_BRIDGE_ENABLED", True)
+    provider = build_rcore_kernel_tool_provider()
+    assert provider is not None
+    provider.backend.session_id = qemu_session
+    monkeypatch.setattr(chat, "_guest_kernel_provider", lambda: provider)
+
+    async def wait_for(state):
+        for _ in range(40):
+            status = await chat.guest_file_watch_status()
+            if status["state"] == state:
+                return status
+            assert status["state"] != "failed", status
+            await asyncio.sleep(0.05)
+        pytest.fail(f"Watch did not enter {state}: {status}")
+
+    try:
+        manifest = (await provider.backend.call("system.capabilities"))["result"]
+        if "watch.start" not in manifest["features"]:
+            pytest.skip("requires the targeted file watch Guest ABI")
+        target = (await provider.execute("kernel.file.create", {"name": "watch-target"})).output["file_id"]
+        unrelated = (await provider.execute("kernel.file.create", {"name": "watch-unrelated"})).output["file_id"]
+        await chat.guest_file_watch_start(chat.GuestFileWatchStart(file_id=target))
+        await wait_for("waiting")
+        await provider.execute("kernel.file.write_text", {"file_id": unrelated, "content": "unrelated"})
+        await asyncio.sleep(0.1)
+        assert (await chat.guest_file_watch_status())["state"] == "waiting"
+        written = await provider.execute("kernel.file.write_text", {"file_id": target, "content": "scheduler=alert"})
+        evidence = await wait_for("triggered")
+        assert (evidence["file_id"], evidence["event_source"], evidence["version"]) == (
+            target, target, written.output["version"],
+        )
+        assert evidence["wait_ms"] > 0 and evidence["instance"] > 0
+        assert evidence["dispatches_after_resume"] == evidence["dispatches_before_wait"] + 1
+        assert await chat.guest_file_watch_status() == evidence
+
+        await chat.guest_file_watch_start(chat.GuestFileWatchStart(file_id=target))
+        running = await wait_for("waiting")
+        cancelled = await chat.guest_file_watch_cancel(running["watch_id"], running["boot_id"])
+        assert cancelled["state"] == "cancelled"
+    finally:
+        await provider.backend.close()
+
+
+@pytest.mark.skipif(os.getenv("ZHIYI_AOB_QEMU_TEST") != "1", reason="requires a dedicated QEMU Guest")
+@pytest.mark.asyncio
+async def test_guest_file_panel_reads_protected_agent_files(monkeypatch, qemu_session):
+    from app.api import chat
+
+    monkeypatch.setattr(settings, "RCORE_KERNEL_BRIDGE_ENABLED", True)
+    provider = build_rcore_kernel_tool_provider()
+    assert provider is not None
+    provider.backend.session_id = qemu_session
+    monkeypatch.setattr(chat, "_guest_kernel_provider", lambda: provider)
+    try:
+        created = await provider.execute("kernel.file.create", {"name": "hello_doc.txt"})
+        file_id = created.output["file_id"]
+        await provider.execute("kernel.file.write_text", {"file_id": file_id, "content": "helloword"})
+        after = 0
+        while True:
+            listing = await chat.guest_agent_files(after)
+            if any(entry["file_id"] == file_id and entry["name"] == "hello_doc.txt" for entry in listing["entries"]):
+                break
+            assert listing["next_offset"] > after
+            after = listing["next_offset"]
+        preview = await chat.guest_agent_file(file_id)
+        assert base64.b64decode(preview["content_b64"]) == b"helloword"
+    finally:
+        await provider.backend.close()
 
 
 @pytest.mark.skipif(os.getenv("ZHIYI_AOB_QEMU_TEST") != "1", reason="requires a dedicated QEMU Guest")
@@ -101,6 +225,8 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
             assert {"file.set_attribute", "file.search", "file.grant_read"} <= set(manifest["features"])
         if os.getenv("ZHIYI_AOB_REQUIRE_LOOP_TRACE") == "1":
             assert {"agent.loop_trace", "agent.programs"} <= set(manifest["features"])
+        if os.getenv("ZHIYI_AOB_REQUIRE_PROTECTED_READ") == "1":
+            assert "file.read_content" in manifest["features"]
         created = await approve("kernel.agent.create", {
             "path": "infloop", "agent_type": "worker", "context_pages": 2,
         })
@@ -119,6 +245,32 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
         })
         assert invalid["ok"] is False and (invalid["error"], invalid["errno"]) == ("NOT_AUTHORIZED", -13)
         await approve("kernel.capability.revoke", {"handle": cap["handle"]})
+
+        if "file.read_content" in manifest["features"]:
+            source = (await approve("kernel.file.create", {"name": "react-source"}))["file_id"]
+            previous_sequence = 0
+            for status in ("ready", "alert"):
+                await approve("kernel.file.write_text", {
+                    "file_id": source, "content": f"scheduler={status}",
+                })
+                matches = await read("kernel.file.search", {"name": "react-source", "keyword": "scheduler"})
+                assert [file["file_id"] for file in matches["files"]] == [source]
+                content = await read("kernel.file.read", {"file_id": matches["files"][0]["file_id"]})
+                assert content["eof"] and content["bridge_pid"] == ping["bridge_pid"]
+                assert content["context_sequence"] > previous_sequence
+                # Drive the next action using the actual Guest result, with no model dependency.
+                report = "escalate" if content["content"] == "scheduler=alert" else "healthy"
+                assert report == {"ready": "healthy", "alert": "escalate"}[status]
+                target = (await approve("kernel.file.create", {"name": f"react-{report}"}))["file_id"]
+                saved = await approve("kernel.file.write_text", {"file_id": target, "content": report})
+                confirmed = await read("kernel.file.read", {"file_id": target})
+                assert confirmed["content"] == report
+                assert matches["context_sequence"] < content["context_sequence"] < saved["context_sequence"]
+                assert saved["context_sequence"] < confirmed["context_sequence"]
+                record = await read("kernel.context.record", {"sequence": confirmed["context_sequence"]})
+                assert (record["tool_id"], record["errno"]) == (10, 0)
+                previous_sequence = confirmed["context_sequence"]
+                print(f"Guest ReAct tool chain: {source=} {target=} {report=}")
 
         if "file.grant_read" in manifest["features"]:
             programs = (await read("kernel.agent.programs", {}))["programs"]
@@ -196,6 +348,28 @@ async def test_oscode_approved_agent_and_kernel_queries_on_real_qemu(monkeypatch
                     **domain_target, "generation": subject["generation"] + 1,
                 })
                 assert not stale["ok"] and stale["errno"] == -116
+
+        if {"file.read_content", "file.grant_read", "agent.worker_receipt"} <= set(manifest["features"]):
+            sample = (await approve("kernel.file.create", {"name": "lease-probe"}))["file_id"]
+            await approve("kernel.file.write_text", {"file_id": sample, "content": "scheduler ready"})
+            probe = await approve("kernel.agent.create", {"path": "agent_scenario", "agent_type": "worker"})
+            subject = await read("kernel.agent.subject", {"pid": probe["pid"]})
+            grant = await approve("kernel.file.grant_read", {
+                "file_id": sample, "pid": probe["pid"], "instance": subject["instance"], "lease_ms": 600,
+            })
+            for _ in range(40):
+                done = await read("kernel.domain.info", {"domain_id": probe["domain_id"]})
+                if done["has_exit_code"]:
+                    break
+                await asyncio.sleep(0.05)
+            # The native probe exits zero only after asserting read=0, write=-13 and expired read=-110.
+            assert done["has_exit_code"] and done["last_exit_code"] == 0, done
+            evidence = await read("kernel.agent.worker_receipt", {
+                "domain_id": probe["domain_id"], "generation": probe["generation"],
+            })
+            assert evidence["receipt"]["handle"] == grant["handle"]
+            assert (await read("kernel.file.read", {"file_id": sample}))["content"] == "scheduler ready"
+            print("Guest lease probe: read allowed, write denied, expired read denied")
 
         if "agent.loop_trace" in manifest["features"]:
             programs = (await read("kernel.agent.programs", {}))["programs"]
