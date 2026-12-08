@@ -31,6 +31,34 @@ def test_guest_sdk_tools_have_distinct_model_names():
     assert SDK_TOOLS["kernel.agent.worker_receipt"].name == "kernel_agent_worker_receipt"
 
 
+@pytest.mark.asyncio
+async def test_guest_capabilities_distinguish_abi_features_from_chat_scope():
+    guest = MockGuest()
+    guest.features = (*guest.features, "tool.list", "fs.list", "context.query", "context.record")
+    provider = _provider(guest)
+    catalog = ChatToolCatalog(kernel_tool_provider=provider, legacy_terminal_enabled=False)
+    context = ToolInvocationContext(catalog=catalog, allowed_tools=frozenset({
+        "kernel.system.capabilities", "kernel.tool.list", "kernel.fs.list", "kernel.context.query",
+    }))
+    context.sdk_tools()
+    try:
+        reply = json.loads(await context.invoke("kernel.system.capabilities", {}))
+        assert reply["ok"], reply
+        result = reply["data"]["result"]
+        assert result["callable_tools_by_feature"]["tool.list"] == ["kernel_tool_list"]
+        assert result["callable_tools_by_feature"]["fs.list"] == ["kernel_fs_list"]
+        assert result["callable_tools_by_feature"]["context.query"] == ["kernel_context_query"]
+        assert "context.record" in result["features"]
+        assert "context.record" in result["advertised_without_chat_tool"]
+        assert "context.record" not in result["callable_tools_by_feature"]
+        assert "registered_adapters" not in result
+        with pytest.raises(KernelAdapterError, match="arguments failed schema validation"):
+            await provider.execute("kernel.context.query", {"pid": 123})
+        assert all(request["method"] in {"system.hello", "system.capabilities"} for request in guest.requests)
+    finally:
+        await provider.backend.close()
+
+
 @pytest.mark.parametrize(("attribute", "value"), [
     ("owner", "1"),
     ("kind", "report,daily"),
@@ -305,6 +333,40 @@ async def test_workspace_target_excludes_other_tools_and_never_binds_host_for_gu
     assert json.loads(await context.invoke("terminal", {}))["ok"] is False
     assert json.loads(await context.invoke("kernel.system.ping", {}))["data"]["result"]["pong"]
     await context.catalog._kernel_tool_provider.backend.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("workspace", "tool_mode"), [
+    ("rcore", "auto"),
+    ("rcore", "disabled"),
+    ("local", "auto"),
+])
+async def test_chat_selects_system_prompt_from_workspace(monkeypatch, workspace, tool_mode):
+    from app.api import chat
+    from app.tools.runtime import AgentsToolRuntime, RCORE_GUEST_INSTRUCTIONS, SYSTEM_INSTRUCTIONS
+
+    provider = _provider(MockGuest())
+    default = AgentsToolRuntime(ChatToolCatalog(kernel_tool_provider=provider, legacy_terminal_enabled=True))
+    monkeypatch.setattr(chat, "get_chat_tool_runtime", lambda: default)
+    runtime = chat._workspace_runtime(chat.ChatRequest(
+        text="创建一份巡检文件", workspace_target=workspace, tool_mode=tool_mode,
+    ))
+    agent, client, _ = runtime._build_agent(
+        runtime._context(), model="deepseek-chat", base_url="https://example.com/v1",
+        api_key="test-key", require_evidence=False, thinking_mode="disabled",
+    )
+    try:
+        if workspace == "rcore":
+            assert agent.instructions.startswith(RCORE_GUEST_INSTRUCTIONS)
+            assert "Windows Local Runtime" not in agent.instructions
+            assert all(tool.name.startswith("kernel_") for tool in agent.tools)
+            assert bool(agent.tools) == (tool_mode == "auto")
+        else:
+            assert agent.instructions.startswith(SYSTEM_INSTRUCTIONS)
+            assert RCORE_GUEST_INSTRUCTIONS not in agent.instructions
+            assert all(not tool.name.startswith("kernel_") for tool in agent.tools)
+    finally:
+        await client.close()
 
 
 @pytest.mark.asyncio

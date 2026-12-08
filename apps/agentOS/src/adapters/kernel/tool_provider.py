@@ -5,6 +5,7 @@ import asyncio
 import base64
 import binascii
 import hashlib
+import struct
 import uuid
 from collections.abc import AsyncIterator, Iterable
 from typing import Any, Literal
@@ -15,6 +16,10 @@ from adapters.kernel.protocols import KernelAdapterError, KernelBackend
 from contracts.tools import ToolDefinition, ToolResult
 
 _U64_MAX = (1 << 64) - 1
+_READ_CONTEXT_TOOL_ID = 3
+_CONTEXT_REQUEST = struct.Struct("<IIIHHQQBBHQ")
+_TOOL_RESPONSE = struct.Struct("<IIQIiIIQ")
+_CONTEXT_PATH_INFO = struct.Struct("<IIQQQQIIII")
 _AGENT_TYPES = {
     "general": 0,
     "monitor": 1,
@@ -67,6 +72,14 @@ class _FileSearch(_Args):
 
 class _ContextRecord(_Args):
     sequence: StrictInt = Field(gt=0, le=_U64_MAX)
+
+
+class _RootList(_Args):
+    offset: StrictInt = Field(default=0, ge=0, le=4096)
+
+
+class _ToolList(_Args):
+    index: StrictInt = Field(default=0, ge=0, le=255)
 
 
 class _WorkerReceipt(_Domain):
@@ -177,6 +190,8 @@ _SPECS: dict[str, tuple[str, type[_Args], bool]] = {
     "kernel.shell.poll": ("shell.poll", _Pid, False),
     "kernel.system.ping": ("system.ping", _Empty, False),
     "kernel.system.capabilities": ("system.capabilities", _Empty, False),
+    "kernel.tool.list": ("tool.list", _ToolList, False),
+    "kernel.fs.list": ("fs.list", _RootList, False),
     "kernel.agent.create": ("agent.create", _Create, True),
     "kernel.agent.programs": ("agent.programs", _Empty, False),
     "kernel.agent.subject": ("agent.subject", _Pid, False),
@@ -185,6 +200,7 @@ _SPECS: dict[str, tuple[str, type[_Args], bool]] = {
     "kernel.file.search": ("file.search", _FileSearch, False),
     "kernel.file.read": ("file.read_content", _FileRead, False),
     "kernel.context.record": ("context.record", _ContextRecord, False),
+    "kernel.context.query": ("context.query", _Empty, False),
     "kernel.file.create": ("file.create", _FileCreate, True),
     "kernel.file.write_text": ("file.write_text", _FileWrite, True),
     "kernel.file.set_attribute": ("file.set_attribute", _FileSetAttribute, True),
@@ -296,8 +312,11 @@ class RCoreKernelToolProvider:
 
         if name == "kernel.agent.create":
             values["agent_type"] = _AGENT_TYPES[values["agent_type"]]
-        if name == "kernel.domain.info":
-            pass
+        if name == "kernel.context.query":
+            # ABI v1 READ_CONTEXT, sequence zero selects metadata for the bound Bridge Agent.
+            packet = _CONTEXT_REQUEST.pack(1, _CONTEXT_REQUEST.size, _READ_CONTEXT_TOOL_ID,
+                                           1, 0, 0, 0, 1, 0, 8, 0)
+            values = {"packet_b64": base64.b64encode(packet).decode("ascii")}
         if name in _OPS:
             values = {"operation": _OPS[name], "request": values}
 
@@ -320,9 +339,78 @@ class RCoreKernelToolProvider:
         }
         if name == "kernel.file.read":
             self._decode_file_read(output, values)
+        elif name == "kernel.tool.list":
+            self._decode_tool_descriptor(output, values["index"])
+        elif name == "kernel.context.query":
+            self._decode_context_info(output)
+        elif name == "kernel.system.capabilities":
+            features = output.get("features")
+            if not isinstance(features, list) or any(not isinstance(feature, str) for feature in features):
+                raise KernelAdapterError("AOB_INVALID_RESPONSE", "Guest capabilities omitted a valid feature list")
+            output["registered_adapters"] = {
+                tool: method for tool, (method, _, _) in _SPECS.items() if tool in self._allowed
+            }
         if name in {"kernel.shell.run", "kernel.shell.poll"}:
             output.update(await self._collect_shell_output(output["pid"], output))
         return ToolResult(name=name, source="kernel", status="succeeded", output=output)
+
+    @staticmethod
+    def _decode_tool_descriptor(output: dict[str, Any], index: int) -> None:
+        output["index"] = index
+        if output.get("done") is True and "descriptor_b64" not in output:
+            output.update(descriptor=None, next_index=None)
+            return
+        try:
+            descriptor = base64.b64decode(output.pop("descriptor_b64"), validate=True)
+            if len(descriptor) != 256:
+                raise ValueError("invalid descriptor size")
+            tool_id, result_type, max_bytes, count, auth, name_size, _ = struct.unpack_from("<III4B", descriptor)
+            if not 0 < name_size <= 32 or count > 8:
+                raise ValueError("invalid descriptor header")
+            arguments = []
+            for offset in range(48, 48 + count * 26, 26):
+                kind, size, limit = struct.unpack_from("<BBH", descriptor, offset)
+                if not 0 < size <= 22:
+                    raise ValueError("invalid descriptor argument")
+                arguments.append({
+                    "name": descriptor[offset + 4:offset + 4 + size].decode("utf-8"),
+                    "type": {1: "u64", 2: "text", 3: "bytes"}.get(kind, kind),
+                    "limit": limit,
+                })
+            output.update(done=False, next_index=index + 1, descriptor={
+                "tool_id": tool_id,
+                "name": descriptor[16:16 + name_size].decode("utf-8"),
+                "result_type": result_type,
+                "max_result_bytes": max_bytes,
+                "authorization_class": auth,
+                "arguments": arguments,
+            })
+        except (KeyError, TypeError, ValueError, binascii.Error) as exc:
+            raise KernelAdapterError("AOB_INVALID_RESPONSE", "Guest returned an invalid tool descriptor") from exc
+
+    @staticmethod
+    def _decode_context_info(output: dict[str, Any]) -> None:
+        try:
+            reply = base64.b64decode(output.pop("reply_b64"), validate=True)
+            version, tool_id, _, status, errno, result_type, length, sequence = _TOOL_RESPONSE.unpack_from(reply)
+            if (version, tool_id) != (1, _READ_CONTEXT_TOOL_ID) or length != len(reply) - _TOOL_RESPONSE.size:
+                raise ValueError("invalid tool reply")
+            if status == 1 and errno < 0:
+                raise KernelAdapterError("NOT_AUTHORIZED" if errno == -13 else "KERNEL_ERRNO",
+                                         "Guest rejected the context query", errno=errno,
+                                         request_id=output.get("request_id"))
+            if status or errno or result_type != 1:
+                raise ValueError("invalid context result")
+            abi, node_size, _, size, revision, next_sequence, _, count, capacity, _ = _CONTEXT_PATH_INFO.unpack(
+                reply[_TOOL_RESPONSE.size:]
+            )
+            if abi != 1 or count > capacity:
+                raise ValueError("invalid context metadata")
+        except (KeyError, TypeError, ValueError, binascii.Error, struct.error) as exc:
+            raise KernelAdapterError("AOB_INVALID_RESPONSE", "Guest returned invalid context metadata") from exc
+        output.update(scope="bridge_agent", abi_version=abi, node_size=node_size, size=size,
+                      version=revision, next_sequence=next_sequence, count=count, capacity=capacity,
+                      query_context_sequence=sequence or None)
 
     async def _collect_shell_output(self, pid: int, first: dict[str, Any]) -> dict[str, Any]:
         chunks = bytearray()

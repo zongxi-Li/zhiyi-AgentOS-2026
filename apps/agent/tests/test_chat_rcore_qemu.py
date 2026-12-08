@@ -46,6 +46,57 @@ def qemu_session():
 
 @pytest.mark.skipif(os.getenv("ZHIYI_AOB_QEMU_TEST") != "1", reason="requires a dedicated QEMU Guest")
 @pytest.mark.asyncio
+async def test_oscode_discovers_guest_tools_files_and_context(monkeypatch, qemu_session):
+    monkeypatch.setattr(settings, "RCORE_KERNEL_BRIDGE_ENABLED", True)
+    provider = build_rcore_kernel_tool_provider()
+    assert provider is not None
+    provider.backend.session_id = qemu_session
+    catalog = ChatToolCatalog(kernel_tool_provider=provider, permission_service=ChatPermissionService(),
+                              legacy_terminal_enabled=False)
+    context = ToolInvocationContext(catalog=catalog, allowed_tools=frozenset(catalog.KERNEL_TOOL_NAMES))
+    context.sdk_tools()
+
+    async def read(name, arguments):
+        payload = json.loads(await context.invoke(name, arguments))
+        assert payload["ok"], payload
+        return payload["data"]["result"]
+
+    try:
+        manifest = await read("kernel.system.capabilities", {})
+        assert manifest["callable_tools_by_feature"]["context.query"] == ["kernel_context_query"]
+        assert "tool.call" in manifest["advertised_without_chat_tool"]
+        registry = {}
+        for index in range(64):
+            page = await read("kernel.tool.list", {"index": index})
+            if page["done"]:
+                assert page["descriptor"] is None and page["next_index"] is None
+                break
+            assert page["next_index"] == index + 1
+            descriptor = page["descriptor"]
+            registry[descriptor["name"]] = descriptor
+        else:
+            pytest.fail("Guest tool registry did not terminate")
+        assert registry["read_context"]["arguments"] == [{"name": "sequence", "type": "u64", "limit": 8}]
+
+        root = await read("kernel.fs.list", {"offset": 0})
+        assert root["entries"]
+        if root["has_more"]:
+            second = await read("kernel.fs.list", {"offset": root["next_offset"]})
+            assert second["entries"] and second["entries"] != root["entries"]
+
+        metadata = await read("kernel.context.query", {})
+        assert metadata["scope"] == "bridge_agent"
+        assert 0 <= metadata["count"] <= metadata["capacity"]
+        assert metadata["query_context_sequence"] == metadata["next_sequence"]
+        assert "base" not in metadata and "reply_b64" not in metadata
+        record = await read("kernel.context.record", {"sequence": metadata["query_context_sequence"]})
+        assert record["tool_id"] == 3 and record["errno"] == 0
+    finally:
+        await provider.backend.close()
+
+
+@pytest.mark.skipif(os.getenv("ZHIYI_AOB_QEMU_TEST") != "1", reason="requires a dedicated QEMU Guest")
+@pytest.mark.asyncio
 async def test_guest_watch_model_receives_worker_snapshot(monkeypatch, qemu_session):
     from app.api import chat
     from app.tools import guest_watch_report

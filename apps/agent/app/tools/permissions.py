@@ -175,6 +175,9 @@ CAPABILITY_BY_TOOL: Mapping[str, str] = {
     "run_command": "shell.exec",
     "kernel.system.ping": "rcore.read",
     "kernel.system.capabilities": "rcore.read",
+    "kernel.tool.list": "rcore.read",
+    "kernel.fs.list": "rcore.read",
+    "kernel.context.query": "rcore.read",
     "kernel.agent.info": "rcore.read",
     "kernel.domain.info": "rcore.read",
     "kernel.capability.info": "rcore.read",
@@ -272,6 +275,9 @@ def _operation_summary(
         "kernel.capability.rotate": "Rotate rCore Capability generation",
         "kernel.system.ping": "Ping rCore Guest",
         "kernel.system.capabilities": "Inspect rCore Guest ABI",
+        "kernel.tool.list": "Discover registered Guest kernel tools",
+        "kernel.fs.list": "List the rCore Guest root directory",
+        "kernel.context.query": "Inspect the Guest Bridge Context Path",
         "kernel.request.reconcile": "Reconcile rCore Guest request",
     }
     if tool_name in kernel_labels:

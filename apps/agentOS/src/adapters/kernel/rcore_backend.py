@@ -18,7 +18,7 @@ _DEFAULT_ABI = {"agent": 1, "domain": 1, "capability": 1}
 _TRANSPORT_FAILURES = {"KERNEL_UNAVAILABLE", "KERNEL_DISCONNECTED", "AOB_INCOMPLETE_FRAME"}
 _BOUND_METHODS = {
     "agent.subject", "agent.worker_receipt", "agent.worker_snapshot", "agent.loop_trace", "file.search", "file.create", "file.write_text",
-    "file.set_attribute", "file.grant_read", "file.read_content", "context.record",
+    "file.set_attribute", "file.grant_read", "file.read_content", "context.record", "context.query",
     "terminal.open", "terminal.exchange",
     "shell.start", "shell.poll",
     "watch.start", "watch.status", "watch.cancel",
@@ -47,6 +47,7 @@ class RCoreBackend:
         self._boot_id: str | None = None
         self._bridge_pid: int | None = None
         self._bound_session: str | None = None
+        self._bound_identity: dict[str, int] = {}
         self.features: tuple[str, ...] = ()
         self.pending: dict[str, dict[str, Any]] = {}
         self.completed: dict[str, dict[str, Any]] = {}
@@ -122,7 +123,7 @@ class RCoreBackend:
         # Binding is idempotent for the same session. A fresh request key lets a
         # restarted host rebind after the original reply has left the Guest cache.
         try:
-            await self._exchange(
+            identity = await self._exchange(
                 {"v": 1, "kind": "request", "id": self._request_id(), "session_id": self.session_id,
                  "method": "agent.bind", "params": {}, "idempotency_key": uuid.uuid4().hex},
                 timeout_seconds=timeout,
@@ -130,6 +131,14 @@ class RCoreBackend:
         except TimeoutError as exc:
             await self._disconnect()
             raise KernelAdapterError("KERNEL_TIMEOUT", "rCore Guest did not confirm Agent binding", retryable=True) from exc
+        fields = ("pid", "domain_id", "generation")
+        self._bound_identity = (
+            {key: identity[key] for key in fields}
+            if isinstance(identity, dict) and all(
+                type(identity.get(key)) is int and identity[key] > 0 for key in fields
+            )
+            else {}
+        )
         self._bound_session = self.session_id
 
     def _validate_hello(self, hello: Any) -> tuple[str, int, list[str]]:
@@ -241,6 +250,12 @@ class RCoreBackend:
             assert self.session_id is not None
             if method in _BOUND_METHODS:
                 await self._bind_agent(timeout)
+            if method == "context.query":
+                if not self._bound_identity:
+                    raise KernelAdapterError("AOB_INVALID_RESPONSE", "Guest Agent binding omitted its identity")
+                params = {**(params or {}), **self._bound_identity}
+                # The Guest requires a request key for runtime packets, including audited reads.
+                idempotency_key = idempotency_key or uuid.uuid4().hex
             request_id = request_id or self._request_id()
             if not isinstance(request_id, str) or not request_id or len(request_id) > 96:
                 raise KernelAdapterError("AOB_INVALID_REQUEST_ID", "request id is invalid")
@@ -396,6 +411,9 @@ class RCoreBackend:
 
     async def _disconnect(self) -> None:
         transport, self._transport = self._transport, None
+        self._bound_session = None
+        self._bound_identity = {}
+        self.features = ()
         self.codec.reset()
         if transport is not None:
             await transport.close()

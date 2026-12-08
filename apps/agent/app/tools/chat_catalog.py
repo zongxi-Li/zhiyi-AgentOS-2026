@@ -27,6 +27,7 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
     COMMAND_TOOL_NAMES = ("run_command", "get_command_output", "cancel_command")
     KERNEL_TOOL_NAMES = (
         "kernel.system.ping", "kernel.system.capabilities", "kernel.agent.create",
+        "kernel.tool.list", "kernel.fs.list", "kernel.context.query",
         "kernel.agent.info", "kernel.domain.info", "kernel.domain.release",
         "kernel.agent.programs", "kernel.agent.subject", "kernel.file.search", "kernel.file.read", "kernel.context.record",
         "kernel.shell.run", "kernel.shell.poll",
@@ -93,7 +94,7 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
         self._journal = None
         self._protocol_session = None
         self._restore_executor = workspace_executor_factory
-        self._guest_workspace = False
+        self.is_guest_workspace = False
 
     def bind_workspace(self):
         bound = copy(self)
@@ -111,7 +112,7 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
         # Do not resolve a host workspace or replay host observations in a Guest turn.
         guest = ChatToolCatalog(kernel_tool_provider=self._kernel_tool_provider,
                                 permission_service=self.permission_service, legacy_terminal_enabled=False)
-        guest._guest_workspace = True
+        guest.is_guest_workspace = True
         return guest
 
     async def guest_workspace_status(self) -> str:
@@ -157,7 +158,7 @@ class ChatToolCatalog(ReadOnlyToolCatalog):
 
     async def prepare_session(self, session):
         self._protocol_session = session
-        if self._guest_workspace:
+        if self.is_guest_workspace:
             return
         executor = self._local_runtime_executor
         if getattr(executor, 'workspace_binding', None):
