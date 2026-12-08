@@ -15,6 +15,7 @@
         ref="chatPanelRef"
         class="chat-panel"
         :class="{ 'hero-mode': showHeroMode }"
+        :style="{ '--hero-scale': heroScale }"
         :aria-busy="isLoadingConversation || isStreamingChat"
       >
         <header class="chat-workspace-header">
@@ -707,6 +708,29 @@ const heroLogoFieldRef = ref<HTMLElement | null>(null)
 const heroLogoTurbulenceRef = ref<SVGFETurbulenceElement | null>(null)
 const heroLogoDisplacementRef = ref<SVGFEDisplacementMapElement | null>(null)
 const heroLogoPressed = ref(false)
+// —— Hero 区等比缩放 ——
+// 设计基准：面板内容宽 960px 时 1:1 呈现（列宽 600px）。面板更窄（右侧信息栏展开、窗口缩小）
+// 时按同一系数同步收窄列宽并缩小字号 / 内距 / 控件尺寸，避免「卡片只剩一条缝、footer 还按
+// 原尺寸硬挤成两行」。系数下限 0.78，保证文案仍可读。
+const HERO_SCALE_BASE_WIDTH = 960
+const HERO_SCALE_MIN = 0.78
+const heroScale = ref(1)
+let heroScaleObserver: ResizeObserver | null = null
+let heroScaleFrame = 0
+const measureHeroScale = () => {
+  const width = chatPanelRef.value?.clientWidth || 0
+  if (width <= 0) return
+  const scale = Math.min(1, Math.max(HERO_SCALE_MIN, width / HERO_SCALE_BASE_WIDTH))
+  const next = Math.round(scale * 100) / 100
+  if (Math.abs(next - heroScale.value) >= 0.01) heroScale.value = next
+}
+const scheduleHeroScaleMeasure = () => {
+  if (heroScaleFrame) return
+  heroScaleFrame = requestAnimationFrame(() => {
+    heroScaleFrame = 0
+    measureHeroScale()
+  })
+}
 const isNearBottom = ref(true)
 const pendingMessageCount = ref(0)
 const WORKFLOW_PANEL_HEIGHT_KEY = 'chat.workflow_panel_height'
@@ -855,6 +879,7 @@ const showHeroMode = computed(() => {
     && !activeWorkflowRunId.value
 })
 const composerDockOffset = computed(() => {
+  // hero 态由 CSS 的 top 定位在标语下方；会话态贴底停靠
   if (showHeroMode.value) return 'auto'
   return '0px'
 })
@@ -2283,6 +2308,7 @@ const startHeroSettleCheck = () => {
 }
 watch(showHeroMode, value => {
   if (value) startHeroSettleCheck()
+  scheduleHeroScaleMeasure()
 })
 onMounted(() => {
   if (showHeroMode.value) startHeroSettleCheck()
@@ -2332,6 +2358,13 @@ onMounted(async () => {
     composerResizeObserver.observe(composerRef.value)
   }
 
+  // Hero 等比缩放跟随面板可用宽度（信息栏展开/收起、拖宽都会触发）
+  if (typeof ResizeObserver !== 'undefined' && chatPanelRef.value) {
+    heroScaleObserver = new ResizeObserver(scheduleHeroScaleMeasure)
+    heroScaleObserver.observe(chatPanelRef.value)
+  }
+  scheduleHeroScaleMeasure()
+
 
 
   void chatStore.fetchContextWindows()
@@ -2352,6 +2385,9 @@ onDeactivated(() => {
   conversationMetaTimer = null
   chatInfoResizeObserver?.disconnect()
   composerResizeObserver?.disconnect()
+  heroScaleObserver?.disconnect()
+  cancelAnimationFrame(heroScaleFrame)
+  heroScaleFrame = 0
   stopChatInfoResize()
   stopWorkflowPanelResize()
   stopContextPanelResize()
@@ -2369,6 +2405,8 @@ onActivated(async () => {
   attachViewEvents()
   if (chatMainRef.value) chatInfoResizeObserver?.observe(chatMainRef.value)
   if (composerRef.value) composerResizeObserver?.observe(composerRef.value)
+  if (chatPanelRef.value) heroScaleObserver?.observe(chatPanelRef.value)
+  scheduleHeroScaleMeasure()
   if (chatStore.contextId && !route.query.contextId) {
     await router.replace({ path: '/chat', query: contextQuery(route.query, chatStore.contextId) })
   }
@@ -2394,6 +2432,10 @@ onUnmounted(() => {
     railScrollFallback = null
   }
   composerResizeObserver?.disconnect()
+  heroScaleObserver?.disconnect()
+  heroScaleObserver = null
+  cancelAnimationFrame(heroScaleFrame)
+  heroScaleFrame = 0
   stopWorkflowPanelResize()
   stopContextPanelResize()
   if (heroLogoMotion.frame !== null) window.cancelAnimationFrame(heroLogoMotion.frame)
@@ -4360,16 +4402,7 @@ const handleHeroLogoPointerUp = () => {
   background: transparent;
 }
 
-.chat-panel.hero-mode .composer-card {
-  width: 60%;
-  margin-top: -20px;
-  min-height: 140px;
-  box-shadow:
-    0 22px 48px color-mix(in srgb, var(--text-primary) 13%, transparent),
-    0 4px 16px color-mix(in srgb, var(--primary-color) 9%, transparent),
-    -28px 10px 46px color-mix(in srgb, var(--bg-app) 58%, transparent),
-    28px 10px 46px color-mix(in srgb, var(--bg-app) 58%, transparent);
-}
+/* 会话态/宽屏态的输入卡宽度由 --hero-col 统一收口（见文件末尾的等比缩放段） */
 
 
 .left-actions,
@@ -4879,6 +4912,222 @@ const handleHeroLogoPointerUp = () => {
   }
 }
 .composer-tools-menu__item:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ── Hero 中央欢迎区：问候块 + 输入卡作为一个整体居中，压缩时不再互相挤压 ──
+   原实现是两处独立的绝对定位（中心点 ± 固定像素）：面板一变矮，问候语就压到输入卡上；
+   输入卡宽度写死 60%，面板一变窄，footer 里的「1m」这类小胶囊就被挤到第二行。
+   改为「按两块各自高度对称分布」+ 统一列宽。 */
+.chat-panel.hero-mode {
+  /* 等比缩放总开关：--hero-scale 由 ChatView 按面板内容宽写入（960px ↔ 1.0，下限 0.78）。
+     下面所有 hero 尺寸都乘这个系数，整块同比例收放，不会出现「卡片收窄、内容照旧」。 */
+  --hero-scale: 1;
+  --hero-col: min(calc(600px * var(--hero-scale)), calc(100% - 32px));
+  /* 标语组（花环 + 问候语）整体上移到面板上部，输入卡紧跟其下 */
+  --hero-center-y: 34%;
+  --hero-greeting-h: calc(224px * var(--hero-scale));
+  --hero-stack-gap: calc(28px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .empty-state {
+  top: var(--hero-center-y);
+  width: min(calc(100% - 28px), var(--hero-col));
+}
+
+/* 输入卡用顶边定位挂在标语组下方：间距恒定，多行输入撑高时只向下长 */
+.chat-panel.hero-mode .composer {
+  top: calc(var(--hero-center-y) + var(--hero-greeting-h) / 2 + var(--hero-stack-gap));
+  transform: none;
+}
+
+/* Codex 式两层：托盘与卡片同宽、圆角一致，卡片压住托盘下半截，
+   只从卡片上方露出一条带上下文胶囊的边——读作「叠在后面的那张卡」，而不是一块游离的板 */
+.chat-panel.hero-mode .composer-missions {
+  width: var(--hero-col);
+  margin: 0 auto;
+  padding: 8px 12px 24px;
+  z-index: 1;
+  border: 0;
+  border-radius: 18px 18px 0 0;
+  background: color-mix(in srgb, var(--bg-card) 54%, transparent);
+  box-shadow: none;
+}
+
+.chat-panel.hero-mode .composer-card {
+  width: var(--hero-col);
+  margin-top: -18px;
+  border-radius: 22px;
+}
+
+/* 托盘里的胶囊改成 Codex 那种「图标 + 文字」无边框样式，低调不抢卡片的注意力 */
+.chat-panel.hero-mode .composer-missions :deep(.workspace-trust__trigger) {
+  height: 26px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.chat-panel.hero-mode .composer-missions :deep(.workspace-trust__trigger:hover:not(:disabled)) {
+  background: color-mix(in srgb, var(--text-secondary) 12%, transparent);
+  color: var(--text-primary);
+}
+
+/* footer：按钮与胶囊不参与压缩，模型选择器可收缩，窄窗口下整行换行也不打架 */
+.composer-footer {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.composer-footer .left-actions,
+.composer-footer .right-actions {
+  min-width: 0;
+}
+
+.composer-footer .right-actions {
+  margin-left: auto;
+}
+
+.composer-footer .composer-send,
+.composer-footer .composer-icon-action,
+.composer-footer .context-usage,
+.composer-footer .word-count {
+  flex: 0 0 auto;
+}
+
+.composer-footer :deep(.model-runtime-controls) {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+/* ── Hero 等比缩放：字号 / 内距 / 控件尺寸统一乘 --hero-scale ──
+   列宽已在 --hero-col 中等比收窄，这里补齐内容尺寸，保证「整块同比例缩小」而不是
+   「容器变窄、内容还按 600px 的尺寸硬排」。所有基准值就是 1.0 系数下的设计值。 */
+.chat-panel.hero-mode .hero-logo-field {
+  width: calc(170px * var(--hero-scale));
+  margin-bottom: calc(12px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .hero-watermark {
+  width: calc(170px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .hero-greeting {
+  font-size: calc(32px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .composer-card {
+  min-height: calc(134px * var(--hero-scale));
+  margin-top: calc(-16px * var(--hero-scale));
+  border-radius: calc(22px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .composer-card > .el-textarea,
+.chat-panel.hero-mode .composer-card > .el-input {
+  padding: calc(13px * var(--hero-scale)) calc(16px * var(--hero-scale)) 0;
+}
+
+.chat-panel.hero-mode .composer :deep(.el-textarea__inner) {
+  min-height: calc(50px * var(--hero-scale)) !important;
+  font-size: calc(14px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .composer-missions {
+  padding: calc(8px * var(--hero-scale)) calc(12px * var(--hero-scale)) calc(24px * var(--hero-scale));
+  border-radius: calc(18px * var(--hero-scale)) calc(18px * var(--hero-scale)) 0 0;
+}
+
+.chat-panel.hero-mode .composer-missions :deep(.workspace-trust__trigger) {
+  height: calc(26px * var(--hero-scale));
+  padding: 0 calc(8px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .composer-footer {
+  gap: calc(8px * var(--hero-scale));
+  row-gap: calc(6px * var(--hero-scale));
+  padding: calc(4px * var(--hero-scale)) calc(10px * var(--hero-scale)) calc(8px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .composer-footer .left-actions,
+.chat-panel.hero-mode .composer-footer .right-actions {
+  gap: calc(6px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .composer-icon-action {
+  width: calc(30px * var(--hero-scale));
+  height: calc(30px * var(--hero-scale));
+  font-size: calc(16px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .composer-send.el-button {
+  width: calc(38px * var(--hero-scale));
+  height: calc(38px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .composer-acg-toggle {
+  height: calc(25px * var(--hero-scale));
+  gap: calc(5px * var(--hero-scale));
+  padding: 0 calc(8px * var(--hero-scale));
+  font-size: calc(11px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .context-usage {
+  min-height: calc(22px * var(--hero-scale));
+  padding: calc(2px * var(--hero-scale)) calc(8px * var(--hero-scale));
+  font-size: calc(11px * var(--hero-scale));
+}
+
+.chat-panel.hero-mode .composer-footer :deep(.permission-trigger) {
+  min-height: calc(28px * var(--hero-scale));
+  gap: calc(6px * var(--hero-scale));
+  padding: calc(4px * var(--hero-scale)) calc(9px * var(--hero-scale));
+  font-size: calc(12px * var(--hero-scale));
+}
+
+/* 模型选择器是 footer 里最占宽的一块（164px + 126px 定宽），不跟着缩就会顶出卡片 */
+.chat-panel.hero-mode .composer-footer :deep(.model-select) {
+  width: calc(164px * var(--hero-scale));
+}
+.chat-panel.hero-mode .composer-footer :deep(.reasoning-select) {
+  width: calc(126px * var(--hero-scale));
+}
+.chat-panel.hero-mode .composer-footer :deep(.el-select__selected-item),
+.chat-panel.hero-mode .composer-footer :deep(.el-select__placeholder) {
+  font-size: calc(11px * var(--hero-scale));
+}
+
+/* 矮窗口：先缩花环，再退到只留一行问候语；输入卡始终挂在标语组下方，间距不变 */
+@media (max-height: 700px) {
+  .chat-panel.hero-mode {
+    --hero-greeting-h: 150px;
+  }
+
+  .chat-panel.hero-mode .hero-logo-field {
+    width: 100px;
+    margin-bottom: 8px;
+  }
+
+  .chat-panel.hero-mode .hero-greeting {
+    font-size: 24px;
+  }
+}
+
+@media (max-height: 520px) {
+  .chat-panel.hero-mode {
+    --hero-center-y: 30%;
+    --hero-greeting-h: 64px;
+    --hero-stack-gap: 18px;
+  }
+
+  .chat-panel.hero-mode .hero-logo-field {
+    display: none;
+  }
+
+  .chat-panel.hero-mode .hero-greeting {
+    font-size: 20px;
+  }
+}
+
 .chat-info-dock__body { flex: 1; min-height: 0; overflow-y: auto; }
 .chat-info-dock__body .chat-info-card { overflow: visible; }
 .chat-info-run { flex-shrink: 0; }
