@@ -83,48 +83,59 @@
         </article>
       </section>
 
-      <section v-if="kernelActivities.length" class="file-work" aria-label="Guest 内核操作">
+      <section v-if="kernelActivities.length" class="file-work kernel-work" aria-label="Guest 内核操作">
         <div class="file-work__header">
-          <span class="file-work__title">Guest 内核操作</span>
+          <span class="file-work__title"><i class="kernel-work__glyph" aria-hidden="true"></i>Guest 内核操作</span>
+          <span class="file-work__count">
+            {{ kernelActivities.length }} 次调用<template v-if="kernelFailureCount"> · <em>{{ kernelFailureCount }} 次失败</em></template>
+          </span>
         </div>
         <article
           v-for="item in kernelActivities"
           :key="item.stage"
-          class="file-work__item"
+          class="file-work__item kernel-work__item"
           :class="{ 'is-failed': item.status === 'failed', 'is-running': item.status === 'running' }"
         >
-          <div class="file-work__meta">
-            <span>{{ kernelToolLabel(item.stage.split(':')[1]) }}</span>
-            <span class="file-work__count-detail">{{ kernelStatusLabel[item.status] }}</span>
+          <div class="file-work__meta kernel-work__head">
+            <span class="kernel-work__name">{{ kernelToolLabel(item.stage.split(':')[1]) }}</span>
+            <span class="work-pill" :class="`is-${item.status}`">{{ kernelStatusText(item.status) }}</span>
+            <span v-if="item.durationMs !== undefined" class="kernel-work__duration">{{ item.durationMs }} ms</span>
           </div>
-          <div v-if="item.activity?.summary || item.status === 'failed'" class="file-work__summary"
+          <div v-if="item.activity?.summary || item.status === 'failed'" class="file-work__summary kernel-work__summary"
             :class="{ 'file-work__error': item.status === 'failed' }">{{ item.activity?.summary || item.description }}</div>
           <dl v-if="item.activity?.monitorTrace" class="monitor-trace">
-            <dt>等待</dt>
-            <dd>{{ item.activity.monitorTrace.wait_ms }} ms · 调度次数 {{ item.activity.monitorTrace.dispatches_at_wait }} → {{ item.activity.monitorTrace.dispatches_at_wake }}</dd>
-            <dt>唤醒</dt>
-            <dd>
-              {{ item.activity.monitorTrace.event === 'heartbeat' ? '心跳' : `文件 #${item.activity.monitorTrace.event_source} 变更` }}
-              · 累计 {{ item.activity.monitorTrace.wakeups }} 次
-            </dd>
-            <dt v-if="item.activity.monitorTrace.primary_pid">Monitor 进程</dt>
-            <dd v-if="item.activity.monitorTrace.primary_pid">
-              主 PID #{{ item.activity.monitorTrace.primary_pid }} · 执行 PID #{{ item.activity.monitorTrace.pid }}
-              · instance #{{ item.activity.monitorTrace.instance }}
-              · {{ item.activity.monitorTrace.domain_role === 'primary' ? '主进程' : 'Domain 子进程' }}
-            </dd>
-            <dt>巡检查询</dt>
-            <dd>
-              命中 {{ item.activity.monitorTrace.match_count }} 项
-              <span v-if="item.activity.monitorTrace.file_id"> · 文件 #{{ item.activity.monitorTrace.file_id }}</span>
-              <template v-if="item.activity.monitorTrace.context">
-                · Agent Context Path #{{ item.activity.monitorTrace.context.sequence }}
-                · PID #{{ item.activity.monitorTrace.context.pid }} · Domain #{{ item.activity.monitorTrace.context.domain_id }}
-                / generation {{ item.activity.monitorTrace.context.generation }}
-                · 版本 {{ item.activity.monitorTrace.context.version }} · errno {{ item.activity.monitorTrace.context.errno }}
-              </template>
-              <template v-else> · Monitor 本地上下文 #{{ item.activity.monitorTrace.monitor_context_sequence }}</template>
-            </dd>
+            <div class="monitor-trace__row">
+              <dt>等待</dt>
+              <dd>{{ item.activity.monitorTrace.wait_ms }} ms · 调度次数 {{ item.activity.monitorTrace.dispatches_at_wait }} → {{ item.activity.monitorTrace.dispatches_at_wake }}</dd>
+            </div>
+            <div class="monitor-trace__row">
+              <dt>唤醒</dt>
+              <dd>
+                {{ item.activity.monitorTrace.event === 'heartbeat' ? '心跳' : `文件 #${item.activity.monitorTrace.event_source} 变更` }}
+                · 累计 {{ item.activity.monitorTrace.wakeups }} 次
+              </dd>
+            </div>
+            <div v-if="item.activity.monitorTrace.primary_pid" class="monitor-trace__row">
+              <dt>Monitor 进程</dt>
+              <dd>
+                主 PID #{{ item.activity.monitorTrace.primary_pid }} · 执行 PID #{{ item.activity.monitorTrace.pid }}
+                · instance #{{ item.activity.monitorTrace.instance }}
+                · {{ item.activity.monitorTrace.domain_role === 'primary' ? '主进程' : 'Domain 子进程' }}
+              </dd>
+            </div>
+            <div class="monitor-trace__row">
+              <dt>巡检查询</dt>
+              <dd class="monitor-trace__facts">
+                <span class="is-key">命中 {{ item.activity.monitorTrace.match_count }} 项</span>
+                <span v-if="item.activity.monitorTrace.file_id">文件 #{{ item.activity.monitorTrace.file_id }}</span>
+                <template v-if="item.activity.monitorTrace.context">
+                  <span>Agent Context Path #{{ item.activity.monitorTrace.context.sequence }}</span>
+                  <span>PID #{{ item.activity.monitorTrace.context.pid }} · Domain #{{ item.activity.monitorTrace.context.domain_id }} / generation {{ item.activity.monitorTrace.context.generation }}</span>
+                  <span>版本 {{ item.activity.monitorTrace.context.version }} · errno {{ item.activity.monitorTrace.context.errno }}</span>
+                </template>
+                <span v-else>Monitor 本地上下文 #{{ item.activity.monitorTrace.monitor_context_sequence }}</span>
+              </dd>
+            </div>
           </dl>
         </article>
       </section>
@@ -146,6 +157,7 @@
             <span v-if="item.activity?.entryCount !== undefined" class="file-work__count-detail">
               {{ item.activity.entryCount }} 项
             </span>
+            <span class="work-pill" :class="`is-${item.status}`">{{ kernelStatusText(item.status) }}</span>
           </div>
           <div class="file-work__summary">
             {{ item.activity?.summary || item.description }}
@@ -233,10 +245,12 @@ const fileActivities = computed(() => workItems.value
 
 const kernelActivities = computed(() => workItems.value
   .filter(item => kernelToolLabel(item.stage.split(':')[1])))
+const kernelFailureCount = computed(() => kernelActivities.value.filter(item => item.status === 'failed').length)
 const kernelStatusLabel: Record<string, string> = {
   running: '调用中', completed: '已完成', failed: '失败',
   approval_required: '等待审批', interrupted: '已中断', cancelled: '已取消',
 }
+const kernelStatusText = (status: string) => kernelStatusLabel[status] || status || '未知'
 
 const approvalActivities = computed(() => workItems.value
   .filter(item => item.approval))
@@ -396,7 +410,9 @@ const resolveApproval = async (item: WorkFeedItem, decision: ChatApprovalDecisio
   cursor: not-allowed;
 }
 
-.terminal-work {
+/* ── 区块卡片（L1）：标题行 + 计数，条目之间只靠细分隔线，不各自铺底色 ── */
+.terminal-work,
+.file-work {
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--border-light) 88%, transparent);
   border-radius: 10px;
@@ -404,33 +420,74 @@ const resolveApproval = async (item: WorkFeedItem, decision: ChatApprovalDecisio
 }
 
 .terminal-work__header,
-.terminal-work__meta {
+.file-work__header {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.terminal-work__header {
   justify-content: space-between;
-  padding: 8px 11px;
+  gap: 8px;
+  padding: 7px 11px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-light) 55%, transparent);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
-.terminal-work__title { color: var(--text-primary); font-weight: 600; }
-.terminal-work__count,
-.terminal-work__cwd,
-.terminal-work__exit { color: var(--text-muted); font-size: 11px; }
+.terminal-work__title,
+.file-work__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
 
-.terminal-work__item {
+.terminal-work__count,
+.file-work__count,
+.file-work__count-detail {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.file-work__count em {
+  color: var(--danger);
+  font-style: normal;
+}
+
+/* ── 条目（L2）：首行结论（名称 + 状态胶囊 + 耗时），次行摘要 ── */
+.terminal-work__item,
+.file-work__item {
+  position: relative;
   padding: 9px 11px 10px;
 }
 
-.terminal-work__item:last-child { border-bottom: 0; }
-.terminal-work__item.is-failed { background: color-mix(in srgb, var(--danger) 5%, transparent); }
-.terminal-work__item.is-running { background: color-mix(in srgb, var(--primary-color) 4%, transparent); }
+.terminal-work__item + .terminal-work__item,
+.file-work__item + .file-work__item {
+  border-top: 1px solid color-mix(in srgb, var(--border-light) 38%, transparent);
+}
 
-.terminal-work__meta {
+.terminal-work__item:last-child,
+.file-work__item:last-child { border-bottom: 0; }
+
+/* 状态只做「左侧色条 + 极淡底」，不再整条通栏铺色 */
+.terminal-work__item.is-failed,
+.file-work__item.is-failed {
+  background: color-mix(in srgb, var(--danger) 4%, transparent);
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--danger) 70%, transparent);
+}
+
+.terminal-work__item.is-running,
+.file-work__item.is-running {
+  background: color-mix(in srgb, var(--primary-color) 4%, transparent);
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--primary-color) 70%, transparent);
+}
+
+.terminal-work__meta,
+.file-work__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
   line-height: 1.45;
 }
@@ -442,14 +499,28 @@ const resolveApproval = async (item: WorkFeedItem, decision: ChatApprovalDecisio
   text-align: left;
 }
 
-.terminal-work__cwd { overflow-wrap: anywhere; }
+.terminal-work__cwd {
+  color: var(--text-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
 
 .terminal-work__exit {
   margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
   color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.terminal-work__item.is-failed .terminal-work__exit { color: var(--danger); }
+.terminal-work__item.is-failed .terminal-work__exit {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
 .terminal-work__running {
   display: flex;
   flex-direction: column;
@@ -482,52 +553,147 @@ const resolveApproval = async (item: WorkFeedItem, decision: ChatApprovalDecisio
 .terminal-work__output.is-stderr { color: #f0b7ad; }
 .terminal-work__truncated { margin-top: 6px; color: var(--warning); font-size: 11px; }
 
-.file-work {
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--border-light) 88%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--bg-panel) 86%, #101317);
+.file-work__kind {
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--border-light) 70%, transparent);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font-size: 10.5px;
 }
 
-.file-work__header,
-.file-work__meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.file-work__path {
+  color: var(--text-primary);
+  font: 12px/1.5 var(--font-mono, monospace);
+  overflow-wrap: anywhere;
 }
 
+.file-work__meta .work-pill { margin-left: auto; }
+
+.file-work__summary {
+  margin-top: 5px;
+  color: var(--text-regular);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.file-work__error {
+  margin-top: 5px;
+  color: var(--danger);
+  font-size: 11px;
+}
+
+/* ── Guest 内核操作：名称在左、状态胶囊在右、耗时贴右 ── */
+.kernel-work__glyph {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--primary-color);
+}
+
+.kernel-work__head { gap: 7px; }
+
+.kernel-work__name {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.work-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--border-light) 40%, transparent);
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.work-pill.is-completed {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 13%, transparent);
+}
+
+.work-pill.is-failed,
+.work-pill.is-cancelled {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+}
+
+.work-pill.is-running {
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+}
+
+.work-pill.is-approval_required {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 15%, transparent);
+}
+
+.kernel-work__duration {
+  margin-left: auto;
+  color: var(--text-muted);
+  font: 10.5px/1.5 var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 内核回执：等宽、次要色，视觉上退到名称之下 */
+.kernel-work__summary {
+  color: var(--text-secondary);
+  font: 11px/1.6 var(--font-mono, monospace);
+  overflow-wrap: anywhere;
+}
+
+.kernel-work__summary.file-work__error { color: var(--danger); }
+
+/* ── 证据（L3）：Monitor 轨迹收进内嵌小面板，标签定宽、值走胶囊 ── */
 .monitor-trace {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 4px 10px;
-  margin: 6px 0 0;
-  font-size: 12px;
-  color: var(--text-secondary);
+  gap: 5px;
+  margin: 8px 0 0;
+  padding: 8px 9px;
+  border: 1px solid color-mix(in srgb, var(--border-light) 50%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-input) 55%, transparent);
+  font-size: 11px;
+}
+
+.monitor-trace__row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.monitor-trace dt {
+  color: var(--text-muted);
+  font-size: 10.5px;
 }
 
 .monitor-trace dd {
   margin: 0;
   color: var(--text-regular);
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
-.file-work__header {
-  justify-content: space-between;
-  padding: 8px 11px;
-  color: var(--text-secondary);
-  font-size: 12px;
+.monitor-trace__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 5px;
 }
 
-.file-work__title { color: var(--text-primary); font-weight: 600; }
-.file-work__count,
-.file-work__count-detail { color: var(--text-muted); font-size: 11px; }
-.file-work__item { padding: 9px 11px 10px; }
-.file-work__item:last-child { border-bottom: 0; }
-.file-work__item.is-failed { background: color-mix(in srgb, var(--danger) 5%, transparent); }
-.file-work__item.is-running { background: color-mix(in srgb, var(--primary-color) 4%, transparent); }
-.file-work__meta { flex-wrap: wrap; line-height: 1.45; }
-.file-work__kind { color: var(--text-secondary); font-size: 12px; }
-.file-work__path { color: var(--text-primary); font: 12px/1.5 var(--font-mono, monospace); overflow-wrap: anywhere; }
-.file-work__summary { margin-top: 5px; color: var(--text-regular); font-size: 12px; }
-.file-work__error { margin-top: 5px; color: var(--danger); font-size: 11px; }
+.monitor-trace__facts > span {
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--border-light) 55%, transparent);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font: 10.5px/1.55 var(--font-mono, monospace);
+}
+
+.monitor-trace__facts > span.is-key {
+  border-color: transparent;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+}
+
 </style>
