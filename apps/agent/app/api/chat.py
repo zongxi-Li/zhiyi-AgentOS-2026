@@ -327,6 +327,63 @@ async def guest_file(path: str, offset: int = 0, limit: int = 256):
     return response.get("result", {})
 
 
+@router.get("/chat/guest-workspace/files")
+async def guest_workspace_files(cursor: str = "0:0"):
+    """One directory view over files visible to the current Guest Bridge."""
+    parts = cursor.split(":")
+    if len(parts) != 2 or any(part != "-" and (
+        not part.isascii() or not part.isdecimal() or len(part) > 20
+    ) for part in parts):
+        raise HTTPException(400, detail={"message": "Guest 文件游标无效"})
+    agent_after, root_offset = (None if part == "-" else int(part) for part in parts)
+    if (agent_after is not None and agent_after >= 1 << 64
+            or root_offset is not None and root_offset > 4096):
+        raise HTTPException(400, detail={"message": "Guest 文件游标无效"})
+    sources = []
+    if agent_after is not None:
+        sources.append(("agent", "受保护文件", agent_after, guest_agent_files(agent_after)))
+    if root_offset is not None:
+        sources.append(("root", "用户态根目录", root_offset, guest_files(root_offset)))
+    pages = await asyncio.gather(*(request for _, _, _, request in sources), return_exceptions=True)
+    entries, warnings = [], []
+    next_parts = {"agent": "-", "root": "-"}
+    for (source, label, offset, _), page in zip(sources, pages):
+        if isinstance(page, HTTPException):
+            message = page.detail.get("message") if isinstance(page.detail, dict) else page.detail
+            warnings.append(f"{label}：{message}")
+            next_parts[source] = str(offset)
+            continue
+        if isinstance(page, BaseException):
+            raise page
+        for entry in page["entries"]:
+            if source == "agent":
+                file_id = entry["file_id"]
+                entries.append({"key": f"agent/{file_id}", "path": entry["name"], "fileId": file_id})
+            else:
+                entries.append({"key": f"root/{entry['name']}", "path": entry["name"]})
+        if page["has_more"]:
+            next_offset = int(page["next_offset"])
+            if next_offset <= offset:
+                raise HTTPException(502, detail={"message": f"{label}返回了无效的分页位置"})
+            next_parts[source] = str(next_offset)
+    if sources and len(warnings) == len(sources):
+        raise HTTPException(503, detail={"message": "；".join(warnings)})
+    next_cursor = ":".join(next_parts.values())
+    return {"entries": entries, "next_cursor": None if next_cursor == "-:-" else next_cursor,
+            "warnings": warnings}
+
+
+@router.get("/chat/guest-workspace/file")
+async def guest_workspace_file(key: str, offset: int = 0):
+    """Resolve a directory entry to its Guest reader without guessing by filename."""
+    source, _, reference = key.partition("/")
+    if source == "root":
+        return await guest_file(reference, offset)
+    if source == "agent" and reference.isascii() and reference.isdecimal() and len(reference) <= 20:
+        return await guest_agent_file(int(reference), offset)
+    raise HTTPException(400, detail={"message": "Guest 文件标识无效"})
+
+
 def _workspace_runtime(request: ChatRequest):
     runtime = get_chat_tool_runtime().for_workspace(request.workspace_target)
     return runtime if request.tool_mode == "auto" else runtime.scoped([])

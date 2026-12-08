@@ -11,39 +11,45 @@ const jsonResponse = (body: unknown, status = 200) => ({
 describe('GuestFileExplorer', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lists protected Agent files by default and reads their content by file ID', async () => {
+  it('lists both Guest file kinds and opens same-name entries independently', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.includes('/guest-agent-files')) return jsonResponse({
-        entries: [{ name: 'hello_doc.txt', file_id: 1 }], next_offset: 0, has_more: false,
+      if (url.endsWith('/guest-workspace/files')) return jsonResponse({
+        entries: [{ key: 'agent/1', path: 'hello_doc.txt', fileId: 1 },
+          { key: 'root/hello_doc.txt', path: 'hello_doc.txt' }],
+        next_cursor: null, warnings: [],
       })
-      if (url.includes('/guest-agent-file?file_id=1&offset=0')) return jsonResponse({
+      if (url.includes('/guest-workspace/file?key=agent%2F1&offset=0')) return jsonResponse({
         content_b64: 'aGVsbG93b3Jk', next_offset: 9, eof: true,
+      })
+      if (url.includes('/guest-workspace/file?key=root%2Fhello_doc.txt&offset=0')) return jsonResponse({
+        content: 'root text', next_offset: 9, eof: true,
       })
       throw new Error(`Unexpected request: ${url}`)
     })
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(GuestFileExplorer)
     await flushPromises()
-    expect(wrapper.get('.guest-files__file').text()).toBe('hello_doc.txt')
+    const files = wrapper.findAll('.guest-files__file')
+    expect(files.map(file => file.text())).toEqual(['hello_doc.txt · #1', 'hello_doc.txt · /'])
     expect(wrapper.get('.guest-files__line-text').text()).toBe('helloword')
+    await files[1]!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.guest-files__line-text').text()).toBe('root text')
+    expect(wrapper.findAll('[role="tab"]')).toHaveLength(2)
     wrapper.unmount()
   })
 
   it('opens a Guest file into a numbered, read-only preview tab', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.includes('/guest-agent-files')) return jsonResponse({ entries: [], next_offset: 0, has_more: false })
-      if (url.includes('/guest-files')) return jsonResponse({ entries: [{ name: 'patrol.txt', type: 'file' }], next_offset: 1, has_more: false })
-      if (url.includes('/guest-file')) return jsonResponse({ path: 'patrol.txt', offset: 0, next_offset: 18, eof: true, content: 'patrol complete\nall systems ready' })
+      if (url.endsWith('/guest-workspace/files')) return jsonResponse({ entries: [{ key: 'root/patrol.txt', path: 'patrol.txt' }], next_cursor: null, warnings: [] })
+      if (url.includes('/guest-workspace/file?')) return jsonResponse({ path: 'patrol.txt', offset: 0, next_offset: 18, eof: true, content: 'patrol complete\nall systems ready' })
       throw new Error(`Unexpected request: ${url}`)
     })
     vi.stubGlobal('fetch', fetchMock)
 
     const wrapper = mount(GuestFileExplorer)
-    await flushPromises()
-    fetchMock.mockClear()
-    await wrapper.get('.guest-files__sources button:last-child').trigger('click')
     await flushPromises()
     expect(wrapper.get('.guest-files__connection').text()).toBe('已连接')
     expect(wrapper.get('.guest-files__tabs').text()).toContain('patrol.txt')
@@ -77,9 +83,8 @@ describe('GuestFileExplorer', () => {
 
   it('shows an unsupported preview without text controls for a binary Guest file', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).includes('/guest-agent-files')) return jsonResponse({ entries: [], next_offset: 0, has_more: false })
-      if (String(input).includes('/guest-files')) {
-        return jsonResponse({ entries: [{ name: 'until_timeout', type: 'file' }], next_offset: 1, has_more: false })
+      if (String(input).endsWith('/guest-workspace/files')) {
+        return jsonResponse({ entries: [{ key: 'root/until_timeout', path: 'until_timeout' }], next_cursor: null, warnings: [] })
       }
       return jsonResponse({ detail: { code: 'FILE_BINARY', message: 'Guest 文件不是 UTF-8 文本' } }, 415)
     })
@@ -87,12 +92,6 @@ describe('GuestFileExplorer', () => {
 
     const wrapper = mount(GuestFileExplorer)
     await flushPromises()
-    fetchMock.mockClear()
-    await wrapper.get('.guest-files__sources button:last-child').trigger('click')
-    await flushPromises()
-    await wrapper.get('.guest-files__file').trigger('click')
-    await flushPromises()
-
     const preview = wrapper.get('.guest-files__document')
     expect(preview.get('[role="status"]').text()).toBe('此文件无法作为 UTF-8 文本预览')
     expect(preview.find('[role="alert"]').exists()).toBe(false)
@@ -104,7 +103,7 @@ describe('GuestFileExplorer', () => {
 
   it('can retry a temporary Guest file read failure', async () => {
     vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(jsonResponse({ entries: [{ name: 'patrol.txt', type: 'file' }], next_offset: 1, has_more: false }))
+      .mockResolvedValueOnce(jsonResponse({ entries: [{ key: 'root/patrol.txt', path: 'patrol.txt' }], next_cursor: null, warnings: [] }))
       .mockResolvedValueOnce(jsonResponse({ detail: { code: 'KERNEL_UNAVAILABLE', message: 'Guest 读取超时' } }, 503))
       .mockResolvedValueOnce(jsonResponse({ content: 'patrol complete', next_offset: 15, eof: true })))
 
@@ -126,7 +125,8 @@ describe('GuestFileExplorer', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       requests.push(url)
-      if (url.includes('/guest-agent-files')) return jsonResponse({ entries: [{ name: 'large.txt', file_id: 2 }], next_offset: 0, has_more: false })
+      if (url.endsWith('/guest-workspace/files')) return jsonResponse({ entries: [{ key: 'agent/2', path: 'large.txt', fileId: 2 }], next_cursor: null, warnings: [] })
+      if (url.endsWith('/guest-file-watch')) return jsonResponse({ state: 'idle' })
       return url.includes('offset=0')
         ? jsonResponse({ content: 'first', next_offset: 5, eof: false })
         : jsonResponse({ content: '\nsecond', next_offset: 12, eof: true })

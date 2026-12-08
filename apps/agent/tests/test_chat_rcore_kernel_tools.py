@@ -414,6 +414,40 @@ async def test_guest_file_routes_read_only_proxy_root_listing_and_content(monkey
 
 
 @pytest.mark.asyncio
+async def test_guest_workspace_lists_and_reads_same_name_from_both_directories(monkeypatch):
+    from app.api import chat
+
+    guest = MockGuest(
+        features=("fs.list", "fs.read", "file.search", "file.read_content", "agent.bind"),
+        handlers={
+            "agent.bind": lambda _: {},
+            "fs.list": lambda p: {
+                "entries": [{"name": "same.txt"}] if p["offset"] == 0 else [{"name": "last.txt"}],
+                "next_offset": 1, "has_more": p["offset"] == 0,
+            },
+            "file.search": lambda _: {"files": [{"file_id": 7, "name": "same.txt"}], "next": 0},
+            "fs.read": lambda _: {"content": "root"},
+            "file.read_content": lambda p: {"content_b64": base64.b64encode(str(p["file_id"]).encode()).decode()},
+        },
+    )
+    provider = _provider(guest)
+    monkeypatch.setattr(chat, "_guest_kernel_provider", lambda: provider)
+    try:
+        first = await chat.guest_workspace_files()
+        assert first == {"entries": [
+            {"key": "agent/7", "path": "same.txt", "fileId": 7},
+            {"key": "root/same.txt", "path": "same.txt"},
+        ], "next_cursor": "-:1", "warnings": []}
+        second = await chat.guest_workspace_files(first["next_cursor"])
+        assert second["next_cursor"] is None
+        assert second["entries"] == [{"key": "root/last.txt", "path": "last.txt"}]
+        assert (await chat.guest_workspace_file("root/same.txt"))["content"] == "root"
+        assert (await chat.guest_workspace_file("agent/7"))["content_b64"] == "Nw=="
+    finally:
+        await provider.backend.close()
+
+
+@pytest.mark.asyncio
 async def test_guest_file_route_rejects_paths_outside_root():
     from fastapi import HTTPException
 
