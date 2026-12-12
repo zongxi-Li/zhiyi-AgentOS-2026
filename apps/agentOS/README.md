@@ -1,6 +1,8 @@
 # AgentOS 部件化统一设计
 
-本文件固定 AgentOS 的目录与职责边界，更新于 2026-11-16。`components/` 固定为 **13 个部件：9 个核心部件、2 个 basic 基础部件、2 个 great 增强部件**。core/basic/great 是职责分组，不额外增加目录层级，也不表示执行顺序或完成程度。
+[应用导航](../README.md) · [内核分层](src/README.md) · [部件索引](src/components/README.md) · [编排与恢复](src/runtime/README.md)
+
+本文件固定 AgentOS 的目录与职责边界，目录索引核对于 2026-12-12。`components/` 固定为 **13 个部件：9 个核心部件、2 个 basic 基础部件、2 个 great 增强部件**。core/basic/great 是职责分组，不额外增加目录层级，也不表示执行顺序或完成程度。
 
 下方列出已落地的主要目录；部件内部按实际职责继续细分。本轮迁移同步了源码导入、应用装配、启动脚本和根目录 `TEST/tests/` 的测试入口。目录归位不表示尚未接入的调度、隐私或产品能力已完成，具体边界见文末。
 
@@ -38,7 +40,7 @@ agentOS/
 │  │  ├─ mission/                        [core] 工程管理器：会话工程、顶层任务与生命周期
 │  │  ├─ planner/                        [core] 规划器：任务分解、ACG 规划、编译与修订提案
 │  │  ├─ resource/                       [core] 资源器：画像、健康、快照、资源绑定与容量租约
-│  │  ├─ scheduler/                      [core] 调度器：中枢，划分当前最大可执行子图
+│  │  ├─ scheduler/                      [core] 调度器：判断前驱依赖与分支汇合，选出就绪步骤
 │  │  ├─ executor/                       [core] 执行器：RuntimeGraph 确定性推进与结果提交
 │  │  ├─ communicator/                   [core] 通信器：受控低熵信息流、消息契约与血缘
 │  │  ├─ memory/                         [core] 记忆器：唯一记忆读写入口、抽取策略与召回
@@ -80,7 +82,7 @@ agentOS/
 │  └─ support/                           历史兼容与通用技术配套；不新增业务权威
 │     ├─ packs/                          Pack Manifest 发现与注册基础设施
 │     ├─ skills/                         BaseSkill、NoOpSkill 与注册表基础设施
-│     ├─ stores/                         历史 WorkflowStore 实现；与 storage 的 schema 隔离
+│     ├─ stores/                         WorkflowStore、图交接与执行许可等持久化实现
 │     ├─ async_tasks.py                  异步任务技术辅助
 │     ├─ run_locks.py                    共享运行锁的唯一实现
 │     └─ run_execution_fence.py          并发运行围栏等技术辅助
@@ -121,7 +123,7 @@ tools → 公开 ACG 合同 / planner 的只读导出门面
 
 ## 部件协作与职责边界
 
-主链路为：`mission` 建立工程与顶层任务 → `planner` 生成 ACG → `auditor` 检查候选图与授权条件 → `scheduler` 结合 `resource` 快照形成可执行批次 → `executor` 推进节点 → 结果提交并形成审计证据。`runtime` 组织这条链路；遇到人工审核、等待资源或失败时，分别协调审核、等待和 `recovery` 用例。
+主链路为：`mission` 建立工程与顶层任务 → `planner` 生成 ACG → `auditor` 检查候选图与授权条件 → `scheduler` 选出就绪步骤 → `resource` 按资源快照与容量进行绑定 → `executor` 推进节点 → 结果提交并形成审计证据。`runtime` 组织这条链路；遇到人工审核、等待资源或失败时，分别协调审核、等待和 `recovery` 用例。
 
 - **planner / scheduler / executor**：planner 决定“任务如何分解、图如何连接”；scheduler 决定“当前哪些节点可以执行”；executor 决定“按已批准图如何推进并提交结果”。“当前最大可执行子图”以依赖满足、资源容量、权限、预算和并发限制为约束，目标是扩大当前可行执行集合，不宣称已实现全局最优求解。
 - **scheduler / resource**：scheduler 已统一依赖满足判定和就绪节点选择，由 executor 委派调用；resource 维护资源事实，通过 `resource/scheduler/` 提供资源评分、绑定与容量租约。当前就绪集与资源准入分阶段执行，尚无统一求解容量、权限、预算约束的最大子图优化器。
