@@ -119,3 +119,14 @@ export function createStreamBatcher(emit, { delayMs = 16, maxChars = 4096, maxEv
     dispose() { clearTimeout(timer); pending = undefined; timer = undefined; count = 0; },
   };
 }
+
+const toolDescriptions = {
+  completed: '调用完成', failed: '调用失败', running: '调用中', approval_required: '等待确认',
+  cancelled: '已取消', interrupted: '已中断', background: '后台执行中'
+};
+
+export function toolDescription(name, status, durationMs, errorCode) {
+  const detail = status === 'completed' && typeof durationMs === 'number' ? '（' + durationMs + 'ms）'
+    : status === 'failed' && errorCode ? '：' + errorCode : '';
+  return String(name || '工具') + ' ' + (Object.hasOwn(toolDescriptions, status) ? toolDescriptions[status] : '状态未知') + detail;
+}

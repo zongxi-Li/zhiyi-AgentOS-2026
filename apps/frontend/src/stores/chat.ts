@@ -18,7 +18,7 @@ import { useWorkflowRunsStore } from '@/stores/workflowRuns'
 import { conversationApi } from '@/services/api/conversation'
 import { getConversationWorkspace, setConversationWorkspace, type ConversationWorkspaceMode } from '@/utils/conversationWorkspace'
 import { conversationBindings, mergeDraftBindings, isActiveRunStatus } from '@/features/workspace/session'
-import { applyTranscript, restoreTranscript, createStreamBatcher, mergeResponseTimings, workingContext, contextUsage, type ContextUsage, type WorkingContext, type TranscriptBlock, type ResponseTimings } from '../../../backend/src/shared/chat-stream/index.mjs'
+import { toolDescription, applyTranscript, restoreTranscript, createStreamBatcher, mergeResponseTimings, workingContext, contextUsage, type ContextUsage, type WorkingContext, type TranscriptBlock, type ResponseTimings } from '../../../backend/src/shared/chat-stream/index.mjs'
 
 export interface TerminalExecution {
   command: string
@@ -717,11 +717,7 @@ export const useChatStore = defineStore('chat', () => {
         const callId = String(payload.callId || approval?.toolCallId || toolName)
         const stage = `tool:${toolName}:${callId}`
         const duration = typeof payload.durationMs === 'number' ? payload.durationMs : undefined
-        const description = status === 'completed'
-          ? `${toolName} 调用完成${duration === undefined ? '' : `（${duration}ms）`}`
-          : status === 'failed'
-            ? `${toolName} 调用失败：${payload.errorCode || 'TOOL_FAILED'}`
-            : `${toolName} 调用中`
+        const description = toolDescription(toolName, status, duration, payload.errorCode)
         const summaries = message.executionSummary || []
         const index = summaries.findIndex(item => item.stage === stage)
         const existing = index >= 0 ? summaries[index] : undefined
@@ -978,7 +974,7 @@ export const useChatStore = defineStore('chat', () => {
           break
         case 'error':
           message.executionSummary = message.executionSummary?.map(item => ['running', 'approval_required'].includes(item.status)
-            ? {...item, status: 'interrupted', ...(item.approval?.status === 'pending'
+            ? {...item, status: 'interrupted', description: toolDescription(item.stage.split(':')[1], 'interrupted'), ...(item.approval?.status === 'pending'
               ? {approval: {...item.approval, status: 'expired'}} : {})} : item)
           failStream(chatStreamErrorMessage(data.code, data.message),
             data.code === 'CHAT_CANCELLED' || data.status === 'cancelled' ? 'cancelled' : 'error')

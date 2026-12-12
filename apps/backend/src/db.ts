@@ -84,8 +84,36 @@ const metadataKeys = new Set(['confidence', 'tokens_used', 'totalTokens', 'effec
   'cached_tokens', 'cacheUsageAvailable', 'protocolSession', 'last_input_tokens', 'last_output_tokens',
   'contextWindowTokens', 'contextInputTokens', 'contextMeasurement', 'requestBodyBytes', 'responseTimings', 'contextFixedTokens', 'contextTokenMethod',
   'workingContext', 'contextUsage', 'projectionVersion', 'archivedItems', 'providerRequest', 'attemptId', 'turn', 'retryAttempt']);
+// Text and reasoning already live in message columns/metadata. Only store positions
+// for verified matches. Older snapshots with inline text remain readable.
+export function compactMessageMetadata(content: string, metadata: Record<string, unknown>) {
+  if (!Array.isArray(metadata.transcript)) return metadata;
+  const sources = {text: content, reasoning: typeof metadata.reasoningContent === 'string' ? metadata.reasoningContent : ''};
+  const offsets = {text: 0, reasoning: 0};
+  const transcript = metadata.transcript.map(block => {
+    if (!block || typeof block.text !== 'string' || !['text', 'reasoning'].includes(block.kind)) return block;
+    const kind = block.kind as keyof typeof sources;
+    const start = offsets[kind];
+    if (!sources[kind].startsWith(block.text, start)) return block;
+    const {text, ...rest} = block;
+    offsets[kind] += text.length;
+    return {...rest, textRange: [start, offsets[kind]]};
+  });
+  return {...metadata, transcript};
+}
+
 export function messageWire(row: MessageRow) {
   const metadata = row.metadata === null ? null : Object.fromEntries(Object.entries(row.metadata).filter(([key]) => metadataKeys.has(key)));
+  if (metadata && Array.isArray(metadata.transcript)) {
+    metadata.transcript = metadata.transcript.map(block => {
+      if (!Array.isArray(block?.textRange) || typeof block.text === 'string') return block;
+      const {textRange: [start, end], ...rest} = block;
+      const source = block.kind === 'text' ? row.content : block.kind === 'reasoning' ? metadata.reasoningContent : null;
+      if (typeof source !== 'string' || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)
+        || start < 0 || end < start || end > source.length) return rest;
+      return {...rest, text: source.slice(start, end)};
+    });
+  }
   return { id: row.id, conversationId: row.conversation_id, role: row.role, content: row.content,
     messageType: row.message_type, fileUrl: row.file_url, metadata, createdAt: row.created_at };
 }
@@ -101,7 +129,7 @@ export async function saveMessage(db: Connection, conversationId: string, actorI
   // deleted conversation or insert a message into somebody else's history.
   const row = await one<MessageRow>(db, `INSERT INTO messages (conversation_id,role,content,message_type,file_url,metadata)
     SELECT id,$3,$4,$5,$6,$7::jsonb FROM conversations WHERE id=$1 AND user_id=$2 RETURNING *`,
-  [conversationId, actorId, role, content, fileUrl ? 'IMAGE' : 'TEXT', fileUrl, metadata ? JSON.stringify(metadata) : null]);
+  [conversationId, actorId, role, content, fileUrl ? 'IMAGE' : 'TEXT', fileUrl, metadata ? JSON.stringify(compactMessageMetadata(content, metadata)) : null]);
   await db.query('UPDATE conversations SET updated_at=CURRENT_TIMESTAMP WHERE id=$1 AND user_id=$2', [conversationId, actorId]);
   return row;
 }

@@ -182,3 +182,22 @@ describe('shared chat projection', () => {
     expect(blocks.at(-1)?.state).toBe('completed');
   });
 });
+
+it.each(['cancelled','approval_required','interrupted'])('does not label %s tools as completed', status => {
+  const capture = new StreamCapture();
+  capture.apply({event: 'done', data: {status: 'completed', toolExecutions: [{callId:'1', toolName:'work', status}]}});
+  const item = (capture.metadata().executionSummary as any[])[1];
+  expect(item.status).toBe(status);
+  expect(item.description).not.toContain('完成');
+});
+
+it('stores interleaved text once and restores old and new snapshots', async () => {
+  const {compactMessageMetadata, messageWire} = await import('../src/db.js');
+  const transcript = [{kind:'text', text:'第一段😀'}, {kind:'tool', callId:'1'}, {kind:'text', text:'后续'}];
+  const content = '第一段😀后续';
+  const compact = compactMessageMetadata(content, {transcript});
+  expect(JSON.stringify(compact)).not.toContain('第一段');
+  for (const metadata of [compact, {transcript}]) {
+    expect(messageWire({content, metadata} as any).metadata?.transcript).toEqual(transcript);
+  }
+});

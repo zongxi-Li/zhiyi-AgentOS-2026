@@ -68,3 +68,5 @@ export function createStreamBatcher<T extends StreamEvent>(emit: (event: T) => v
   options?: { delayMs?: number; maxChars?: number; maxEvents?: number }): {
   accept(event: T): void; flush(): void; dispose(): void;
 };
+
+export function toolDescription(name: unknown, status: unknown, durationMs?: unknown, errorCode?: unknown): string;

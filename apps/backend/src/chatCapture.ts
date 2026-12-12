@@ -1,4 +1,4 @@
-import { applyTranscript, mergeResponseTimings, workingContext, contextUsage, type TranscriptBlock, type StreamEvent, type ResponseTimings } from './shared/chat-stream/index.mjs';
+import { toolDescription, applyTranscript, mergeResponseTimings, workingContext, contextUsage, type TranscriptBlock, type StreamEvent, type ResponseTimings } from './shared/chat-stream/index.mjs';
 
 export class StreamCapture {
   content = ''; reasoning = ''; completed = false; cancelled = false;
@@ -165,7 +165,7 @@ export class StreamCapture {
     const summary: Record<string, unknown>[] = [{ stage: 'chat_stream', status,
       description: this.completed ? '回复已完成' : this.failure ?? '回复连接中断，请重试' }];
     for (const item of tools) summary.push({ stage: `tool:${item.toolName ?? 'unknown'}:${item.callId ?? item.toolName}`,
-      status: item.status ?? 'completed', description: `${item.toolName ?? '工具'} 调用${item.status === 'failed' ? '失败' : item.status === 'running' ? '仍在执行' : '完成'}`,
+      status: item.status ?? 'completed', description: toolDescription(item.toolName, item.status ?? 'completed', item.durationMs, item.errorCode),
       ...(item.durationMs !== undefined ? { durationMs: item.durationMs } : {}),
       ...(item.approval ? { approval: item.approval } : {}),
       ...(item.terminal ? { terminal: item.terminal } : {}), ...(item.activity ? { activity: item.activity } : {}) });

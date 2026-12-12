@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { EventEmitter, once } from 'node:events';
 import { createStreamBatcher, type StreamEvent } from './shared/chat-stream/index.mjs';
 import { StreamCapture } from './chatCapture.js';
-import { one, messageWire, HttpError, type Database, type MessageRow } from './db.js';
+import { compactMessageMetadata, one, messageWire, HttpError, type Database, type MessageRow } from './db.js';
 import type { PreparedChat, ChatConfig } from './chat.js';
 import type { LocalIdentity } from './identity.js';
 import type { PythonGateway } from './gateway.js';
@@ -103,7 +103,7 @@ export class ChatExecutions {
   private async persist(active: Active, finished = false) {
     const result = await this.db.query(`UPDATE messages SET content=$3,metadata=metadata||$4::jsonb
       WHERE id=$1 AND conversation_id IN (SELECT id FROM conversations WHERE user_id=$2)`,
-    [active.prepared.assistantId, active.prepared.actorId, active.capture.content, JSON.stringify(this.metadata(active, finished))]);
+    [active.prepared.assistantId, active.prepared.actorId, active.capture.content, JSON.stringify(compactMessageMetadata(active.capture.content, this.metadata(active, finished)))]);
     if (!result.rowCount) throw new HttpError(404, 'CHAT_EXECUTION_REMOVED');
     active.lastPersist = Date.now();
   }
