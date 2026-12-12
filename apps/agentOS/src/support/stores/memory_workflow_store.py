@@ -726,15 +726,20 @@ class MemoryWorkflowStore(WorkflowStore, MissionSemanticStore):
         runs.sort(key=lambda run: (run.updated_at, run.run_id))
         return paginate_items(runs, page=page, page_size=page_size)
 
-    def list_non_terminal_runs(self, *, limit: int = 200) -> tuple[RuntimeRunRecord, ...]:
-        """返回最新优先的未终态运行深复制，数量下限为 1，复杂度 ``O(R log R)``。"""
-        runs = [
-            run.model_copy(deep=True)
-            for run in self._runs.values()
-            if run.status not in TERMINAL_RUN_STATUSES
-        ]
-        runs.sort(key=lambda run: (run.updated_at, run.run_id), reverse=True)
-        return tuple(runs[: max(1, limit)])
+    def iter_restart_runs(self, *, batch_size: int, planning: bool = False):
+        def eligible(run):
+            if planning:
+                return (run.status in (WorkflowStatus.FAILED, WorkflowStatus.WAITING_REVIEW)
+                        and isinstance(run.execution_state.get("planningLoop"), dict))
+            return run.status not in TERMINAL_RUN_STATUSES
+
+        ids = sorted((key for key, run in self._runs.items() if eligible(run)),
+                     key=lambda key: (self._runs[key].updated_at, key), reverse=not planning)
+        # Copy one current Run at a time, independent of batch size.
+        for key in ids:
+            run = self._runs.get(key)
+            if run is not None and eligible(run):
+                yield run.model_copy(deep=True)
 
     def list_all_run_summaries(self, *, offset: int = 0, limit: int = 200) -> tuple[RuntimeRunListSummary, ...]:
         runs = sorted(self._runs.values(), key=lambda run: (run.updated_at, run.run_id))
@@ -751,17 +756,6 @@ class MemoryWorkflowStore(WorkflowStore, MissionSemanticStore):
         )
         start = max(0, offset)
         return tuple(runs[start:start + max(1, limit)])
-
-    def list_planning_recovery_candidates(self, *, limit: int = 200) -> tuple[RuntimeRunRecord, ...]:
-        """与 SQLite 实现同集：仅 failed/waiting_review 且带 planningLoop 的运行。"""
-        candidates = [
-            run.model_copy(deep=True)
-            for run in self._runs.values()
-            if run.status in (WorkflowStatus.FAILED, WorkflowStatus.WAITING_REVIEW)
-            and isinstance(run.execution_state.get("planningLoop"), dict)
-        ]
-        candidates.sort(key=lambda run: (run.updated_at, run.run_id))
-        return tuple(candidates[: max(1, limit)])
 
     def find_run_by_idempotency_key(self, idempotency_key: str) -> RuntimeRunRecord | None:
         """按幂等键返回创建时间最新的运行深复制；无匹配时返回 ``None``。"""

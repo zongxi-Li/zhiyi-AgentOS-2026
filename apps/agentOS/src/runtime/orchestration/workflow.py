@@ -2235,7 +2235,7 @@ class RuntimeApplication(CollaboratorAccess):
         # Only failed/waiting_review Runs with a planningLoop can be replayed; the
         # store filters before deserializing so startup never parses the whole
         # Run table payload (heavy historical rows reach multiple MB each).
-        for run in self.workflow_store.list_planning_recovery_candidates(limit=limit):
+        for run in self.workflow_store.iter_restart_runs(batch_size=limit, planning=True):
             raw = run.execution_state.get("planningLoop")
             if not isinstance(raw, dict):
                 continue

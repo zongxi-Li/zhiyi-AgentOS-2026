@@ -201,7 +201,7 @@ def _review_coordinator(monkeypatch, tmp_path, run, command, resume):
 
     runtime = SimpleNamespace(
         workflow_store=SimpleNamespace(db_path=tmp_path / "workflow.sqlite",
-            get_run=lambda _: state["run"], list_non_terminal_runs=lambda **_: (state["run"],)),
+            get_run=lambda _: state["run"], iter_restart_runs=lambda **_: (state["run"],)),
         execution_dispatch_store=SimpleNamespace(get=lambda _: state["command"], commands=lambda: [state["command"]]),
         workspace_review_continuation=SimpleNamespace(resume=resume), close_orphaned_runs=close_orphans,
         run_lock_manager=SimpleNamespace(lock_for=lambda _: nullcontext()), fail_run_safely=fail,

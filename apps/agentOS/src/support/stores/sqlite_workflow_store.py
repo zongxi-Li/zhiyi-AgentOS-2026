@@ -977,32 +977,32 @@ class SQLiteWorkflowStore(WorkflowStore, MissionSemanticStore):
         return WorkflowStorePage(items=tuple(RuntimeRunRecord.model_validate_json(row["payload"]) for row in rows),
             total=total, page=safe_page, page_size=safe_size)
 
-    def list_non_terminal_runs(self, *, limit: int = 200) -> tuple[RuntimeRunRecord, ...]:
-        """返回最新优先的未终态运行；数量下限为 1。
-
-        过滤走 ``status`` 摘要列：payload 在行的中段，``json_extract`` 会让恢复
-        扫描解析全表大对象（历史库近百 MB 级单行）；摘要列由 schema 打开时的
-        回填与 ``save_run`` 同步维护，语义等价且不触碰 payload 溢出页。
-        """
-        safe_limit = max(1, limit)
-        rows = self._fetch_all(
-            """
-            SELECT payload FROM runs
-            WHERE status NOT IN (?, ?, ?, ?)
-            ORDER BY updated_at DESC
-            LIMIT ?
-            """,
-            (
-                WorkflowStatus.COMPLETED.value,
-                WorkflowStatus.FAILED.value,
-                WorkflowStatus.CANCELLED.value,
-                WorkflowStatus.SUPERSEDED.value,
-                safe_limit,
-            ),
-        )
-        return tuple(
-            RuntimeRunRecord.model_validate(json.loads(row["payload"])) for row in rows
-        )
+    def iter_restart_runs(self, *, batch_size: int, planning: bool = False):
+        # The snapshot contains only IDs. Never hold a SQLite reader open across
+        # recovery writes or parse historical payloads outside eligible statuses.
+        if planning:
+            where = """status IN (?, ?)
+                AND json_extract(payload, '$.executionState.planningLoop') IS NOT NULL"""
+            params = (WorkflowStatus.FAILED.value, WorkflowStatus.WAITING_REVIEW.value)
+            order = "updated_at, run_id"
+        else:
+            where = "status NOT IN (?, ?, ?, ?)"
+            params = (WorkflowStatus.COMPLETED.value, WorkflowStatus.FAILED.value,
+                      WorkflowStatus.CANCELLED.value, WorkflowStatus.SUPERSEDED.value)
+            order = "updated_at DESC, run_id DESC"
+        ids = [row["run_id"] for row in self._fetch_all(
+            f"SELECT run_id FROM runs WHERE {where} ORDER BY {order}", params)]
+        size = min(500, max(1, batch_size))
+        for start in range(0, len(ids), size):
+            batch = ids[start:start + size]
+            placeholders = ",".join("?" for _ in batch)
+            rows = self._fetch_all(
+                f"SELECT run_id, payload FROM runs WHERE run_id IN ({placeholders}) AND {where}",
+                (*batch, *params))
+            payloads = {row["run_id"]: row["payload"] for row in rows}
+            for run_id in batch:
+                if run_id in payloads:
+                    yield RuntimeRunRecord.model_validate_json(payloads[run_id])
 
     def list_all_run_summaries(self, *, offset: int = 0, limit: int = 200) -> tuple[RuntimeRunListSummary, ...]:
         rows = self._fetch_all(
@@ -1020,33 +1020,6 @@ class SQLiteWorkflowStore(WorkflowStore, MissionSemanticStore):
             (max(1, limit), max(0, offset)),
         )
         return tuple(RuntimeRunRecord.model_validate(json.loads(row["payload"])) for row in rows)
-
-    def list_planning_recovery_candidates(self, *, limit: int = 200) -> tuple[RuntimeRunRecord, ...]:
-        """只反序列化参与 Planner 恢复的行，避免启动扫描解析全表 payload。
-
-        恢复仅处理 ``failed``/``waiting_review`` 且 ``execution_state.planningLoop``
-        存在的运行；``status`` 先经摘要列过滤，``json_extract`` 只对已过滤子集
-        求值（payload 序列化用别名，路径为 ``$.executionState.planningLoop``）。
-        排序与 ``list_all_runs`` 一致；相比"先取最新 N 行再过滤"，被近期历史
-        挤出窗口的恢复候选不再被饿死。
-        """
-        rows = self._fetch_all(
-            """
-            SELECT payload FROM runs
-            WHERE status IN (?, ?)
-              AND json_extract(payload, '$.executionState.planningLoop') IS NOT NULL
-            ORDER BY updated_at, run_id
-            LIMIT ?
-            """,
-            (
-                WorkflowStatus.FAILED.value,
-                WorkflowStatus.WAITING_REVIEW.value,
-                max(1, limit),
-            ),
-        )
-        return tuple(
-            RuntimeRunRecord.model_validate(json.loads(row["payload"])) for row in rows
-        )
 
     def find_run_by_idempotency_key(self, idempotency_key: str) -> RuntimeRunRecord | None:
         """按幂等键返回更新时间最新的运行；无匹配时返回 ``None``。"""

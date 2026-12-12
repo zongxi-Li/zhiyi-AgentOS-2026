@@ -613,6 +613,8 @@ def test_list_planning_recovery_candidates_returns_only_replayable_runs(
     for run in (completed, failed, running, failed_without_loop, waiting):
         store.save_run(run)
 
+    assert [run.run_id for run in store.iter_restart_runs(batch_size=1, planning=True)] == [
+        "run_recovery_failed", "run_recovery_waiting"]
     candidates = store.list_planning_recovery_candidates()
     assert [run.run_id for run in candidates] == ["run_recovery_failed", "run_recovery_waiting"]
     # 返回的是可变深复制：调用方改动不得污染存储内对象。

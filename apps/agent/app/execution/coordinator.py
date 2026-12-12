@@ -230,7 +230,7 @@ class RunExecutionCoordinator:
             except Exception:
                 logger.exception("identity outbox startup reconciliation crashed")
         store = getattr(self.runtime, "workflow_store", None)
-        for run in store.list_non_terminal_runs(limit=orphan_limit) if store is not None else ():
+        for run in store.iter_restart_runs(batch_size=orphan_limit) if store is not None else ():
             if "graphActivation" in getattr(run, "execution_state", {}):
                 continue  # Permit without an accepted Dispatch is never startup work.
             if run.status.value == "retrying" and (run.execution_state.get("planningLoop") or {}).get("restartPending"):

@@ -3053,3 +3053,19 @@ async def test_workspace_pins_run_across_read_preview_and_save(tmp_path):
             assert all(root == "A" for root, _ in calls)
     finally:
         runtime.identity_lifecycle.lifecycle_service.close()
+
+
+async def test_startup_scans_beyond_first_batch(tmp_path):
+    runtime = _runtime(tmp_path)
+    mission = runtime.create_mission("restart")
+    for _ in range(3):
+        _, run = runtime.prepare_run(mission.mission_id, workflow_id="api-workflow")
+        run.execution_state.pop("planningLoop", None)
+        run.status = WorkflowStatus.RUNNING
+        runtime.workflow_store.save_run(run)
+    coordinator = RunExecutionCoordinator(runtime)
+    try:
+        assert len(await coordinator.startup(orphan_limit=2)) == 3
+        assert not runtime.workflow_store.list_non_terminal_runs()
+    finally:
+        await coordinator.shutdown()

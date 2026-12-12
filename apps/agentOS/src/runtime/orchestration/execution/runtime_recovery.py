@@ -270,7 +270,7 @@ class RuntimeRecoveryCoordinator(CollaboratorAccess):
 
         closed: list[str] = []
         self._recover_terminal_native_tasks(limit=limit)
-        for run in self.workflow_store.list_non_terminal_runs(limit=limit):
+        for run in self.workflow_store.iter_restart_runs(batch_size=limit):
             if "graphActivation" in run.execution_state:
                 # A durable pause is an intentional handoff boundary, not an
                 # orphan executor or a v1 planning round to restart. Validate

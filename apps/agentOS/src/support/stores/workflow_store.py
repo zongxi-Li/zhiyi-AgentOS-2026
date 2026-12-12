@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from itertools import islice
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Generic, Sequence, TypeVar
@@ -423,9 +425,15 @@ class WorkflowStore(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def list_non_terminal_runs(self, *, limit: int = 200) -> tuple[RuntimeRunRecord, ...]:
-        """返回数量受限、最新优先的未完成运行快照；实现不得返回终态运行。"""
+    def iter_restart_runs(self, *, batch_size: int, planning: bool = False) -> Iterator[RuntimeRunRecord]:
+        """Snapshot eligible IDs before recovery writes change membership or ordering."""
         raise NotImplementedError
+
+    def list_non_terminal_runs(self, *, limit: int = 200) -> tuple[RuntimeRunRecord, ...]:
+        return tuple(islice(self.iter_restart_runs(batch_size=limit), max(1, limit)))
+
+    def list_planning_recovery_candidates(self, *, limit: int = 200) -> tuple[RuntimeRunRecord, ...]:
+        return tuple(islice(self.iter_restart_runs(batch_size=limit, planning=True), max(1, limit)))
 
     @abstractmethod
     def list_all_run_summaries(self, *, offset: int = 0, limit: int = 200) -> tuple[RuntimeRunListSummary, ...]:
@@ -435,16 +443,6 @@ class WorkflowStore(ABC):
     @abstractmethod
     def list_all_runs(self, *, offset: int = 0, limit: int = 200) -> tuple[RuntimeRunRecord, ...]:
         """Return an unscoped page for reconciliation, including terminal runs."""
-        raise NotImplementedError
-
-    @abstractmethod
-    def list_planning_recovery_candidates(self, *, limit: int = 200) -> tuple[RuntimeRunRecord, ...]:
-        """Return recoverable Planner-loop Runs without loading the whole table.
-
-        Only ``failed``/``waiting_review`` Runs whose ``execution_state`` carries a
-        ``planningLoop`` mapping participate in restart recovery; implementations
-        must filter before deserializing Run payloads.
-        """
         raise NotImplementedError
 
     @abstractmethod
