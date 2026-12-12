@@ -1,5 +1,9 @@
 # 通信器
 
+[部件索引](../README.md) · [内核分层](../../README.md)
+
+先读 [CommunicationBroker](broker.py) 的上下文装配，再看 [CommunicatorService](service.py) 的生产与消费记录。下游字段缺失时对照 [嵌套读取测试](../../../../../TEST/tests/components/communicator/test_nested_reads.py)。
+
 通信器按已编译的 ACG 依赖与字段许可，将上游产物交给下游 Agent，并记录生产、消费和交互来源。它不决定业务步骤是否验收通过，也不创建图修订或重新调度 Agent。
 
 ## 一条正文路径

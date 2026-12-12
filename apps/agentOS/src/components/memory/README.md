@@ -1,11 +1,15 @@
 # 记忆器架构与实现
 
+[部件索引](../README.md) · [内核分层](../../README.md)
+
+从 [MemoryService](service.py) 的 `recall_for_step` 和 `remember_step_output` 跟踪一次读写。重放时对照 [执行器输入](../executor/memory_input.py) 与 [回归测试](../../../../../TEST/tests/components/executor/test_memory_input_replay.py)。
+
 本目录实现 AgentOS 的记忆读写、检索和运行期工作记忆投影。对外统一通过
 `MemoryService` 访问记录；记忆合同定义在 `contracts.memory`，执行器负责决定
 何时读取、何时提交写入。存储层不负责策略或权限判断，调用链应保持为：
 
 ```text
-WorkflowRuntime
+ExecutionRuntime
   └─ SQLiteMemoryStore（运行时持久化；可注入其它 store）
        └─ MemoryService（准入、检索、预算、引用校验）
             ├─ admission / retrieval / algorithms
@@ -69,7 +73,7 @@ WorkflowRuntime
 
 ## 持久化、边界与当前限制
 
-- `WorkflowRuntime` 默认使用 `SQLiteMemoryStore`，数据库路径由 `AGENTOS_EXECUTION_MEMORY_DB` 指定，默认 `data/execution_memory.sqlite3`；运行/部署方负责管理该文件和生命周期。独立创建的 `MemoryService()` 默认使用易失的 `MemoryStore`。
+- `ExecutionRuntime` 默认使用 `SQLiteMemoryStore`，数据库路径由 `AGENTOS_EXECUTION_MEMORY_DB` 指定，默认 `data/execution_memory.sqlite3`；运行/部署方负责管理该文件和生命周期。独立创建的 `MemoryService()` 默认使用易失的 `MemoryStore`。
 - SQLite 表以 `memory_id` 为主键保存合同 JSON；`put` 是覆盖写入并逐条提交。store 不执行策略、scope、过期和检索排序，这些必须经 `MemoryService`。
 - 当前 SQLite 适配器没有向量索引、全文索引、加密配置或显式事务批次；`close()` 负责关闭连接。默认进程内 store 与内存向量索引也没有并发锁。多进程/并发一致性需由替换的存储适配器提供。
 - 检索的 scope 是数据隔离过滤，不等同于完整授权系统。新增外部检索器或存储时必须保持 `MemoryService` 为唯一读写入口，并执行准入过滤；向量适配器若需保证本 scope 的召回完整性，还须提供候选集过滤能力。

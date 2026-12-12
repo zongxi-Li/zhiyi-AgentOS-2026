@@ -1,62 +1,8 @@
-> 前半部分保留 2026-11-15 的现状分析，含迁移前文件路径；最新实现和能力边界见文末“2026-11-18 实施结果”。当前进化器和 SAFE 都位于 `src/components/`，核心测试位于仓库根 `TEST/tests/`。
+# 进化器 · evolution
 
-目前实现的是**基于历史轨迹的受控策略演化**；自动调整图节点、边和拓扑的能力仍是 TODO。
+[部件索引](../README.md) · [内核分层](../../README.md)
 
-**当前逻辑**
-
-```mermaid
-flowchart LR
-    A[已完成 Run] -->|显式请求| B[提取执行轨迹]
-    B --> C[规则评分]
-    C --> D[生成待审核提案]
-    D --> E[人工审核]
-    E --> F[CAS 创建新策略版本]
-    F --> G[后续 General Run 冻结并采用]
-```
-
-具体过程：
-
-1. 从已完成的 Run 提取步骤、调度、记忆、输出、溯源和 checkpoint 引用，形成 `Trajectory`。
-2. 规则评分：成功分根据完成状态判断；效率分根据错误步骤比例计算；新颖度固定为 **0**。
-3. 当前真实运行路径固定提出：**将记忆 token 预算设为 768**，尚未根据评分自动寻找优化方案。服务默认要求 3 条轨迹，应用装配实际配置为 1 条。
-4. 审核时校验基础版本、评分摘要及持久化提案一致性，再创建新版本。新 General Run 采用策略快照；回滚通过创建新版本恢复旧策略。
-
-主要部件如下：
-
-| 部件 | 当前职责与状态 |
-|---|---|
-| [contracts/evolution.py](/E:/Project/Kinlin_AI/apps/agentOS/src/contracts/evolution.py) | 定义轨迹、评分、策略变更、提案和版本合同 |
-| [EvolutionService](/E:/Project/Kinlin_AI/apps/agentOS/src/components/evolution/service.py) | 已实现轨迹投影、评分、提案、审核和回滚 |
-| [EvolutionStore](/E:/Project/Kinlin_AI/apps/agentOS/src/components/evolution/store.py) | 内存／SQLite 存储，保存证据、提案及策略版本，支持 CAS |
-| [WorkflowRuntime](/E:/Project/Kinlin_AI/apps/agentOS/src/runtime/workflow_runtime.py:2346) | 提供运行入口；新任务读取策略，实际消费记忆预算配置 |
-| [演化 API](/E:/Project/Kinlin_AI/apps/agent/app/api/agentos_v2.py:3686) | 查询版本、创建提案、审核及回滚 |
-| [GraphEvolutionService](/E:/Project/Kinlin_AI/apps/agentOS/src/components/evolution/graph_service.py) | 图变更提案、校验、应用三个方法均未实现 |
-| [SkillEvolutionService](/E:/Project/Kinlin_AI/apps/agentOS/src/components/evolution/skill_service.py) | 技能抽象、生命周期治理及选择均未实现 |
-
-合同虽然列出了预算、技能偏好、能力路由、插入注册验证器四种变更，**目前明确接入运行时并产生效果的是记忆预算调整**。
-
-**按照 SAFE 的逻辑梳理**
-
-这里参照 [SAFE 的分层与依赖规则](/E:/Project/Kinlin_AI/apps/agentOS/src/safe/README.md:203)，建议将演化模块整理为以下职责；这是目标结构：
-
-| 层 | 演化模块应承担的职责 |
-|---|---|
-| `contracts` | 统一轨迹、评估、策略提案、图提案、版本、审核回执及错误合同 |
-| `domain` | 纯规则：评分、证据门槛、变更白名单、拓扑约束、提案状态机 |
-| `ports` | 定义轨迹仓库、版本仓库、候选生成器、离线评测器和图版本发布接口 |
-| `application` | 编排“收集证据 → 评估 → 提案 → 验证 → 审核 → 发布／回滚” |
-| `infrastructure` | 实现 SQLite、模型调用、聚类、离线回放及审计存储 |
-| `integration` | 将 AgentOS Run 转成轨迹，把批准结果交给正式策略／图版本入口 |
-| `interfaces`／`bootstrap` | API 薄封装；显式装配存储、算法与权限依赖 |
-| 公开门面 | 提供稳定的评估、提案、审核、发布入口 |
-
-目前最需要收敛的三点：
-
-- **拆开依赖**：`EvolutionService` 同时处理 Run 投影、领域规则和流程编排，还直接引用具体内存存储。按 SAFE，应分别放入 integration、domain、application，由 bootstrap 注入实现。
-- **补齐发布事务**：策略版本创建与提案标记为已批准，目前是两次提交，应合并为原子事务，并提供可重放的发布回执。
-- **逐步开放图演化**：先实现离线候选生成与基线对照评测，再校验拓扑、能力和预算，最后经审核发布新图版本。运行时图修订继续走现有正式修订入口。
-
-实施顺序可以沿用 SAFE 的方式：**先冻结合同和边界 → 整理现有策略闭环 → 补离线评测 → 接图版本发布 → 验证后开放更多变更类型**。
+从 [EvolutionService](service.py) 开始读运行轨迹投影与候选提案。策略发布和离线图演化有不同的验收条件。检查具体接入情况时对照 [装配代码](../../runtime/composition/evolution.py) 和 [发布测试](../../../../../TEST/tests/components/evolution/test_publication.py)。
 
 ## 2026-11-18 实施结果
 
@@ -134,3 +80,66 @@ finally:
 ```
 
 测试与故障注入记录见 [实施报告](../../../../../docs/superpowers/reports/2026-11-18-evolution-safe-layers.md)。
+
+<details>
+<summary>2026-11-15 迁移前设计与当时的限制（历史记录）</summary>
+
+目前实现的是**基于历史轨迹的受控策略演化**；自动调整图节点、边和拓扑的能力仍是 TODO。
+
+**当前逻辑**
+
+```mermaid
+flowchart LR
+    A[已完成 Run] -->|显式请求| B[提取执行轨迹]
+    B --> C[规则评分]
+    C --> D[生成待审核提案]
+    D --> E[人工审核]
+    E --> F[CAS 创建新策略版本]
+    F --> G[后续 General Run 冻结并采用]
+```
+
+具体过程：
+
+1. 从已完成的 Run 提取步骤、调度、记忆、输出、溯源和 checkpoint 引用，形成 `Trajectory`。
+2. 规则评分：成功分根据完成状态判断；效率分根据错误步骤比例计算；新颖度固定为 **0**。
+3. 当前真实运行路径固定提出：**将记忆 token 预算设为 768**，尚未根据评分自动寻找优化方案。服务默认要求 3 条轨迹，应用装配实际配置为 1 条。
+4. 审核时校验基础版本、评分摘要及持久化提案一致性，再创建新版本。新 General Run 采用策略快照；回滚通过创建新版本恢复旧策略。
+
+主要部件如下：
+
+| 部件 | 当前职责与状态 |
+|---|---|
+| [contracts/evolution.py](../../contracts/evolution.py) | 定义轨迹、评分、策略变更、提案和版本合同 |
+| [EvolutionService](service.py) | 已实现轨迹投影、评分、提案、审核和回滚 |
+| [EvolutionStore](store.py) | 内存／SQLite 存储，保存证据、提案及策略版本，支持 CAS |
+| [ExecutionRuntime 门面](../../runtime/workflow_runtime.py) | 提供运行入口；新任务读取策略，实际消费记忆预算配置 |
+| [演化 API](../../../../agent/app/api/agentos_v2.py) | 查询版本、创建提案、审核及回滚 |
+| [GraphEvolutionService](graph_service.py) | 图变更提案、校验、应用三个方法均未实现 |
+| [SkillEvolutionService](skill_service.py) | 技能抽象、生命周期治理及选择均未实现 |
+
+合同虽然列出了预算、技能偏好、能力路由、插入注册验证器四种变更，**目前明确接入运行时并产生效果的是记忆预算调整**。
+
+**按照 SAFE 的逻辑梳理**
+
+这里参照 [SAFE 的分层与依赖规则](../safe/README.md)，建议将演化模块整理为以下职责；这是目标结构：
+
+| 层 | 演化模块应承担的职责 |
+|---|---|
+| `contracts` | 统一轨迹、评估、策略提案、图提案、版本、审核回执及错误合同 |
+| `domain` | 纯规则：评分、证据门槛、变更白名单、拓扑约束、提案状态机 |
+| `ports` | 定义轨迹仓库、版本仓库、候选生成器、离线评测器和图版本发布接口 |
+| `application` | 编排“收集证据 → 评估 → 提案 → 验证 → 审核 → 发布／回滚” |
+| `infrastructure` | 实现 SQLite、模型调用、聚类、离线回放及审计存储 |
+| `integration` | 将 AgentOS Run 转成轨迹，把批准结果交给正式策略／图版本入口 |
+| `interfaces`／`bootstrap` | API 薄封装；显式装配存储、算法与权限依赖 |
+| 公开门面 | 提供稳定的评估、提案、审核、发布入口 |
+
+目前最需要收敛的三点：
+
+- **拆开依赖**：`EvolutionService` 同时处理 Run 投影、领域规则和流程编排，还直接引用具体内存存储。按 SAFE，应分别放入 integration、domain、application，由 bootstrap 注入实现。
+- **补齐发布事务**：策略版本创建与提案标记为已批准，目前是两次提交，应合并为原子事务，并提供可重放的发布回执。
+- **逐步开放图演化**：先实现离线候选生成与基线对照评测，再校验拓扑、能力和预算，最后经审核发布新图版本。运行时图修订继续走现有正式修订入口。
+
+实施顺序可以沿用 SAFE 的方式：**先冻结合同和边界 → 整理现有策略闭环 → 补离线评测 → 接图版本发布 → 验证后开放更多变更类型**。
+
+</details>

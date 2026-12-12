@@ -1,6 +1,10 @@
 # Resource Plane
 
-资源器把执行需求转换为一个可审计、已确认容量的资源绑定。它维护 Node、Runtime、模型端点、健康、凭据与观测事实；调度器负责资格判断、端边云放置、租约申请和绑定冻结；实际执行由 Runtime 与 adapter 完成。
+[部件索引](../README.md) · [内核分层](../../README.md)
+
+从 [ResourceBinder.wait_ready](scheduler/binder.py) 追踪候选筛选、租约和绑定释放。只需检查步骤依赖时看[图调度器](../scheduler/README.md)。验证见 [绑定测试](../../../../../TEST/tests/components/scheduler/test_binder.py)。
+
+资源器把执行需求转换为一个可审计、已确认容量的资源绑定。它维护 Node、Runtime、模型端点、健康、凭据与观测事实；本部件的 `scheduler/` 负责资源资格判断、端边云放置、租约申请和绑定冻结；实际执行由 Runtime 与 adapter 完成。
 
 ## 目录结构
 

@@ -1,5 +1,9 @@
 # Safe 模块
 
+[部件索引](../README.md) · [内核分层](../../README.md)
+
+应用接入见 [agent_app](integration/agent_app.py)，独立运行见 [bootstrap](bootstrap/)。[ModelPartitionService](integration/model_partition.py) 的分区计划校验和实际执行是两个入口，执行会报告 `MODEL_PARTITION_UNAVAILABLE`。验证见 [边界测试](../../../../../TEST/tests/safe/architecture/test_boundaries.py)。
+
 `apps/agentOS/src/components/safe` 是端侧/云侧模型协作部件。它承载拆分推理的合同、模型前后段执行、激活值传输、隐私策略和会话生命周期。AgentOS 和应用层通过 `components.safe` 的公开入口接入，不直接访问模型、数据库和网络实现。
 
 目录归并后统一使用 `components.safe.*`；原模型分区校验/拒绝边界位于 `integration/model_partition.py`，仍复用顶层 `contracts.model_partition`。仅迁移代码归属，不启用新的执行器或 DP 能力。功能测试位于仓库根 `TEST/tests/safe/`，评估工具位于根 `evals/safe/`。
@@ -434,4 +438,3 @@ apps/agentOS/.venv-safe/Scripts/python.exe -B -m pytest TEST/tests/safe TEST/tes
 验证覆盖严格合同、FP32字节/完整性、有限值与形状限额、裁剪、会话/后段/采样事务、终态/step/幂等、未实现能力的明确拒绝、认证 HTTP、分层依赖及独立进程轻量导入。模型测试用小型合成权重；真实预训练权重的显式评估另见 `evals/safe/exam/`。生产部署加固、持久账本和隐私质量评估仍待实施。
 
 完整实施顺序和验收命令见 [2026-11-12 拆分推理 TODO 方案](../../../../../docs/superpowers/plans/2026-11-12-split-inference-todo.md)。
-
