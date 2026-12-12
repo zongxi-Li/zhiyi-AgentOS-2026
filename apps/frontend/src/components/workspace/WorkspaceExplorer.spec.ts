@@ -45,7 +45,7 @@ describe('WorkspaceExplorer Mission workspace', () => {
     await flushPromises()
     expect(wrapper.find('.workspace-explorer__workspace-root').text()).toBe('C:/chosen-project')
     expect(wrapper.text()).not.toContain('C:/Users/LZX/Desktop')
-    expect(agentosApi.listWorkspaceFiles).toHaveBeenCalledWith('mission_1', '.', { signal: expect.any(AbortSignal) })
+    expect(agentosApi.listWorkspaceFiles).toHaveBeenCalledWith('mission_1', '.', { signal: expect.any(AbortSignal), runId: 'run_2' })
     wrapper.unmount()
   })
 

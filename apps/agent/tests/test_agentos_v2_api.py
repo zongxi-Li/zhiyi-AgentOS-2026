@@ -2999,3 +2999,57 @@ async def test_workspace_file_read_falls_back_to_binary_preview(tmp_path, monkey
             assert legacy.status_code == 415, legacy.text
     finally:
         runtime.identity_lifecycle.lifecycle_service.close()
+
+
+async def test_workspace_pins_run_across_read_preview_and_save(tmp_path):
+    from types import SimpleNamespace
+    from contracts.local_runtime import LocalRuntimeAuthorizationRef
+    runtime = _runtime(tmp_path, with_identity=True)
+    try:
+        mission = runtime.create_mission("Run scoped files")
+        def prepare(root):
+            _, run = runtime.prepare_run(mission.mission_id, workflow_id="api-workflow")
+            run.input["workspaceBinding"] = {"workspaceRoot": root}
+            runtime.workflow_store.save_run(run)
+            return run.run_id
+
+        first = prepare("A")
+        for index in range(21):
+            prepare(f"B{index}")
+        other = runtime.create_mission("Other workspace")
+        _, foreign = runtime.prepare_run(other.mission_id, workflow_id="api-workflow")
+        calls = []
+        def resolve(run):
+            return LocalRuntimeAuthorizationRef(grantId="grant", workspaceId=run.input["workspaceBinding"]["workspaceRoot"])
+
+        async def execute(invocation, **options):
+            calls.append((options["authorization"].workspace_id, invocation.capability_id))
+            if invocation.input["path"] == "doc.txt":
+                if not invocation.input.get("binary"):
+                    return SimpleNamespace(status="failed", error=SimpleNamespace(code="FS_NOT_TEXT"))
+                return SimpleNamespace(status="completed", output={"binary": True, "encoding": "base64", "content": "//5BAA=="})
+            return SimpleNamespace(status="completed", output={"content": "same", "version": "v1", "entries": []})
+
+        runtime.local_runtime_client = SimpleNamespace(execute=execute)
+        runtime.local_runtime_authorization = resolve(runtime.workflow_store.get_run(first))
+        runtime.local_runtime_resource = SimpleNamespace(profile=SimpleNamespace(runtime_id="hands"))
+        runtime.workspace_authority = SimpleNamespace(resolve=resolve)
+        app = FastAPI()
+        app.include_router(create_router(runtime, RunExecutionCoordinator(runtime)))
+        path = f"/agentos/v2/missions/{mission.mission_id}/workspace/file"
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            query = {"runId": first, "path": "note.txt"}
+            assert (await client.get(path, params=query)).json()["workspaceRoot"] == "A"
+            assert (await client.get(path+"s", params={"runId": first})).json()["workspaceRoot"] == "A"
+            assert (await client.get(path, params={"path": "note.txt"})).status_code == 409
+            assert (await client.get(path, params={**query, "runId": "missing"})).status_code == 404
+            assert (await client.get(path, params={**query, "runId": foreign.run_id})).status_code == 404
+            preview = await client.get(path, params={**query, "path": "doc.txt"})
+            assert preview.json()["content"] == "A"
+            result = await client.post(path, params={"runId": first}, json={
+                "path": "note.txt", "expectedVersion": "v1", "content": "changed", "operationId": "testOperation00001"})
+            assert result.status_code == 200, result.text
+            assert calls[-1] == ("A", "fs.write")
+            assert all(root == "A" for root, _ in calls)
+    finally:
+        runtime.identity_lifecycle.lifecycle_service.close()

@@ -194,7 +194,7 @@ export const createPlatformDocumentSource = (): DocumentSource => ({
     const native = getElectronBridge()?.workspace
     const file = request.desktopWorkspaceId && native
       ? await native.read(request.desktopWorkspaceId, request.relativePath)
-      : await agentosApi.readWorkspaceFile(request.missionId, request.relativePath, { signal })
+      : await agentosApi.readWorkspaceFile(request.missionId, request.relativePath, { signal, runId: request.runId })
     return {
       content: file.content,
       version: file.version || null,
@@ -210,7 +210,8 @@ export const createPlatformDocumentSource = (): DocumentSource => ({
           path: request.relativePath,
           content,
           expectedVersion,
-          operationId: operationId()
+          operationId: operationId(),
+          ...(request.runId ? {runId: request.runId} : {})
         })
     return { version: result.version || null }
   }
@@ -223,7 +224,7 @@ const operationId = (): string => {
 }
 
 const documentKey = (request: WorkspaceFileOpenRequest): string => (
-  `${request.desktopWorkspaceId || request.missionId}:${request.relativePath}`
+  `${request.desktopWorkspaceId || (request.runId ? request.missionId + ":" + request.runId : request.missionId)}:${request.relativePath}`
 )
 
 export class WorkspaceDocumentService {
@@ -283,8 +284,9 @@ export class WorkspaceDocumentService {
     const expectedVersion = document.versionToken
     if (!expectedVersion) throw new Error('当前文件不支持版本保护保存')
     try {
-      const result = await this.source.save(request, document.getText(), expectedVersion)
-      document.markSaved(result.version)
+      const savedText = document.getText()
+      const result = await this.source.save(request, savedText, expectedVersion)
+      document.markSaved(result.version, savedText)
     } catch (cause: any) {
       if (isConflict(cause)) throw new DocumentConflictError()
       throw cause

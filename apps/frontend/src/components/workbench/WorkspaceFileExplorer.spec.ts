@@ -85,3 +85,18 @@ describe('WorkspaceFileExplorer', () => {
     wrapper.unmount()
   })
 })
+
+it('lists and opens the selected Run after a history switch', async () => {
+  vi.mocked(agentosApi.listWorkspaceFiles).mockResolvedValue(rootListing)
+  const wrapper = mount(WorkspaceFileExplorer, {
+    props: { missionId: 'mission_1', runId: 'b' },
+    global: { stubs: { 'el-icon': iconStub } }
+  })
+  await flushPromises()
+  await wrapper.setProps({runId: 'a'})
+  await flushPromises()
+  expect(agentosApi.listWorkspaceFiles).toHaveBeenLastCalledWith('mission_1', '.', {runId:'a'})
+  await wrapper.findAll('.workspace-file-explorer__row').find(row => row.text().includes('README.md'))!.trigger('click')
+  expect(wrapper.emitted('open-file')?.[0]?.[0]).toMatchObject({missionId:'mission_1', runId:'a'})
+  wrapper.unmount()
+})

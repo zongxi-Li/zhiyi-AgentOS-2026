@@ -209,6 +209,7 @@ function openDefinition(location: { path: string; line: number }): void {
   requestReveal(location.path, location.line)
   requestOpenFile({
     missionId: props.request.missionId,
+    runId: props.request.runId,
     workspaceRoot: props.request.workspaceRoot,
     relativePath: location.path,
     name: location.path.split('/').pop() || location.path,

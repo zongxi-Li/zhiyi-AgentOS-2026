@@ -33,7 +33,7 @@ import { searchWorkspace, type WorkspaceSearchResult } from '@/services/workspac
 import { getElectronBridge } from '@/platform/electron/bridge'
 import { requestReveal } from '@/workbench/core/reveal'
 
-const props = defineProps<{ missionId: string }>()
+const props = defineProps<{ missionId: string; runId?: string | null }>()
 const emit = defineEmits<{ (event: 'open-file', request: Record<string, unknown>): void }>()
 
 const query = ref('')
@@ -69,7 +69,7 @@ async function resolveRoot(): Promise<void> {
       return
     }
     if (props.missionId) {
-      const listing = await agentosApi.listWorkspaceFiles(props.missionId, '.')
+      const listing = await agentosApi.listWorkspaceFiles(props.missionId, '.', { runId: props.runId || undefined })
       root.value = listing.workspaceRoot
     }
   } catch (cause) {
@@ -110,6 +110,7 @@ function openMatch(match: { path: string; line: number }): void {
   requestReveal(match.path, match.line)
   emit('open-file', {
     missionId: props.missionId,
+    ...(props.runId && !workspaceId.value ? { runId: props.runId } : {}),
     workspaceRoot: root.value,
     relativePath: match.path,
     name,

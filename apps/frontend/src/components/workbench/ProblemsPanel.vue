@@ -72,6 +72,7 @@ interface ProblemRow {
 const props = defineProps<{
   diagnostics: readonly (WorkspaceDiagnostic | RuntimeProblem)[]
   missionId?: string
+  runId?: string | null
 }>()
 
 // 与 Trace/Events 等运行面板一致：头部自带「关闭运行面板」，收起逻辑由底栏 setCollapsed 承接。
@@ -116,7 +117,7 @@ async function resolveRoot(): Promise<void> {
       return
     }
     if (props.missionId) {
-      const listing = await agentosApi.listWorkspaceFiles(props.missionId, '.')
+      const listing = await agentosApi.listWorkspaceFiles(props.missionId, '.', { runId: props.runId || undefined })
       root.value = listing.workspaceRoot
     }
   } catch (cause) {
@@ -134,6 +135,7 @@ function openProblem(row: ProblemRow): void {
   requestReveal(row.path, row.line)
   emit('open-file', {
     missionId: props.missionId || '',
+    ...(props.runId && !workspaceId.value ? { runId: props.runId } : {}),
     workspaceRoot: root.value,
     relativePath: row.path,
     name: row.path.split('/').pop() || row.path,

@@ -556,3 +556,11 @@ describe('workbench response compatibility', () => {
     expect(projectAgentOsResponse('/ai/agentos/v2/runs/run/history-config', { runId: 'run', input: { pluginData: { plugin: { enabled: false, limit: 2, name: 'saved', internal: { private: true } } } } })).toMatchObject({ input: { pluginData: [{ pluginId: 'plugin', entries: [{ name: 'enabled', bool: false }, { name: 'limit', number: 2 }, { name: 'name', text: 'saved' }] }] } });
   });
 });
+
+it('keeps workspace preview fields while stripping private data', () => {
+  const image = {workspaceRoot:'ws', path:'plot.png', content:'data:image/png;base64,AA==',
+    kind:'image', mime:'image/png', version:null};
+  const result = projectAgentOsResponse('/ai/agentos/v2/missions/example/workspace/file', {...image, privateData:'secret'});
+  expect(result).toMatchObject(image);
+  expect(result).not.toHaveProperty('privateData');
+});

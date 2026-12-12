@@ -42,7 +42,7 @@ export const projectContribution: WorkbenchContribution = {
       icon: FolderOpened,
       component: WorkspaceFileExplorer,
       when: () => true,
-      getProps: context => ({ missionId: context.missionId })
+      getProps: context => ({ missionId: context.missionId, runId: context.runId, key: context.runId })
     },
     {
       id: 'project.workspace-search',
@@ -51,7 +51,7 @@ export const projectContribution: WorkbenchContribution = {
       icon: Search,
       component: WorkspaceSearchView,
       when: () => true,
-      getProps: context => ({ missionId: context.missionId })
+      getProps: context => ({ missionId: context.missionId, runId: context.runId, key: context.runId })
     },
     {
       id: 'project.source-control',
@@ -60,7 +60,7 @@ export const projectContribution: WorkbenchContribution = {
       icon: Files,
       component: WorkspaceGitView,
       when: () => true,
-      getProps: context => ({ missionId: context.missionId })
+      getProps: context => ({ missionId: context.missionId, runId: context.runId, key: context.runId })
     }
   ],
   editors: [
@@ -182,7 +182,7 @@ export const projectContribution: WorkbenchContribution = {
       tone: 'failed',
       // 角标 = Mission 投影诊断 + 最近一次静态检查结果，保证面板和底部数字一致。
       count: context => (context.runtimeObservation?.problems.length ?? context.diagnostics.length) + workspaceDiagnostics.count.value,
-      getProps: context => ({ diagnostics: context.runtimeObservation?.problems || context.diagnostics, missionId: context.missionId })
+      getProps: context => ({ diagnostics: context.runtimeObservation?.problems || context.diagnostics, missionId: context.missionId, runId: context.runId, key: context.runId })
     }
   ]
 }

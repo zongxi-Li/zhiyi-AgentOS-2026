@@ -144,6 +144,7 @@ export interface WorkspaceFileListing {
 }
 
 export interface WorkspaceFileOpenRequest {
+  runId?: string
   desktopWorkspaceId?: string
   missionId: string
   workspaceRoot: string

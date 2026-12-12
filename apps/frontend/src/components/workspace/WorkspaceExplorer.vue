@@ -157,7 +157,7 @@ const openVersionGraph = () => {
 const workspaceRoot = ref('')
 const workspaceRootError = ref(false)
 const workspaceRootRetry = ref(0)
-watch([() => props.projection.mission.missionId, workspaceRootRetry], async ([missionId], _previous, onCleanup) => {
+watch([() => props.projection.mission.missionId, () => props.projection.activeRun?.runId, workspaceRootRetry], async ([missionId], _previous, onCleanup) => {
   const controller = new AbortController()
   let current = true
   onCleanup(() => { current = false; controller.abort() })
@@ -165,7 +165,7 @@ watch([() => props.projection.mission.missionId, workspaceRootRetry], async ([mi
   workspaceRootError.value = false
   if (!missionId) return
   try {
-    const listing = await agentosApi.listWorkspaceFiles(missionId, '.', { signal: controller.signal })
+    const listing = await agentosApi.listWorkspaceFiles(missionId, '.', { signal: controller.signal, runId: props.projection.activeRun?.runId })
     if (current) workspaceRoot.value = listing.workspaceRoot || ''
   } catch {
     if (current) workspaceRootError.value = true

@@ -118,3 +118,16 @@ describe('WorkspaceDocumentService', () => {
     expect(dataSource.save).not.toHaveBeenCalled()
   })
 })
+
+it('keeps same-path HTTP editors and saves scoped to their original run', async () => {
+  const backend = source()
+  const docs = new WorkspaceDocumentService(backend)
+  const first = await docs.open({...request, runId: 'a'})
+  const second = await docs.open({...request, runId: 'b'})
+  expect(first).not.toBe(second)
+  const saving = docs.save(first)
+  first.applyEdits([{from: 0, to: 1, insert: 'X'}])
+  await saving
+  expect(first.dirty).toBe(true)
+  expect(backend.save.mock.calls[0][0].runId).toBe('a')
+})

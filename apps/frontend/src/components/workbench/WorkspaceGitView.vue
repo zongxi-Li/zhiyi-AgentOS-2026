@@ -71,7 +71,7 @@ import { gitCommit, gitDiff, gitInit, gitStage, gitStatus, gitUnstage, isNotRepo
 import { getElectronBridge } from '@/platform/electron/bridge'
 import { requestDiff } from '@/workbench/core/diffRequest'
 
-const props = defineProps<{ missionId: string }>()
+const props = defineProps<{ missionId: string; runId?: string | null }>()
 const emit = defineEmits<{ (event: 'open-file', request: Record<string, unknown>): void }>()
 
 const status = ref<GitStatusResult | null>(null)
@@ -113,7 +113,7 @@ async function resolveRoot(): Promise<void> {
       return
     }
     if (props.missionId) {
-      const listing = await agentosApi.listWorkspaceFiles(props.missionId, '.')
+      const listing = await agentosApi.listWorkspaceFiles(props.missionId, '.', { runId: props.runId || undefined })
       root.value = listing.workspaceRoot
     }
   } catch (cause) {
@@ -240,6 +240,7 @@ async function commit(): Promise<void> {
 function openFile(file: GitFileChange): void {
   emit('open-file', {
     missionId: props.missionId,
+    ...(props.runId && !workspaceId.value ? { runId: props.runId } : {}),
     workspaceRoot: root.value,
     relativePath: file.path,
     name: file.path.split('/').pop() || file.path,
@@ -252,6 +253,7 @@ function openDiff(file: GitFileChange): void {
   requestDiff(file.path)
   emit('open-file', {
     missionId: props.missionId,
+    ...(props.runId && !workspaceId.value ? { runId: props.runId } : {}),
     workspaceRoot: root.value,
     relativePath: file.path,
     name: file.path.split('/').pop() || file.path,

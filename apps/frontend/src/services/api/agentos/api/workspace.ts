@@ -20,28 +20,29 @@ export const createWorkspaceApi = () => ({
     return response.data
   },
 
-  async readWorkspaceFile(missionId: string, path: string, options: { signal?: AbortSignal } = {}) {
+  async readWorkspaceFile(missionId: string, path: string, options: { runId?: string; signal?: AbortSignal } = {}) {
     const response = await agentosRequest.get<WorkspaceFileReadResponse>(
       `/missions/${encodeURIComponent(missionId)}/workspace/file`,
-      { params: { path }, signal: options.signal }
+      { params: { path, runId: options.runId }, signal: options.signal }
     )
     return response.data
   },
 
-  async saveWorkspaceFile(missionId: string, body: {path: string; content: string; expectedVersion: string; operationId: string}) {
+  async saveWorkspaceFile(missionId: string, request: {path: string; content: string; expectedVersion: string; operationId: string; runId?: string}) {
+    const {runId, ...body} = request
     const response = await agentosRequest.post<{path: string; version: string}>(
-      `/missions/${encodeURIComponent(missionId)}/workspace/file`, body)
+      `/missions/${encodeURIComponent(missionId)}/workspace/file`, body, { params: { runId } })
     return response.data
   },
 
   async listWorkspaceFiles(
     missionId: string,
     path = '.',
-    options: { signal?: AbortSignal } = {}
+    options: { runId?: string; signal?: AbortSignal } = {}
   ): Promise<WorkspaceFileListing> {
     const response = await agentosRequest.get<WorkspaceFileListing>(
       `/missions/${encodeURIComponent(missionId)}/workspace/files`,
-      { params: { path, maxEntries: 1000 }, signal: options.signal }
+      { params: { path, maxEntries: 1000, runId: options.runId }, signal: options.signal }
     )
     return response.data
   }

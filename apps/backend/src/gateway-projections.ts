@@ -339,7 +339,7 @@ export function projectAgentOsResponse(path: string, value: unknown): unknown {
     graphs: rows(source.blueprints, source => pick(source, 'graphId version createdAt')), runs: rows(source.runs, missionRun) };
   if (/^\/missions\/[^/]+\/runs$/u.test(suffix)) return { missionId: source.missionId, runs: rows(source.runs, missionRun) };
   if (/\/workspace\/files$/u.test(suffix)) return { ...pick(source, 'workspaceRoot path'), entries: rows(source.entries, source => pick(source, 'name path type')) };
-  if (/\/workspace\/file$/u.test(suffix)) return pick(source, 'workspaceRoot path content version');
+  if (/\/workspace\/file$/u.test(suffix)) return pick(source, 'workspaceRoot path content version kind mime encoding format reason');
   if (/\/history-config$/u.test(suffix)) {
     const input = row(source.input);
     return { ...pick(source, 'runId title reviewMode enabledPluginIds'), input: { ...pick(input, 'taskGoal userIntent materialText contractText materialIds constraints expectedArtifacts planningMode planningDiversity capabilityProfile thinkingMode reasoningEffort planningSeed webSearchEnabled'),

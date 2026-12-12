@@ -288,7 +288,7 @@ const emit = defineEmits<{
 }>()
 const openWorkspaceFile = (request: WorkspaceFileOpenRequest) => {
   editorIntent.value.mode = 'user'
-  const id = `local-file:${request.missionId}:${request.desktopWorkspaceId || request.workspaceRoot}:${request.relativePath}`
+  const id = `local-file:${request.missionId}:${request.desktopWorkspaceId || request.runId || request.workspaceRoot}:${request.relativePath}`
   if (openEditors.value.includes(id)) { activeEditorId.value = id; return }
   openEntry({entryId: id, kind: 'local_file',
     name: request.name, title: request.relativePath, group: 'files', displayOrder: 0,

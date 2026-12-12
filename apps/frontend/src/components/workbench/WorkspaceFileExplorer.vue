@@ -65,7 +65,7 @@ import { agentosApi, type WorkspaceFileEntry, type WorkspaceFileOpenRequest } fr
 import WorkspaceFileTreeNode from './WorkspaceFileTreeNode.vue'
 import type { WorkspaceFileTreeItem, WorkspaceFileVisibleTreeItem } from './workspaceFileExplorer.types'
 
-const props = defineProps<{ missionId: string }>()
+const props = defineProps<{ missionId: string; runId?: string | null }>()
 const emit = defineEmits<{ 'open-file': [request: WorkspaceFileOpenRequest] }>()
 
 const ignoredDirectories = new Set([
@@ -86,7 +86,9 @@ async function chooseFolder() {
   } catch (error: any) { rootError.value = error?.message || '无法打开文件夹' }
 }
 const listFiles = (missionId: string, path: string) => desktopWorkspaceId.value && desktopWorkspace
-  ? desktopWorkspace.list(desktopWorkspaceId.value, path) : agentosApi.listWorkspaceFiles(missionId, path)
+  ? desktopWorkspace.list(desktopWorkspaceId.value, path) : props.runId
+    ? agentosApi.listWorkspaceFiles(missionId, path, { runId: props.runId })
+    : agentosApi.listWorkspaceFiles(missionId, path)
 const nodes = ref<WorkspaceFileTreeItem[]>([])
 const workspaceRoot = ref('')
 const selectedPath = ref('')
@@ -133,6 +135,7 @@ const errorMessage = (error: unknown) => {
 const refresh = async () => {
   const missionId = props.missionId
   const selectedWorkspace = desktopWorkspaceId.value
+  const runId = props.runId
   if (!missionId && !desktopWorkspaceId.value) {
     workspaceRoot.value = ''
     nodes.value = []
@@ -143,15 +146,15 @@ const refresh = async () => {
   rootError.value = ''
   try {
     const listing = await listFiles(missionId, '.')
-    if (missionId !== props.missionId || selectedWorkspace !== desktopWorkspaceId.value) return
+    if (missionId !== props.missionId || runId !== props.runId || selectedWorkspace !== desktopWorkspaceId.value) return
     workspaceRoot.value = listing.workspaceRoot
     nodes.value = makeNodes(listing.entries)
   } catch (error) {
-    if (missionId !== props.missionId || selectedWorkspace !== desktopWorkspaceId.value) return
+    if (missionId !== props.missionId || runId !== props.runId || selectedWorkspace !== desktopWorkspaceId.value) return
     rootError.value = errorMessage(error)
     nodes.value = []
   } finally {
-    if (missionId === props.missionId && selectedWorkspace === desktopWorkspaceId.value) rootLoading.value = false
+    if (missionId === props.missionId && runId === props.runId && selectedWorkspace === desktopWorkspaceId.value) rootLoading.value = false
   }
 }
 
@@ -159,16 +162,17 @@ const loadDirectory = async (node: WorkspaceFileTreeItem) => {
   if (node.loading || (node.loaded && !node.error)) return
   const missionId = props.missionId
   const selectedWorkspace = desktopWorkspaceId.value
+  const runId = props.runId
   node.loading = true
   node.error = ''
   try {
     const listing = await listFiles(missionId, node.path)
-    if (missionId !== props.missionId || selectedWorkspace !== desktopWorkspaceId.value) return
+    if (missionId !== props.missionId || runId !== props.runId || selectedWorkspace !== desktopWorkspaceId.value) return
     workspaceRoot.value = listing.workspaceRoot
     node.children = makeNodes(listing.entries)
     node.loaded = true
   } catch (error) {
-    if (missionId === props.missionId && selectedWorkspace === desktopWorkspaceId.value) node.error = errorMessage(error)
+    if (missionId === props.missionId && runId === props.runId && selectedWorkspace === desktopWorkspaceId.value) node.error = errorMessage(error)
   } finally {
     node.loading = false
   }
@@ -183,6 +187,7 @@ const selectFile = (node: WorkspaceFileTreeItem) => {
   selectedPath.value = node.path
   emit('open-file', {
     missionId: props.missionId,
+    ...(props.runId && !desktopWorkspaceId.value ? { runId: props.runId } : {}),
     workspaceRoot: workspaceRoot.value,
     relativePath: node.path,
     name: node.name,
@@ -190,7 +195,7 @@ const selectFile = (node: WorkspaceFileTreeItem) => {
   })
 }
 
-watch(() => props.missionId, () => {
+watch([() => props.missionId, () => props.runId], () => {
   selectedPath.value = ''
   workspaceRoot.value = ''
   nodes.value = []
