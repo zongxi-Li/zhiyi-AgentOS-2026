@@ -26,7 +26,6 @@
           :prefix-icon="Search"
           style="width: 300px"
           clearable
-          @input="handleSearch"
         />
       </div>
 
@@ -65,8 +64,11 @@
             </template>
           </el-table-column>
           
-          <el-table-column label="操作" width="180" fixed="right">
+          <el-table-column label="操作" width="230" fixed="right">
             <template #default="{ row }">
+              <el-button type="primary" size="small" text @click="emit('fileSelected', row)">
+                插入正文
+              </el-button>
               <el-button
                 type="primary"
                 size="small"
@@ -99,7 +101,6 @@ import { Upload, Search, Document, Picture, VideoPlay, Folder } from '@element-p
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { apiUrl } from '@/platform'
 import { fileApi, type FileInfo } from '@/services/api/file'
-import axios from 'axios'
 
 interface Props {
   modelValue: boolean
@@ -219,18 +220,12 @@ const handleDelete = async (file: FileInfo) => {
   }
 }
 
-const handleSearch = () => {
-  // 搜索逻辑已在computed中实现
-}
-
 const loadFiles = async () => {
   try {
     loading.value = true
-    // 注意：后端可能还没有实现文件列表接口，这里先使用空数组
-    // 实际使用时需要后端提供文件列表接口
-    files.value = await fileApi.getFileList().catch(() => [])
+    files.value = await fileApi.getFileList()
   } catch (error: any) {
-    console.error('加载文件列表失败:', error)
+    ElMessage.error('加载文件列表失败，请稍后重试')
     files.value = []
   } finally {
     loading.value = false

@@ -8,6 +8,7 @@ import { conversationApi } from '@/services/api/conversation'
 import WorkflowProgressBar from '@/components/agentos/WorkflowProgressBar.vue'
 import GenericArtifactPanel from '@/features/acg/GenericArtifactPanel.vue'
 import ChatView from './ChatView.vue'
+import { fileApi } from '@/services/api/file'
 import NativeWorkspacePicker from '@/components/platform/NativeWorkspacePicker.vue'
 import { capabilitiesFixture } from '@/test/fixtures/runCapabilities'
 
@@ -139,6 +140,7 @@ const mountPage = async (query = '?workspace=agent&contextId=conversation_1'): P
       stubs: {
         FormalExecutionControls: false,
         GuestFileExplorer: true,
+        FileManager: { name: 'FileManager', template: '<div />' },
         PermissionSelector: false,
         GenericArtifactPanel: { ...GenericArtifactPanel, name: 'GenericArtifactPanel', template: '<div />' },
         'el-button': buttonStub,
@@ -201,6 +203,22 @@ describe('ChatView ACG progress integration', () => {
     await wrapper.findAll('[role="menuitemradio"]')[1].trigger('click')
     expect(chatStoreMock.approvalMode).toBe('auto')
     expect(wrapper.get('[aria-label="访问权限"]').text()).toContain('帮我批准')
+  })
+
+  it('inserts a file into the existing draft without sending a blank turn', async () => {
+    const { wrapper } = await mountPage('?workspace=chat')
+    const download = vi.spyOn(fileApi, 'downloadFile').mockResolvedValue({
+      arrayBuffer: async () => new TextEncoder().encode('hello world').buffer
+    } as Blob)
+    try {
+      const input = wrapper.get('.composer-card textarea')
+      await input.setValue('summarize')
+      wrapper.getComponent({ name: 'FileManager' }).vm.$emit('fileSelected', {name:'notes.txt', type:'general'})
+      await flushPromises()
+      expect((input.element as HTMLTextAreaElement).value).toContain('summarize')
+      expect((input.element as HTMLTextAreaElement).value).toContain('hello world')
+      expect(chatStoreMock.sendMessageStream).not.toHaveBeenCalled()
+    } finally { wrapper.unmount(); download.mockRestore() }
   })
 
   it('uses one combined send/stop control', async () => {

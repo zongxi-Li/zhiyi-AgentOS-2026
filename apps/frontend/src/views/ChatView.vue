@@ -614,6 +614,7 @@ import {
   UploadFilled
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { fileApi, type FileInfo } from '@/services/api/file'
 import MessageBubble from '@/components/MessageBubble.vue'
 import ConversationWorkFeed from '@/components/ConversationWorkFeed.vue'
 const KernelTracePanel = defineAsyncComponent(() => import('@/components/KernelTracePanel.vue'))
@@ -1648,7 +1649,7 @@ const toggleComposerTools = () => {
 
 const openComposerFileManager = () => {
   composerToolsOpen.value = false
-  handleControl('folder')
+  showFileManager.value = true
 }
 
 const autoSegment = () => {
@@ -1891,45 +1892,35 @@ const handleKeydown = (event: KeyboardEvent) => {
   else sendMessage()
 }
 
-const handleControl = (type: string) => {
-  if (type === 'folder' || type === 'image') {
-    showFileManager.value = true
-  }
-}
-
-const handleFileSelected = async (file: any) => {
-  const fileUrl = file?.path ? `/api/files/download/${file.path}` : (file?.url || file?.fileUrl)
-  if (!fileUrl) {
-    ElMessage.warning('文件地址无效，无法发送')
+// Insert visible text into the draft. Only the normal Send action starts a turn.
+const handleFileSelected = async (file: FileInfo) => {
+  if (loading.value || isStreamingChat.value) {
+    ElMessage.warning('请等待本轮回复结束后再插入文件')
     return
   }
-
-  showFileManager.value = false
-  loading.value = true
   const generation = ++composerGeneration
-  const composerStartRect = chatStore.messages.length === 0
-    ? composerRef.value?.getBoundingClientRect()
-    : undefined
-
+  loading.value = true
   try {
-    sendingDraftId = !chatStore.contextId && !route.query.contextId && currentConversationId.value.startsWith('draft:')
-      ? currentConversationId.value : null
-    const sendPromise = chatStore.sendMessage('', fileUrl, loadModelSettings(), 'chat')
-    if (composerStartRect) {
-      await animateComposerToConversation(composerStartRect)
+    const blob = await fileApi.downloadFile(file.type, file.name)
+    let text: string
+    if (/\.(pdf|docx?)$/i.test(file.name)) {
+      const result = await fileApi.extractDocumentText(new File([blob], file.name))
+      text = result.text
+    } else {
+      text = new TextDecoder('utf-8', {fatal: true}).decode(await blob.arrayBuffer())
     }
-    await sendPromise
     if (generation !== composerGeneration) return
-    scrollToBottom()
-    ElMessage.success(`已发送文件: ${file.name}`)
-  } catch (error: any) {
-    if (generation !== composerGeneration) return
-    ElMessage.error(error.message || '发送文件失败')
+    if (!text?.trim() || text.includes('\0')) throw new Error('无法提取文件正文')
+    const draft = [inputText.value, '【附件 ' + file.name + '】\n' + text + '\n【附件结束】'].filter(Boolean).join('\n\n')
+    if (draft.length > 1000000) throw new Error('附件和草稿超过消息长度限制')
+    inputText.value = draft
+    showFileManager.value = false
+    ElMessage.success('已插入正文，请检查后发送')
+  } catch (error) {
+    if (generation === composerGeneration) ElMessage.error(error instanceof TypeError
+      ? '请选择 UTF-8 文本或可提取正文的文档' : (error as Error).message || '无法读取文件')
   } finally {
-    if (generation === composerGeneration) {
-      sendingDraftId = null
-      loading.value = false
-    }
+    if (generation === composerGeneration) loading.value = false
   }
 }
 
