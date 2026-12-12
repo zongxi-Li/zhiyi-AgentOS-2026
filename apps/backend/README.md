@@ -1,5 +1,7 @@
 # 知弈 TypeScript Backend
 
+[应用导航](../README.md) · [平台与网关源码地图](src/README.md) · [Python 服务](../agent/app/README.md)
+
 Node.js 24 + Fastify 5 + pg。平台负责 PostgreSQL 会话/消息/角色/Profile/搜索、文件、Chat 保存及 Python 网关；Python AgentOS 继续负责规划、编译、执行、权限、Checkpoint 与恢复。
 
 ```powershell

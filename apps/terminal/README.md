@@ -1,5 +1,7 @@
 # 本地交互终端 Host
 
+[应用导航](../README.md) · [服务入口](src/main.mjs) · [会话管理](src/sessions.mjs) · [Electron 客户端](../desktop/electron/src/lib/terminal-client.ts)
+
 为 Electron 桌面用户提供 PTY 会话。实际 Shell 运行在独立 Node 进程中，前端使用 xterm，
 Electron Main 仅转发经过发送窗口校验的 IPC。模型工具调用和 AgentOS Run 不使用此服务。
 

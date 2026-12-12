@@ -1,5 +1,7 @@
 # 知弈 Python Agent
 
+[应用导航](../README.md) · [应用模块与调用链](app/README.md) · [AgentOS 内核](../agentOS/src/README.md)
+
 `agent/` 是 Python FastAPI 应用层，负责暴露 AI 服务入口、加载通用 Pack、承载 LLM Gateway、Evidence Retriever 和 AgentOS Core API。AgentOS Core 的源码位于 `apps/agentOS/src/`。
 
 ## 当前职责

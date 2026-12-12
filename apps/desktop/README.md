@@ -1,5 +1,7 @@
 # 知弈 AgentOS 桌面版（Electron）
 
+[应用导航](../README.md) · [Electron 宿主](electron/README.md) · [主进程](electron/src/main.ts) · [终端服务](../terminal/README.md)
+
 桌面版基于 Electron（Chromium）作为 Windows 桌面壳，把现有 Vue 前端打包为本地应用，
 通过 HTTP、SSE 与 WebSocket 连接本机 Java 后端（原生 N03 栈，默认 18080）。
 Electron 是当前唯一桌面宿主；Tauri 2 宿主已随桌面入口切换整体移除，迁移与验收过程见
