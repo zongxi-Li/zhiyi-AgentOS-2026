@@ -35,7 +35,7 @@ export async function* followChatExecution(id: string, signal: AbortSignal, reco
   let cursor = 0
   for (let attempt = 0; ; attempt++) {
     try {
-      const response = await localFetch(apiUrl(`/api/chat/executions/${encodeURIComponent(id)}/events?after=${cursor}`), { signal })
+      const response = await localFetch(apiUrl(`/api/chat/executions/${encodeURIComponent(id)}/events`), { signal })
       if (!response.ok) {
         // Reconnecting cannot fix ownership, credentials or a deleted execution.
         if (response.status < 500) throw Object.assign(new Error(`回复订阅失败（HTTP ${response.status}）`), { permanent: true })

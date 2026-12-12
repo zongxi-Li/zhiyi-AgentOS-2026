@@ -5,7 +5,7 @@ import type { PythonGateway } from '../src/gateway.js';
 
 const wire = (event: string, data: object) => new TextEncoder().encode(`data: ${JSON.stringify({event, data})}\n\n`);
 const decode = (text: string) => JSON.parse(text.split('data: ')[1]);
-function fixture() {
+function fixture(settled?: () => Promise<void>) {
   let controller!: ReadableStreamDefaultController<Uint8Array>;
   let upstream!: AbortSignal;
   const stream = new ReadableStream<Uint8Array>({ start(c) { controller = c; } });
@@ -16,7 +16,7 @@ function fixture() {
   }) };
   const writes: any[] = [];
   const query = vi.fn(async (_sql: string, params: any[]) => { writes.push(params); return {rowCount: 1, rows: []}; });
-  const executions = new ChatExecutions({query} as unknown as Database, gateway as unknown as PythonGateway, {});
+  const executions = new ChatExecutions({query} as unknown as Database, gateway as unknown as PythonGateway, {}, undefined, settled);
   const prepared = {conversationId: 'conversation', contextId: 'context', actorId: 'actor',
     assistantId: 'assistant', chatExecutionId: 'execution', body: {model: 'offline'}};
   const row = {id: 'assistant', conversation_id: 'conversation', context_id: 'context', role: 'ASSISTANT',
@@ -31,7 +31,7 @@ describe('connection independent chat executions', () => {
     const f = fixture();
     try {
       const signal = new AbortController();
-      const subscriber = f.executions.follow('execution', f.row, 0, signal.signal);
+      const subscriber = f.executions.follow('execution', f.row, signal.signal);
       expect(decode((await subscriber.next()).value!).event).toBe('snapshot');
       f.send('content_delta', {delta: 'between snapshot and next read'});
       f.send('tool_start', {callId: 'one', toolName: 'read_file'});
@@ -40,7 +40,7 @@ describe('connection independent chat executions', () => {
       expect(f.upstream().aborted).toBe(false);
       f.send('content_delta', {delta: ' continued'}); f.send('done', {status: 'completed'}); f.end();
       await vi.waitFor(() => expect(f.writes.at(-1)?.[3]).toContain('"chatExecutionState":"completed"'));
-      const reconnect = f.executions.follow('execution', f.row, 999, new AbortController().signal);
+      const reconnect = f.executions.follow('execution', f.row, new AbortController().signal);
       const snapshot = decode((await reconnect.next()).value!);
       expect(snapshot.data.message.content).toBe('between snapshot and next read continued');
       expect(snapshot.data.message.metadata.transcript.map((b: any) => b.kind)).toEqual(['text','tool','text']);
@@ -55,7 +55,7 @@ describe('connection independent chat executions', () => {
     const gate = new Promise<void>(resolve => {release = resolve;});
     f.query.mockImplementation(async (_sql, params) => { f.writes.push(params); await gate; return {rowCount: 1, rows: []}; });
     try {
-      const subscriber = f.executions.follow('execution', f.row, 0, new AbortController().signal);
+      const subscriber = f.executions.follow('execution', f.row, new AbortController().signal);
       await subscriber.next();
       f.send('content_delta', {delta: 'saved'}); f.send('done', {status: 'completed'}); f.end();
       expect(decode((await subscriber.next()).value!).event).toBe('content_delta');
@@ -84,7 +84,7 @@ describe('connection independent chat executions', () => {
   it('repairs a slow subscriber gap with a complete snapshot and a terminal event', async () => {
     const f = fixture();
     try {
-      const subscriber = f.executions.follow('execution', f.row, 0, new AbortController().signal);
+      const subscriber = f.executions.follow('execution', f.row, new AbortController().signal);
       await subscriber.next();
       for (let index = 0; index < 1100; index++) f.send('model_activity', {});
       f.send('content_delta', {delta: 'all progress'}); f.send('done', {status: 'completed'}); f.end();
@@ -96,4 +96,43 @@ describe('connection independent chat executions', () => {
       expect((await subscriber.next()).done).toBe(true);
     } finally {await f.executions.close();}
   });
+});
+
+it('retries the terminal write without replaying the model', async () => {
+  const f = fixture();
+  try {
+    f.query.mockRejectedValueOnce(new Error('temporary database failure'));
+    f.send('content_delta', {delta: 'saved'}); f.send('done', {status: 'completed'}); f.end();
+    await vi.waitFor(() => expect(f.writes.at(-1)?.[3]).toContain('"chatExecutionState":"completed"'));
+    expect(f.gateway.request).toHaveBeenCalledTimes(1);
+  } finally { await f.executions.close(); }
+});
+
+it('reconciles exhausted writes for the affected execution only', async () => {
+  const f = fixture();
+  try {
+    f.query.mockRejectedValue(new Error('offline'));
+    f.send('content_delta', {delta: 'saved'}); f.send('done', {status: 'completed'}); f.end();
+    const frames = [];
+    for await (const item of f.executions.follow('execution', f.row, new AbortController().signal)) frames.push(decode(item));
+    expect(frames.at(-1).data.code).toBe('CHAT_PERSIST_FAILED');
+    f.query.mockResolvedValue({rowCount: 1, rows: []});
+    await f.executions.reconcileFailedWrites();
+    expect(f.query.mock.lastCall?.[1][2]).toEqual(['execution']);
+    const count = f.query.mock.calls.length;
+    await f.executions.reconcileFailedWrites();
+    expect(f.query).toHaveBeenCalledTimes(count);
+    expect(f.gateway.request).toHaveBeenCalledTimes(1);
+  } finally { await f.executions.close(); }
+});
+
+it('does not wait for inbox settlement to confirm stopping the upstream', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const f = fixture(() => gate);
+  try {
+    await vi.waitFor(() => expect(f.upstream()).toBeDefined());
+    expect(await f.executions.cancel('execution')).toBe(true);
+    expect(f.upstream().aborted).toBe(true);
+  } finally { release(); await f.executions.close(); }
 });

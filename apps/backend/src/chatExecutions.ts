@@ -1,4 +1,5 @@
 /** Connection-independent ownership of the existing Python stream, not another agent loop. */
+import { setTimeout as delay } from 'node:timers/promises';
 import { EventEmitter, once } from 'node:events';
 import { createStreamBatcher, type StreamEvent } from './shared/chat-stream/index.mjs';
 import { StreamCapture } from './chatCapture.js';
@@ -11,7 +12,7 @@ interface ExecutionRow extends MessageRow { context_id: string }
 interface Active {
   prepared: PreparedChat; capture: StreamCapture; controller: AbortController; emitter: EventEmitter;
   sequence: number; frames: Array<{ seq: number; text: string }>; frameBytes: number;
-  done: boolean; phase: string; task: Promise<void>; lastPersist: number;
+  done: boolean; phase: string; task: Promise<void>; finished: Promise<void>; lastPersist: number;
 }
 const frame = (event: StreamEvent) => `id: ${event.sequence ?? 0}\nevent: ${event.event}\ndata: ${JSON.stringify(event)}\n\n`;
 
@@ -21,7 +22,17 @@ export class ChatExecutions {
     private readonly beginActivity: () => () => void = () => () => undefined,
     private readonly settled?: (prepared: PreparedChat, identity: Readonly<LocalIdentity>, completed: boolean) => Promise<void>) {}
 
-  async recoverInterrupted() {
+  // Only executions whose final write failed are eligible for live reconciliation.
+  private readonly pendingRecovery = new Set<string>();
+
+  async reconcileFailedWrites() {
+    const ids = [...this.pendingRecovery];
+    if (!ids.length) return;
+    await this.recoverInterrupted(ids);
+    for (const id of ids) this.pendingRecovery.delete(id);
+  }
+
+  async recoverInterrupted(ids: string[] | null = null) {
     // The local service has a single lifecycle owner. A process restart cannot prove tool outcomes.
     await this.db.query(`UPDATE messages SET metadata=metadata||$1::jsonb||jsonb_build_object(
       'executionSummary', $2::jsonb || COALESCE((SELECT jsonb_agg(CASE WHEN item->>'status' IN ('running','approval_required')
@@ -32,10 +43,11 @@ export class ChatExecutions {
       'transcript', COALESCE((SELECT jsonb_agg(CASE WHEN item->>'state' IN ('streaming','running','approval_required')
         THEN item||'{"state":"interrupted"}'::jsonb ELSE item END) FROM jsonb_array_elements(
         COALESCE(metadata->'transcript','[]'::jsonb)) item),'[]'::jsonb))
-      WHERE metadata->>'chatExecutionState'='running'`, [JSON.stringify({
-        chatExecutionState: 'interrupted', streamPhase: '服务已重启，执行已中断',
+      WHERE metadata->>'chatExecutionState'='running'
+        AND ($3::text[] IS NULL OR metadata->>'chatExecutionId'=ANY($3::text[]))`, [JSON.stringify({
+        chatExecutionState: 'interrupted', streamPhase: ids ? '执行结果保存失败' : '服务已重启，执行已中断',
       }), JSON.stringify([{ stage: 'chat_stream', status: 'failed',
-        description: '服务已重启，执行结果尚未确认；请检查已有操作后再继续' }])]);
+        description: ids ? '执行结果保存失败，请检查已有操作后再继续' : '服务已重启，执行结果尚未确认；请检查已有操作后再继续' }]), ids]);
   }
 
   owned(id: string, actorId: string): Promise<ExecutionRow> {
@@ -48,11 +60,12 @@ export class ChatExecutions {
     if (prepared.resumed || this.active.has(id)) return;
     const active: Active = { prepared, capture: new StreamCapture(), controller: new AbortController(),
       emitter: new EventEmitter(), sequence: 0, frames: [], frameBytes: 0, done: false,
-      phase: '等待模型响应', task: Promise.resolve(), lastPersist: Date.now() };
+      phase: '等待模型响应', task: Promise.resolve(), finished: Promise.resolve(), lastPersist: Date.now() };
     active.emitter.setMaxListeners(0);
     this.active.set(id, active);
     const release = this.beginActivity();
-    active.task = this.run(active, identity).then(async () => {
+    active.finished = this.run(active, identity);
+    active.task = active.finished.then(async () => {
       try { await this.settled?.(prepared, identity, active.capture.completed); }
       catch { console.error('CHAT_INBOX_SETTLEMENT_PENDING'); }
     }).finally(() => {
@@ -157,11 +170,19 @@ export class ChatExecutions {
       await reader?.cancel().catch(() => undefined);
       await save;
       try {
-        await this.persist(active, true);
+        // Retry only the idempotent snapshot write; never replay an upstream call.
+        for (let attempt = 0; ; attempt++) {
+          try { await this.persist(active, true); break; }
+          catch (error) {
+            if (error instanceof HttpError || attempt >= 2) throw error;
+            await delay(50 * (attempt + 1));
+          }
+        }
         active.done = true;
         this.emit(active, terminal || { event: 'error', data: { code: 'AI_STREAM_INTERRUPTED' } });
       } catch {
         active.done = true;
+        this.pendingRecovery.add(active.prepared.chatExecutionId!);
         active.capture.completed = false;
         active.capture.failure = '进展保存失败，请检查本机数据库';
         this.emit(active, { event: 'error', data: { code: 'CHAT_PERSIST_FAILED', message: '进展保存失败，请检查本机数据库', retryable: false } });
@@ -169,7 +190,7 @@ export class ChatExecutions {
     }
   }
 
-  async *follow(id: string, row: ExecutionRow, after: number, signal: AbortSignal): AsyncGenerator<string> {
+  async *follow(id: string, row: ExecutionRow, signal: AbortSignal): AsyncGenerator<string> {
     const active = this.active.get(id);
     const snapshot = () => {
       const message = active ? messageWire({ ...row, content: active.capture.content, metadata: this.metadata(active) }) : messageWire(row);
@@ -180,7 +201,6 @@ export class ChatExecutions {
     let cursor = active?.sequence ?? Number(row.metadata?.chatExecutionCursor || 0);
     const initiallyDone = !active || active.done;
     yield snapshot();
-    void after; // Snapshots are compact persisted projections; the live ring covers subsequent delivery gaps.
     if (initiallyDone) {
       const state = active ? this.metadata(active).chatExecutionState : row.metadata?.chatExecutionState;
       yield frame({ event: state === 'completed' ? 'done' : 'error', sequence: cursor,
@@ -222,10 +242,10 @@ export class ChatExecutions {
 
   async cancel(id: string) {
     const active = this.active.get(id);
-    if (!active || active.done) return false;
+    if (!active || active.done || active.capture.completed || active.controller.signal.aborted) return false;
     active.controller.abort(new Error('USER_CANCELLED'));
-    await active.task;
-    return true;
+    await active.finished;
+    return active.capture.cancelled;
   }
 
   async close() {

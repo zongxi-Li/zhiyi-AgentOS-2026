@@ -34,7 +34,7 @@ describe('chat execution subscription recovery', () => {
     }
     expect(content).toBe('ABCD')
     expect(reconnect).toHaveBeenCalledTimes(1)
-    expect(fetch.mock.calls[1][0]).toContain('/execution/events?after=2')
+    expect(fetch.mock.calls[1][0]).toContain('/execution/events')
     expect(fetch.mock.calls.every(call => !call[1].method)).toBe(true)
   })
 

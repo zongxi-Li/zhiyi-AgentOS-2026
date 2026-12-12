@@ -9,6 +9,7 @@ async function fixture(running=false, owned=true){
   const prepared={id:'assistant',conversation_id:'conversation',context_id:'context',metadata:{clientRequestId:command,chatExecutionId:'existing'}};
   const query=vi.fn(async(sql:string,params:any[])=>{
     if(sql.includes('FROM conversations WHERE'))return {rows:owned?[{id:'conversation',context_id:'context'}]:[],rowCount:owned?1:0};
+    if(sql.includes("m.metadata->>'chatExecutionId'=$2"))return {rows:owned?[prepared]:[],rowCount:owned?1:0};
     if(sql.includes("metadata->>'clientRequestId'"))return {rows:[{...prepared,metadata:{...prepared.metadata,clientRequestFingerprint:
       (await import('node:crypto')).createHash('sha256').update(JSON.stringify({text:'queued work',contextId:'context',workspaceMode:'chat',clientRequestId:command})).digest('hex')}}],rowCount:1};
     if(sql.includes("chatExecutionState'='running'"))return {rows:running?[{id:'running'}]:[],rowCount:running?1:0};
@@ -22,13 +23,19 @@ async function fixture(running=false, owned=true){
   })} as any;
   await registerChat(app,db,gateway);
   const request={params:{contextId:'context'},localIdentity:{actorId:'owner',tenantId:null},body:{action:'resume',revision:1}};
-  return {handler:handlers.get('/api/chat/inbox/:contextId'),request,gateway,query};
+  return {handler:handlers.get('/api/chat/inbox/:contextId'),cancel:handlers.get('/api/chat/executions/:id/cancel'),request,gateway,query};
 }
 
 describe('OScode gateway inbox admission',()=>{
   it('checks conversation ownership before accessing the inbox',async()=>{
     const f=await fixture(false,false);
     await expect(f.handler(f.request)).rejects.toMatchObject({statusCode:404});
+    expect(f.gateway.request).not.toHaveBeenCalled();
+  });
+  it('does not pause the current queue on a late cancellation of an older execution',async()=>{
+    const f=await fixture(true);
+    const id='12345678-1234-1234-1234-123456789abc';
+    await expect(f.cancel({...f.request,params:{id}})).resolves.toEqual({chatExecutionId:id,cancelled:false});
     expect(f.gateway.request).not.toHaveBeenCalled();
   });
   it('never starts a second execution while the conversation is running',async()=>{

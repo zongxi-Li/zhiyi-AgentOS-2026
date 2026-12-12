@@ -187,8 +187,10 @@ export async function registerChat(app: FastifyInstance, db: Database, gateway: 
   // persistent operation, sharing the same barrier across concurrent requests.
   let recovery: Promise<unknown> | undefined;
   const ready = async () => {
-    try { await (recovery ??= executions.recoverInterrupted()); }
-    catch { recovery = undefined; throw new HttpError(503, 'CHAT_RECOVERY_UNAVAILABLE'); }
+    try {
+      await (recovery ??= executions.recoverInterrupted().catch(error => { recovery = undefined; throw error; }));
+      await executions.reconcileFailedWrites();
+    } catch { throw new HttpError(503, 'CHAT_RECOVERY_UNAVAILABLE'); }
   };
   app.addHook('preClose', async () => executions.close());
   app.post('/api/chat/executions', async request => {
@@ -226,19 +228,17 @@ export async function registerChat(app: FastifyInstance, db: Database, gateway: 
       [actor(request), contextId])).rows[0];
     return {...value, latestExecution: latest?.execution, latestState: latest?.state};
   });
-  app.get<{ Params: { id: string }; Querystring: { after?: string } }>('/api/chat/executions/:id/events', async (request, reply) => {
+  app.get<{ Params: { id: string } }>('/api/chat/executions/:id/events', async (request, reply) => {
     await ready();
     const id = uuidValue(request.params.id)!;
     const row = await executions.owned(id, actor(request));
-    const after = Number(request.query.after ?? 0);
-    if (!Number.isSafeInteger(after) || after < 0) invalid('事件游标无效');
     reply.hijack();
     for (const [key, value] of Object.entries(reply.getHeaders())) if (value !== undefined) reply.raw.setHeader(key, value);
     reply.raw.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform',
       'X-Accel-Buffering': 'no', 'X-Context-Id': row.context_id });
     const abort = abortForReply(reply);
     try {
-      for await (const event of executions.follow(id, row, after, abort.controller.signal)) {
+      for await (const event of executions.follow(id, row, abort.controller.signal)) {
         if (!reply.raw.write(event)) await once(reply.raw, 'drain', { signal: abort.controller.signal });
       }
     } catch (error) { if (!abort.controller.signal.aborted) throw error; }
@@ -247,9 +247,9 @@ export async function registerChat(app: FastifyInstance, db: Database, gateway: 
   app.post<{ Params: { id: string } }>('/api/chat/executions/:id/cancel', async request => {
     await ready();
     const id = uuidValue(request.params.id)!;
-    const row = await executions.owned(id, actor(request));
-    const snapshot = await inbox(request.localIdentity!, row.context_id, {action:'list'});
-    await inbox(request.localIdentity!, row.context_id, {action:'hold', revision:snapshot.revision});
+    await executions.owned(id, actor(request));
+    // Only an actual stop triggers the local queue hold in settlement.
+    // A stale cancel cannot pause a newer execution or a Guest session.
     return { chatExecutionId: id, cancelled: await executions.cancel(id) };
   });
   const sync = async (request: FastifyRequest, reply: FastifyReply) => {
