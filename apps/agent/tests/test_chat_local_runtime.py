@@ -469,7 +469,7 @@ async def test_timeout_over_real_hands_http_terminates_process(monkeypatch, tmp_
     from pathlib import Path
     from adapters.tool.hands_http import HandsHttpTransport
     from adapters.transport.local_runtime import LocalRuntimeClient
-    hands = Path(__file__).resolve().parents[2] / 'agentOS' / 'src' / 'hands'
+    hands = Path(__file__).resolve().parents[2] / 'agentOS' / 'src' / 'components' / 'environment' / 'hands'
     node = shutil.which('node')
     tsx = hands / 'node_modules' / 'tsx' / 'dist' / 'cli.mjs'
     if not node or not tsx.exists() or not shutil.which('pwsh'):
