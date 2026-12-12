@@ -40,6 +40,37 @@
 
 ---
 
+## 阅读源码
+
+[架构与运行链路](docs/架构设计/README.md) · [六个应用目录](apps/README.md) · [内核分层](apps/agentOS/src/README.md) · [13 个部件](apps/agentOS/src/components/README.md) · [测试导航](TEST/README.md)
+
+想理解一条任务怎样执行，从[运行编排](apps/agentOS/src/runtime/orchestration/README.md)开始。排查聊天、桌面终端或文件工作区时，从[应用请求链](apps/README.md)选择对应入口。
+
+下图从五个平面定位一次 Mission 涉及的模块。实线表示任务推进方向，虚线表示治理能力的参与点。
+
+```mermaid
+flowchart TB
+    UI["交互与应用<br/>Vue · Fastify · FastAPI"]
+    Mission["控制<br/>工程目标与运行状态"]
+    Plan["认知与计算<br/>任务规划与图编译"]
+    Run["运行与资源<br/>就绪选择与资源绑定"]
+    Gov["治理与可信<br/>审计、记忆与恢复"]
+
+    UI -->|提交任务| Mission
+    Mission -->|目标与约束| Plan
+    Plan -->|编译结果| Run
+    Gov -.->|审核| Mission
+    Gov -.->|上下文| Plan
+    Gov -.->|证据与检查点| Run
+
+    classDef control fill:#eaf2ff,stroke:#547db6,color:#183b71
+    classDef compute fill:#e6f6f1,stroke:#398476,color:#115346
+    classDef govern fill:#f3edff,stroke:#8966bd,color:#4c3178
+    class UI,Mission control
+    class Plan,Run compute
+    class Gov govern
+```
+
 ## 为什么选择知弈？
 
 现有技术范式面临三重结构性瓶颈：
@@ -138,7 +169,7 @@ https://github.com/user-attachments/assets/bf8b4ce6-7716-49e8-9a69-28be89f147fc
 
 > 端-边-云目前完成的是**位置选择**基础链路；神经网络层级切分尚未实现，真实多设备部署与故障演示仍待验收。当前保留通用 ACG 执行与本机工作区纵切；职业能力 Pack 已从当前树删除。
 >
-> 完整方案文档：[比赛方案](docs/赛题与项目概述/比赛方案.pdf)
+> 完整方案文档：[比赛方案](docs/赛题/比赛方案.pdf)
 
 ---
 
@@ -250,24 +281,27 @@ npm run test
 
 ```text
 知弈 AgentOS
-├── apps/
-│   ├── agentOS/                #   内核 — 唯一执行真源
-│   │   └── src/
-│   │       ├── runtime/        #   ExecutionRuntime / 身份生命周期
-│   │       ├── components/     #   Planner / Executor / Communicator / Recovery
-│   │       ├── storage/        #   六类 Store 与查询投影
-│   │       └── support/        #   Packs / Skills / ACG 支撑结构
-│   ├── agent/                  # FastAPI 运行时
-│   │   ├── app/                #   Composition Root · API · 适配器
-│   │   └── packs/              #   通用 Agent Pack（当前仅 workspace）
-│   ├── backend/                # Fastify 平台业务、数据访问与 Python 网关
-│   ├── frontend/               # Vue 3 · Milan 工作台 + ACG 可视化
-│   └── desktop/                # Electron 桌面壳
-├── contracts/                  # AgentOS v2 接口契约
-├── benchmark/                  # 基准与冒烟脚本
-├── tools/                      # 端-边-云演示 / 终端调试界面
-├── ops/                        # Windows 原生运行/检查脚本（N01A/N03）
-└── docs/                       # 架构、开发记录与交付材料
+├── apps/                   应用与内核
+│   ├── frontend/           Vue 页面与工作台
+│   ├── desktop/            Electron 宿主
+│   ├── terminal/           本地交互式终端
+│   ├── backend/            Fastify 网关与 PostgreSQL 业务
+│   ├── agent/              FastAPI、模型工具接入与服务装配
+│   └── agentOS/src/        内核源码
+│       ├── runtime/        运行编排、事件与查询投影
+│       ├── components/     13 个业务部件
+│       ├── contracts/      共享合同
+│       ├── domain/         领域模型与约束
+│       ├── adapters/       模型、工具、Guest 等外部适配
+│       ├── storage/        V2 实体仓储
+│       ├── support/        工作流存储、并发与注册
+│       └── tools/          ACG 序列化与图形导出
+├── TEST/                   内核、架构与跨部件测试
+├── evals/                  专项评估
+├── scripts/                检查、维护与迁移脚本
+├── ops/                    原生启动与运行工具
+├── papers/                 研究材料与实验
+└── docs/                   架构、开发记录与交付材料
 ```
 
 本机运行数据不在仓库内，固定位于 `%LOCALAPPDATA%\ZhiyiNative\default\`（PostgreSQL cluster、
@@ -281,7 +315,7 @@ Memurai RDB/AOF、SQLite Store、uploads、workspace、Electron 用户数据与 
 | :------------------------------------------------------------------------------------------------------ | :--------------------------------- |
 | [文档总索引](docs/README.md)                                                                             | 所有文档的导航入口                 |
 | [当前架构图](docs/架构设计/kinlin-agentos-current-architecture.md)                                       | 请求链、执行内核、持久化与查询投影 |
-| [核心代码层次](docs/架构设计/02-知弈AgentOS-Core代码层次架构图.md)                                       | 代码架构与模块边界                 |
+| [核心代码层次](docs/架构设计/02-知弈AgentOS-Core代码层次架构图.md)                                       | 历史分层图，含旧 Java 网关         |
 | [ACG 引擎技术设计](docs/架构设计/05-ACG动态群体智能引擎技术设计.md)                                      | ACG 引擎深度设计                   |
 | [历史：律师 AgentOS 设计](docs/架构设计/06-知弈律师AgentOS技术设计文档.md)                               | 已下线的合同审查场景（历史设计）   |
 | [N03 原生运行说明](ops/scripts/infra/windows/native/README-N03.md)                                       | 依赖、启停、数据布局与冷备份       |

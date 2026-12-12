@@ -2,7 +2,7 @@
 
 > 视角：一次 ACG 请求从输入、规划、执行到输出与审计的真实主链。
 > 原则：`ExecutionRuntime` 是唯一执行真源；Identity V2 只做身份一致性、投影与查询。
-> 目录核对：2026-11-16。部件、编排和适配器目录见 [AgentOS 结构说明](../../apps/agentOS/README.md)。
+> 目录核对：2026-12-12。先看[五平面与实现对照](README.md)，部件、编排和适配器目录见 [AgentOS 结构说明](../../apps/agentOS/README.md)。
 >
 > Task / Step、AgentPool、资源调度、上下文、审查与局部修订的职责见 [ACG 器件协作合同](acg-component-coordination.md)。
 
@@ -11,17 +11,16 @@ flowchart TB
     U[用户]
 
     subgraph Product[产品接入层]
-        FE[Vue 3 Milan 工作台<br/>frontend/]
-        NG[Nginx<br/>静态资源与反向代理]
-        BE[Spring Boot Gateway<br/>backend/<br/>鉴权、用户与业务 API]
+        FE[Vue 3 工作台<br/>apps/frontend]
+        BE[Fastify Gateway<br/>apps/backend<br/>鉴权、用户与业务 API]
         PG[(PostgreSQL<br/>用户与产品业务数据)]
     end
 
     subgraph App[Python 应用与领域装配层]
-        API[FastAPI<br/>agent/app/main.py<br/>/ai/agentos/v2]
+        API[FastAPI<br/>apps/agent/app/main.py<br/>/ai/agentos/v2]
         COORD[RunExecutionCoordinator<br/>后台任务生命周期]
-        WIRE[Composition Root<br/>agent/app/execution/wiring.py]
-        PACKS[领域 Packs<br/>legal / programmer / education / writer]
+        WIRE[Composition Root<br/>apps/agent/app/execution/wiring.py]
+        PACKS[应用 Pack<br/>apps/agent/packs/workspace]
         EXT[模型、工具、检索适配器<br/>LLM Gateway / Tool Runtime / RAG]
     end
 
@@ -31,7 +30,8 @@ flowchart TB
         subgraph Plan[准备阶段]
             PLANNER[Planner<br/>意图与能力规划]
             BLUEPRINT[ACG Blueprint<br/>有类型节点与边]
-            COMPILER[ACGGraphCompiler<br/>冻结 Package、合同与 Binding]
+            PACKAGE[ACGPackageCompiler<br/>编译包与绑定规格]
+            COMPILER[ACGGraphCompiler<br/>校验包与构建执行图]
         end
 
         subgraph Execute[执行阶段]
@@ -57,19 +57,22 @@ flowchart TB
         PSTORE[(Provenance Store)]
         DSTORE[(Decision Store)]
         IDV2[(Identity V2<br/>Mission / TaskPlan / Blueprint / Run / Attempt<br/>查询投影，不执行节点)]
-        REDIS[(Redis<br/>资源租约与 Provider 状态)]
+        REDIS[(Memurai / Redis 协议<br/>资源租约与 Provider 状态)]
     end
 
-    U --> FE --> NG --> BE --> API
+    U --> FE --> BE --> API
     BE --> PG
     API --> COORD --> RT
     WIRE -. 启动装配 .-> API
     WIRE -. 注册 .-> PACKS
     WIRE -. 注入 .-> EXT
 
-    RT --> PLANNER --> BLUEPRINT --> COMPILER --> GRAPH
-    GRAPH --> SCHED --> RESOURCE --> NODE
-    NODE --> PACKS
+    RT --> PLANNER --> BLUEPRINT --> PACKAGE --> COMPILER --> GRAPH
+    GRAPH -->|查询就绪步骤| SCHED
+    GRAPH -->|执行回调| READY[运行时就绪节点回调]
+    READY -->|申请绑定| RESOURCE
+    READY -->|绑定成功| NODE
+    PACKS -. 提供能力 .-> PLANNER
     NODE --> EXT
 
     GRAPH <--> COMM
@@ -99,15 +102,15 @@ flowchart TB
     class RT,GRAPH,NODE core;
     class IDV2 projection;
     class WSTORE,CSTORE,VSTORE,MSTORE,PSTORE,DSTORE,REDIS,PG store;
-    class FE,NG,BE product;
+    class FE,BE product;
 ```
 
 ## 阅读顺序
 
-1. 用户请求经 Vue、Nginx、Spring Gateway 到达 FastAPI。
+1. Vue 发起 Mission 请求，[Fastify 网关](../../apps/backend/src/gateway.ts) 将 `/api/agentos/v2` 转发到 FastAPI 的 `/ai/agentos/v2`。
 2. FastAPI 的 Coordinator 只管理异步任务生命周期，不承担图执行语义。
 3. 唯一的 `ExecutionRuntime` 创建或读取 Mission/Run，调用 Planner 形成 Blueprint。
-4. Compiler 将 Blueprint 冻结为可执行 Package；ExecutionGraph 按控制流推进，委派 Scheduler 选择依赖已满足的就绪集。
+4. [包编译器](../../apps/agentOS/src/components/planner/package_compiler.py) 生成执行包，[图编译器](../../apps/agentOS/src/components/executor/compiler.py) 校验并构建执行图。ExecutionGraph 按控制流推进，委派 Scheduler 选择就绪步骤。
 5. Resource 提供资源绑定和容量租约，NodeRunner 装配最小 ContextPack、调用 Agent、审计并提交引用。当前就绪选择与资源准入分阶段执行。
 6. Workflow、Checkpoint、正文、Memory、Provenance、Decision 分开持久化。
 7. Identity V2 消费生命周期事件并形成稳定查询投影，但绝不调度或执行节点。

@@ -15,6 +15,12 @@ Docker 时代的 RFC、实施与验收文档，以及 2026 年 5–8 月的早�
 - **阶段证据**：记录某个阶段实际做了什么、如何验证以及当时的结论；用于审计和追溯，不替代当前基线。
 - **设计归档**：保留早期设想和演进过程，不作为当前能力承诺。
 
+## 阅读源码
+
+[五平面与实现对照](架构设计/README.md) → [应用导航](../apps/README.md) → [内核分层](../apps/agentOS/src/README.md) → [部件索引](../apps/agentOS/src/components/README.md) → [测试入口](../TEST/README.md)
+
+先按问题查找当前入口。旧设计中的 Java 网关、容器部署和旧部件名仅用于追溯演进。
+
 ## 下一阶段开发
 
 | 文档 | 性质 | 用途 |
@@ -45,7 +51,7 @@ Docker 时代的 RFC、实施与验收文档，以及 2026 年 5–8 月的早�
 | 文档 | 说明 |
 | --- | --- |
 | [当前 AgentOS 架构图](架构设计/kinlin-agentos-current-architecture.md) | 当前请求链、执行内核、持久化与查询投影 |
-| [02-Core 代码层次架构图](架构设计/02-知弈AgentOS-Core代码层次架构图.md) | Core / Java / 前端代码层次架构 |
+| [02-Core 代码层次架构图](架构设计/02-知弈AgentOS-Core代码层次架构图.md) | 历史分层图，含旧 Java 网关 |
 | [03-Agent 应用层结构](架构设计/03-知弈Agent应用层结构.md) | 知弈 Agent 应用层结构 |
 | [05-ACG 动态群体智能引擎技术设计](架构设计/05-ACG动态群体智能引擎技术设计.md) | ACG 动态群体智能引擎技术设计 |
 | [06-知弈律师 AgentOS 技术设计文档](架构设计/06-知弈律师AgentOS技术设计文档.md) | 律师 AgentOS 技术设计文档 |
@@ -113,11 +119,10 @@ S01 ~ S03-02C2A-1 六册阶段合并记录与 GATE 性能样本已移入
 
 | 文档 / 目录 | 说明 |
 | --- | --- |
-| [比赛方案](赛题与项目概述/比赛方案.pdf) | 赛题方案全文（PDF） |
-| [video_intro/](演示与交付/video_intro/) | AgentOS 演示视频页面与配套素材 |
+| [比赛方案](赛题/比赛方案.pdf) | 赛题方案全文（PDF） |
 | [品牌素材](assets/brand/) | 花环标识与 wordmark |
 
-## 仓库外操作文档
+## 随代码维护的操作文档
 
 运行与验收脚本附近的 README 属于就地操作手册，保留在其脚本目录，不迁入 `docs/`，避免文档与实际脚本分离。
 
@@ -126,7 +131,6 @@ S01 ~ S03-02C2A-1 六册阶段合并记录与 GATE 性能样本已移入
 | [N03 原生持久环境](../ops/scripts/infra/windows/native/README-N03.md) | 日常启停、数据布局、冷备份/恢复、桌面壳 |
 | [N01A 原生执行基线](../ops/scripts/infra/windows/native/README.md) | 原生执行器、隔离与依赖准备 |
 | [Electron 桌面宿主](../apps/desktop/electron/README.md) | 开发、构建、打包与安全基线 |
-| [TUI 开发手册](../tools/tui/tui.md) | 终端工作台连接 N03 AI 服务 |
 
 ## 维护约定
 
