@@ -5,7 +5,6 @@ import { SESSION_KEY } from '@/features/auth/storage'
 
 vi.mock('@/views/ChatView.vue', () => ({ default: { template: '<main>Chat</main>' } }))
 vi.mock('@/views/HistoryView.vue', () => ({ default: { template: '<main>History</main>' } }))
-vi.mock('@/views/ResourceCenterView.vue', () => ({ default: { template: '<main>Resources</main>' } }))
 vi.mock('@/views/ResourceOverviewView.vue', () => ({ default: { template: '<main>Resource overview</main>' } }))
 vi.mock('@/views/ResourceManagementView.vue', () => ({ default: { template: '<main>Resource management</main>' } }))
 vi.mock('@/views/ResourceMarketplaceView.vue', () => ({ default: { template: '<main>Resource marketplace</main>' } }))
