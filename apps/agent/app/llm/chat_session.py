@@ -195,6 +195,20 @@ def session_identity(scope, model, base_url, role_id):
     return scope + ':' + hashlib.sha256(json.dumps([base_url.rstrip('/'), model, role_id]).encode()).hexdigest()
 
 
+def has_protocol_history(context_id, model, base_url, role_id):
+    """Match open_chat_session without materializing the transcript or opening a Runner."""
+    from contextlib import closing
+    scope = conversation_scope(context_id)
+    path = APP_DATA_DIR / 'oscode_sessions.sqlite3'
+    if not scope or not context_id or not path.exists():
+        return False
+    identity = session_identity(scope, model, base_url, role_id)
+    with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='agent_messages'").fetchone():
+            return False
+        return db.execute("SELECT 1 FROM agent_messages WHERE session_id=? LIMIT 1", (identity,)).fetchone() is not None
+
+
 async def read_context_usage(context_id, model, base_url, role_id):
     """Read the existing scoped projection without acquiring or cancelling a live Runner."""
     scope = conversation_scope(context_id)

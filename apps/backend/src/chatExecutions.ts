@@ -96,6 +96,7 @@ export class ChatExecutions {
       ...(metadata.executionSummary as any[]).filter(item => item.stage !== 'chat_stream'),
     ];
     return { ...metadata, responseTimings: {...metadata.responseTimings as object, gatewayPrepareMs: active.prepared.gatewayPrepareMs},
+      workspaceTarget: active.prepared.body.workspace_target ?? 'local',
       chatExecutionId: active.prepared.chatExecutionId, chatExecutionState: state,
       chatExecutionCursor: active.sequence + (finished && !active.done ? 1 : 0), streamPhase: active.phase };
   }
@@ -142,8 +143,17 @@ export class ChatExecutions {
       touch();
       const maximum = this.config.streamMaxDurationMs || 1800000;
       totalTimer = setTimeout(() => active.controller.abort(new Error('SSE_MAX_DURATION')), maximum); totalTimer.unref();
-      const response = await this.gateway.request('/ai/chat/text/stream', { identity, method: 'POST', body: active.prepared.body,
-        headers: { Accept: 'text/event-stream' }, signal: active.controller.signal });
+      const {body, loadHistory} = active.prepared;
+      const requestStream = (payload: Record<string, unknown>) => this.gateway.request('/ai/chat/text/stream',
+        { identity, method: 'POST', body: payload, headers: { Accept: 'text/event-stream' }, signal: active.controller.signal });
+      let response = await requestStream(body);
+      // Only this explicit pre-execution handshake permits a second POST.
+      if (loadHistory && response.status === 428 && response.headers.get('x-chat-bootstrap') === 'required') {
+        await response.body?.cancel();
+        const context = await loadHistory();
+        active.controller.signal.throwIfAborted();
+        response = await requestStream({...body, defer_history: false, context});
+      }
       if (!response.ok || !response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
         throw new Error('AI_INVALID_STREAM');
       }

@@ -145,3 +145,22 @@ async def test_manual_command_uses_durable_protocol_and_survives_browser_reload(
     async with chat_session.open_chat_session(body['context_id'],'mock',body['base_url'],None,[]) as restored:
         assert await restored.get_items()==data['messages']
         assert await chat_session.SQLiteSession.get_items(restored)==raw
+
+
+async def test_deferred_history_negotiates_only_before_execution(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from app.api import chat
+    from app.llm import chat_session
+    monkeypatch.setattr(chat_session, "APP_DATA_DIR", tmp_path)
+    monkeypatch.setattr(chat_session, "current_trusted_user", lambda: SimpleNamespace(user_id="user", tenant_id="tenant"))
+    params = dict(context_id="thread", text="next", model="mock", base_url="http://example.test", defer_history=True)
+    cold = await chat.chat_text_stream(chat.ChatRequest(**params), None)
+    assert cold.status_code == 428 and cold.headers["x-chat-bootstrap"] == "required"
+    async with chat_session.open_chat_session("thread", "mock", params["base_url"], None, [{"role": "user", "content": "old"}]):
+        pass
+    warm = await chat.chat_text_stream(chat.ChatRequest(**params), None)
+    assert warm.status_code == 200
+    await warm.body_iterator.aclose()
+    for change in ({"model": "other"}, {"role_id": "other"}, {"context_id": "new"}):
+        response = await chat.chat_text_stream(chat.ChatRequest(**(params | change)), None)
+        assert response.status_code == 428

@@ -119,6 +119,7 @@ export interface Message {
   content: string
   transcript?: TranscriptBlock[]
   chatExecutionId?: string
+  workspaceTarget?: ChatWorkspaceTarget
   chatExecutionState?: string
   fileUrl?: string
   createdAt?: Date
@@ -177,6 +178,8 @@ export interface Message {
 /** Shared persisted fields; callers retain their own stream state and usage authority. */
 function restoreMessageMetadata(metadata: Record<string, any> = {}): Partial<Message> {
   const restored: Partial<Message> = {
+    ...(metadata.workspaceTarget === 'rcore' || metadata.workspaceTarget === 'local'
+      ? { workspaceTarget: metadata.workspaceTarget } : {}),
     transcript: restoreTranscript(metadata.transcript),
     sources: metadata.sources,
     cachedTokens: metadata.cached_tokens,
@@ -622,6 +625,7 @@ export const useChatStore = defineStore('chat', () => {
       role: 'assistant',
       content: '',
       createdAt: new Date(),
+      workspaceTarget: workspaceMode === 'chat' ? workspaceTarget.value : 'local',
       modelInfo: runtimeSettings.selectedModel || '系统默认',
       thinkingState: runtimeSettings.thinkingMode === 'disabled' ? undefined : 'thinking',
       requestedThinkingMode: runtimeSettings.thinkingMode,
@@ -1248,6 +1252,8 @@ export const useChatStore = defineStore('chat', () => {
 
 
       const latestReply = [...messages.value].reverse().find(message => message.role === 'assistant')
+      // Restore the visible picker only. The runtime checks the current grant on every turn.
+      workspaceTarget.value = latestReply?.workspaceTarget ?? 'local'
       const lastWithUsage = [...messages.value]
         .reverse()
         .find(msg => msg.role === 'assistant' && (

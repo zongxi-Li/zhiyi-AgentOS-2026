@@ -333,3 +333,21 @@ describe('Chat stream termination', () => {
     expect(store.isStreaming).toBe(false)
   })
 })
+
+describe('execution target history', () => {
+  it('restores the last execution target, clearing the previous conversation selection for old records', async () => {
+    setActivePinia(createPinia())
+    const store = useChatStore()
+    vi.spyOn(conversationApi, 'getConversation').mockImplementation(async id => ({contextId:id, workspaceMode:'chat'} as any))
+    vi.spyOn(chatApi, 'getHistory').mockResolvedValueOnce([
+      { id: 'reply', role: 'ASSISTANT', content: 'result', metadata: {workspaceTarget:'rcore'} }
+    ] as any).mockResolvedValueOnce([])
+    vi.spyOn(chatApi, 'getContextUsage').mockResolvedValue({} as any)
+    try {
+      await store.loadHistory('guest')
+      expect(store.workspaceTarget).toBe('rcore')
+      await store.loadHistory('legacy')
+      expect(store.workspaceTarget).toBe('local')
+    } finally { vi.restoreAllMocks() }
+  })
+})

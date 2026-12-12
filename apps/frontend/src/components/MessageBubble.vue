@@ -370,6 +370,7 @@ interface Props {
     tokensUsed?: number
     sources?: Source[]
     reasoningPath?: ReasoningStep[]
+    workspaceTarget?: 'local' | 'rcore'
     modelInfo?: string
     thinkingState?: 'thinking' | 'complete' | 'error'
     streamError?: string
@@ -481,7 +482,7 @@ const hasDetails = computed(() => {
     props.message.effectiveThinkingMode ||
     props.message.reasoningTokens ||
     (props.message.executionSummary && props.message.executionSummary.length > 0) ||
-    props.message.modelInfo
+    props.message.workspaceTarget || props.message.modelInfo
   )
 })
 
@@ -508,6 +509,7 @@ const formatTokenCount = (value: number) => {
 
 const thinkingMetaChips = computed(() => {
   const chips: Array<{ label: string; value: string }> = []
+  if (props.message.workspaceTarget) chips.push({ label: '工作区', value: props.message.workspaceTarget === 'rcore' ? 'rCore Guest' : '本机' })
   if (props.message.modelInfo) chips.push({ label: '模型', value: props.message.modelInfo })
   if (props.message.effectiveThinkingMode) chips.push({ label: '强度', value: thinkingModeLabel.value })
   if (props.message.reasoningTokens) {

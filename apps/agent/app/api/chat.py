@@ -3,7 +3,7 @@
 """
 from agents.exceptions import MaxTurnsExceeded
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from openai import APIConnectionError, APIStatusError, APITimeoutError, BadRequestError
 from pydantic import BaseModel, ConfigDict, Field
 from typing import List, Dict, Literal, Optional
@@ -17,11 +17,9 @@ from app.services.aiservice import AIService
 from app.config import settings
 from app.api.chat_compaction import router as compaction_router
 from app.ai_engine.model_runtime import (
-    apply_reasoning_instruction,
     list_system_runtime_models,
     model_capability_summary,
     resolve_system_runtime_config,
-    stream_with_runtime_model,
 )
 from app.llm.chat_stream import ChatStreamEvent, ChatStreamEventType
 from app.tools import get_chat_tool_runtime
@@ -50,6 +48,7 @@ class ChatRequest(BaseModel):
     context_id: Optional[str] = None
     context: Optional[List[Dict[str, str]]] = None
     context_projection: bool = False
+    defer_history: bool = False
     model: Optional[str] = None
     base_url: Optional[str] = None
     api_key: Optional[str] = None
@@ -622,6 +621,18 @@ async def _stream_sse_events(
 @router.post("/chat/text/stream")
 async def chat_text_stream(chat_request: ChatRequest, http_request: Request):
     """流式文本对话 (SSE)"""
+    if chat_request.defer_history and chat_request.context is None:
+        from app.llm.chat_session import has_protocol_history
+        # Resolve the same provider route used by AgentsToolRuntime before any side effects.
+        if not chat_request.base_url and not chat_request.api_key:
+            model, base, key = resolve_system_runtime_config(chat_request.model or "")
+            chat_request.model, chat_request.base_url, chat_request.api_key = model, base, key
+        if chat_request.inbox_profile or not await asyncio.to_thread(
+            has_protocol_history, chat_request.context_id, chat_request.model or "",
+            chat_request.base_url or "", chat_request.role_id,
+        ):
+            return Response(status_code=428, headers={"X-Chat-Bootstrap": "required"})
+
     async def event_stream():
         preparation_started = time.perf_counter()
         request_id = f"chat_{uuid4().hex}"
@@ -691,76 +702,6 @@ async def chat_text_cancel(request: ChatExecutionCancelRequest):
     cancelled = await get_chat_tool_runtime().cancel(request.request_id)
     return {"requestId": request.request_id, "cancelled": cancelled}
 
-
-async def _plain_text_stream_events(
-    chunks,
-    *,
-    request_id: str,
-    thinking_mode: str,
-    model: str,
-):
-    sequence = 0
-    started = time.perf_counter()
-    reasoning_started = thinking_mode != "disabled"
-    if reasoning_started:
-        sequence += 1
-        yield ChatStreamEvent(
-            event=ChatStreamEventType.REASONING_START,
-            request_id=request_id,
-            sequence=sequence,
-            data={
-                "requestedThinkingMode": thinking_mode,
-                "effectiveThinkingMode": thinking_mode,
-            },
-        )
-    first_content = True
-    async for chunk in chunks:
-        if chunk and first_content and reasoning_started:
-            sequence += 1
-            yield ChatStreamEvent(
-                event=ChatStreamEventType.REASONING_END,
-                request_id=request_id,
-                sequence=sequence,
-                data={"reasoningPhaseMs": int((time.perf_counter() - started) * 1000)},
-            )
-        first_content = False
-        if chunk:
-            sequence += 1
-            yield ChatStreamEvent(
-                event=ChatStreamEventType.CONTENT_DELTA,
-                request_id=request_id,
-                sequence=sequence,
-                data={"delta": str(chunk)},
-            )
-    if first_content and reasoning_started:
-        sequence += 1
-        yield ChatStreamEvent(
-            event=ChatStreamEventType.REASONING_END,
-            request_id=request_id,
-            sequence=sequence,
-            data={"reasoningPhaseMs": int((time.perf_counter() - started) * 1000)},
-        )
-    latency_ms = int((time.perf_counter() - started) * 1000)
-    sequence += 1
-    yield ChatStreamEvent(
-        event=ChatStreamEventType.USAGE,
-        request_id=request_id,
-        sequence=sequence,
-        data={
-            "latencyMs": latency_ms,
-            "requestedModel": model,
-            "effectiveModel": model,
-            "requestedThinkingMode": thinking_mode,
-            "effectiveThinkingMode": thinking_mode,
-        },
-    )
-    sequence += 1
-    yield ChatStreamEvent(
-        event=ChatStreamEventType.DONE,
-        request_id=request_id,
-        sequence=sequence,
-        data={"status": "completed", "latencyMs": latency_ms},
-    )
 
 @router.post("/chat/voice")
 async def chat_voice(

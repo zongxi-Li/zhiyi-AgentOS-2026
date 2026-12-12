@@ -15,6 +15,7 @@ export interface PreparedChat {
   conversationId: string; contextId: string; actorId: string; body: Record<string, unknown>;
   assistantId?: string; chatExecutionId?: string; resumed?: boolean;
   gatewayPrepareMs?: number;
+  loadHistory?: () => Promise<ReturnType<typeof bootstrapHistory>>;
 }
 export interface ChatConfig { streamIdleTimeoutMs?: number; streamMaxDurationMs?: number }
 
@@ -73,16 +74,15 @@ export async function prepareChat(db: Database, actorId: string, input: unknown,
       conversation = await one<ConversationRow>(client, `INSERT INTO conversations(user_id,role_id,context_id,title,workspace_mode)
         VALUES($1,$2,$3,$4,$5) RETURNING *`, [actorId, roleId, 'ctx_' + randomUUID(), text.length > 50 ? text.slice(0, 50) + '...' : text, mode]);
     }
-    if (body.context === undefined) {
-      const history = await client.query<MessageRow>(`SELECT role,content,file_url,
-        jsonb_build_object('executionSummary',metadata->'executionSummary') AS metadata
-        FROM messages WHERE conversation_id=$1 ORDER BY created_at,id`, [conversation.id]);
-      body.context = bootstrapHistory(history.rows);
-    }
     if (persistent && (await client.query(`SELECT id FROM messages WHERE conversation_id=$1
       AND metadata->>'chatExecutionState'='running' LIMIT 1`, [conversation.id])).rowCount) {
       throw new HttpError(409, 'CHAT_SESSION_BUSY', '这个对话仍在回复，请先停止生成再继续');
     }
+    // Existing protocol sessions do not need a PostgreSQL transcript on every turn.
+    // Keep explicit projections, legacy routes and queued guides on their existing paths.
+    const deferred = persistent && contextId && !queuedGuideId && body.context === undefined;
+    if (deferred) body.defer_history = true;
+    else if (body.context === undefined) body.context = await loadBootstrapHistory(client, conversation.id);
     const priorGuide = queuedGuideId ? (await client.query<MessageRow>(
       `SELECT * FROM messages WHERE conversation_id=$1 AND metadata->>'inboxCommandId'=$2`,
       [conversation.id, queuedGuideId])).rows[0] : undefined;
@@ -91,7 +91,7 @@ export async function prepareChat(db: Database, actorId: string, input: unknown,
     if (!persistent) return { conversationId: conversation.id, contextId: conversation.context_id, actorId, body };
     const chatExecutionId = randomUUID();
     const assistant = await saveMessage(client, conversation.id, actorId, 'ASSISTANT', '', {
-      chatExecutionId, chatExecutionState: 'running', chatExecutionCursor: 0, clientRequestId,
+      chatExecutionId, workspaceTarget: workspaceTarget ?? 'local', chatExecutionState: 'running', chatExecutionCursor: 0, clientRequestId,
       clientRequestFingerprint: fingerprint, transcript: [],
       executionSummary: [{ stage: 'chat_stream', status: 'running', description: '等待模型响应' }],
     });
@@ -99,9 +99,20 @@ export async function prepareChat(db: Database, actorId: string, input: unknown,
     await client.query(`UPDATE messages SET created_at=GREATEST(clock_timestamp(),
       (SELECT created_at FROM messages WHERE id=$2)+interval '1 microsecond') WHERE id=$1`, [assistant.id, userMessage.id]);
     return { conversationId: conversation.id, contextId: conversation.context_id, actorId, body,
-      assistantId: assistant.id, chatExecutionId };
+      assistantId: assistant.id, chatExecutionId,
+      ...(deferred ? {loadHistory: () => loadBootstrapHistory(db, conversation.id, userMessage.id)} : {}) };
   });
 }
+async function loadBootstrapHistory(client: Connection, conversationId: string, before?: string) {
+  // A deferred bootstrap runs after commit. Exclude this turn and later inbox deliveries.
+  const history = await client.query<MessageRow>(`SELECT role,content,file_url,
+    jsonb_build_object('executionSummary',metadata->'executionSummary') AS metadata
+    FROM messages WHERE conversation_id=$1
+    AND ($2::uuid IS NULL OR (created_at,id) < (SELECT created_at,id FROM messages WHERE id=$2))
+    ORDER BY created_at,id`, [conversationId, before ?? null]);
+  return bootstrapHistory(history.rows);
+}
+
 function unfinished(message: MessageRow) {
   const summary = message.metadata?.executionSummary;
   return message.role === 'ASSISTANT' && Array.isArray(summary) && summary.some(item =>
@@ -137,7 +148,7 @@ async function persistCapture(db: Database, prepared: PreparedChat, capture: Str
   await transaction(db, async client => {
     await ownedConversation(client, prepared.conversationId, prepared.actorId, true);
     await saveMessage(client, prepared.conversationId, prepared.actorId, 'ASSISTANT',
-      capture.content || capture.failure || '回复连接中断，请重试', capture.metadata(prepared.body.model));
+      capture.content || capture.failure || '回复连接中断，请重试', { ...capture.metadata(prepared.body.model), workspaceTarget: prepared.body.workspace_target ?? 'local' });
   });
 }
 
@@ -270,7 +281,7 @@ export async function registerChat(app: FastifyInstance, db: Database, gateway: 
       const data = objectValue(await response.json());
       if (typeof data.text !== 'string' || !data.text) throw new HttpError(502, 'AI_EMPTY_RESPONSE');
       const metadata = data.metadata && typeof data.metadata === 'object' ? data.metadata as Record<string, unknown> : {};
-      const combined = { ...metadata, confidence: data.confidence, tokens_used: data.tokens_used ?? data.tokensUsed,
+      const combined = { ...metadata, workspaceTarget: prepared.body.workspace_target ?? 'local', confidence: data.confidence, tokens_used: data.tokens_used ?? data.tokensUsed,
         model_info: data.model_info ?? data.modelInfo, sources: data.sources, reasoning_path: data.reasoning_path ?? data.reasoningPath };
       await transaction(db, async client => {
         await ownedConversation(client, prepared.conversationId, prepared.actorId, true);

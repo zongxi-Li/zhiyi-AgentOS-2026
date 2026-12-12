@@ -179,6 +179,18 @@ describe.skipIf(!existsSync(postgres))('isolated PostgreSQL business integration
     const publicMessage = (await app.inject(`/api/chat/history/${first.contextId}`)).json()[1];
     expect(publicMessage.metadata).not.toHaveProperty('clientRequestFingerprint');
     expect(publicMessage.metadata).not.toHaveProperty('clientRequestId');
+    const followup = await prepareChat(db, legacyUserId, {text:'next',context_id:first.contextId,
+      workspace_target:'rcore',clientRequestId:randomUUID()}, true);
+    expect(followup.body).toMatchObject({defer_history:true});
+    expect(followup.body.context).toBeUndefined();
+    const bootstrap = await followup.loadHistory!();
+    expect(bootstrap[0]).toMatchObject({role:'user',content:command.text});
+    expect(bootstrap.some(item => item.content === 'next')).toBe(false);
+    await executions.recoverInterrupted(['unrelated']);
+    expect((await executions.owned(followup.chatExecutionId!, legacyUserId)).metadata).toMatchObject({
+      chatExecutionState:'running', workspaceTarget:'rcore'});
+    await executions.recoverInterrupted([followup.chatExecutionId!]);
+    expect((await executions.owned(followup.chatExecutionId!, legacyUserId)).metadata?.chatExecutionState).toBe('interrupted');
     await db.query('DELETE FROM conversations WHERE id=$1', [first.conversationId]);
     await expect(executions.owned(first.chatExecutionId!, legacyUserId)).rejects.toMatchObject({statusCode: 404});
   });

@@ -136,3 +136,25 @@ it('does not wait for inbox settlement to confirm stopping the upstream', async 
     expect(f.upstream().aborted).toBe(true);
   } finally { release(); await f.executions.close(); }
 });
+
+it.each([true, false])('only bootstraps on a cold protocol session (cold=%s)', async cold => {
+  const loadHistory = vi.fn(async () => [{role: 'user', content: 'prior'}]);
+  const request = vi.fn(async (_path: string, {body}: any) => {
+    if (cold && body.defer_history) return new Response(null, {status:428, headers:{'x-chat-bootstrap':'required'}});
+    return new Response(new ReadableStream({start(c) {
+      c.enqueue(wire('content_delta', {delta: 'ok'})); c.enqueue(wire('done', {status:'completed'})); c.close();
+    }}), {headers:{'content-type':'text/event-stream'}});
+  });
+  const writes: any[] = [];
+  const db = {query: async (_sql: string, params: any[]) => { writes.push(JSON.parse(params[3])); return {rowCount:1}; }};
+  const executions = new ChatExecutions(db as any, {request} as any, {});
+  executions.start({conversationId:'conv',contextId:'ctx',actorId:'actor',assistantId:'msg',chatExecutionId:'exec',
+    body:{defer_history:true, workspace_target:'rcore'},loadHistory}, {actorId:'actor',tenantId:null});
+  try {
+    await vi.waitFor(() => expect(writes.at(-1)).toMatchObject({chatExecutionState:'completed', workspaceTarget:'rcore'}));
+    expect(loadHistory).toHaveBeenCalledTimes(cold ? 1 : 0);
+    expect(request).toHaveBeenCalledTimes(cold ? 2 : 1);
+    expect(request.mock.calls[0][1].body.context).toBeUndefined();
+    if (cold) expect(request.mock.calls[1][1].body.context).toEqual([{role:'user',content:'prior'}]);
+  } finally { await executions.close(); }
+});

@@ -80,7 +80,7 @@ export function conversationWire(row: ConversationRow) {
 const metadataKeys = new Set(['confidence', 'tokens_used', 'totalTokens', 'effectiveModel', 'model_info',
   'requestedThinkingMode', 'effectiveThinkingMode', 'effectiveReasoningEffort', 'reasoningPhaseMs',
   'inputTokens', 'reasoningTokens', 'outputTokens', 'latencyMs', 'thinkingEnabled', 'reasoningContent',
-  'reasoningTruncated', 'executionSummary', 'sources', 'transcript', 'chatExecutionId', 'chatExecutionState', 'chatExecutionCursor', 'streamPhase',
+  'reasoningTruncated', 'workspaceTarget', 'executionSummary', 'sources', 'transcript', 'chatExecutionId', 'chatExecutionState', 'chatExecutionCursor', 'streamPhase',
   'cached_tokens', 'cacheUsageAvailable', 'protocolSession', 'last_input_tokens', 'last_output_tokens',
   'contextWindowTokens', 'contextInputTokens', 'contextMeasurement', 'requestBodyBytes', 'responseTimings', 'contextFixedTokens', 'contextTokenMethod',
   'workingContext', 'contextUsage', 'projectionVersion', 'archivedItems', 'providerRequest', 'attemptId', 'turn', 'retryAttempt']);
