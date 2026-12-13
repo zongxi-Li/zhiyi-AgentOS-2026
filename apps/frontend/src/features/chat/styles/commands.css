@@ -1,0 +1,134 @@
+/* Slash-command panel floating above the composer (Codex/ZCode reference).
+   Same centered column as .composer-card so the edges line up. */
+.composer-command-menu {
+  width: min(100%, 780px);
+  margin: 0 auto 8px;
+  padding: 6px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  background: var(--el-bg-color-overlay);
+  box-shadow: var(--el-box-shadow-light);
+}
+.composer-command-menu__header {
+  padding: 2px 8px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-regular);
+}
+.composer-command-menu__item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--el-text-color-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.composer-command-menu__item:hover,
+.composer-command-menu__item:focus-visible { background: var(--el-fill-color); }
+.composer-command-menu__name { font-size: 13px; font-weight: 500; white-space: nowrap; }
+.composer-command-menu__desc {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  overflow-wrap: anywhere;
+}
+.composer-command-menu__footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 2px;
+  font-size: 11px;
+  color: var(--el-text-color-placeholder);
+}
+.command-menu-pop-enter-active { transition: opacity 0.16s ease, transform 0.16s ease; }
+.command-menu-pop-leave-active { transition: opacity 0.12s ease; }
+.command-menu-pop-enter-from { opacity: 0; transform: translateY(4px); }
+.command-menu-pop-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .command-menu-pop-enter-active,
+  .command-menu-pop-leave-active { transition: none; }
+}
+/* Codex-style compaction entry, docked inside the composer above the footer. */
+.compaction-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 14px 2px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+  animation: compaction-row-in 0.24s ease both;
+}
+.compaction-row__icon {
+  flex: none;
+  display: inline-flex;
+  margin-top: 3.5px;
+  color: var(--el-text-color-secondary);
+}
+.compaction-row.is-running .compaction-row__icon { animation: compaction-pulse 1.6s ease-in-out infinite; }
+.compaction-row.is-warning,
+.compaction-row.is-warning .compaction-row__icon { color: var(--el-color-warning); }
+.compaction-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.compaction-row.is-success .compaction-row__title { color: var(--el-text-color-regular); }
+.compaction-row__detail { font-size: 12px; color: var(--el-text-color-placeholder); }
+@keyframes compaction-row-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes compaction-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .compaction-row { animation: none; }
+  .compaction-row.is-running .compaction-row__icon { animation: none; }
+}
+.chat-view {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+
+.chat-workspace-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 var(--wb-tab-height);
+  height: var(--wb-tab-height);
+  box-sizing: border-box;
+  padding: 0 16px;
+  background: var(--wb-surface-pane);
+  color: var(--wb-text-secondary);
+  font-size: 11px;
+}
+.chat-workspace-header .el-icon { color: var(--wb-accent); }
+.chat-workspace-header span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-workspace-status {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  height: var(--workbench-status-bar-height, 22px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  background: var(--wb-surface-section);
+  color: var(--wb-text-muted);
+  font-size: 10px;
+}
+.chat-workspace-status__model { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

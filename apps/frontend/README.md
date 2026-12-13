@@ -6,7 +6,7 @@
 
 | 场景 | 入口 | 继续追踪 |
 | --- | --- | --- |
-| OScode 聊天 | [ChatView](src/views/ChatView.vue) | [状态与发送](src/stores/chat.ts) · [流式订阅](src/features/chat/executionStream.ts) · [消息展示](src/components/MessageBubble.vue) |
+| OScode 聊天 | [ChatView](src/views/ChatView.vue) | [状态与发送](src/stores/chat.ts) · [聊天模块](src/features/chat/README.md) · [消息展示](src/components/MessageBubble.vue) |
 | Mission 工作台 | [MissionWorkspaceView](src/views/MissionWorkspaceView.vue) | [命令与文档](src/workbench/README.md) · [面板](src/components/workbench/) |
 | 工作区文件 | [文件树](src/components/workbench/WorkspaceFileExplorer.vue) | [文档来源](src/workbench/core/documents.ts) · [HTTP 客户端](src/services/api/agentos/api/workspace.ts) |
 

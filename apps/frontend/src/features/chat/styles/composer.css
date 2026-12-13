@@ -1,0 +1,284 @@
+/* Conversation state: collapse the capability composer into a Codex-like input bar. */
+.chat-panel:not(.hero-mode) .composer-shelf {
+  display: none;
+}
+
+.chat-panel:not(.hero-mode) .composer-card {
+  min-height: 76px;
+  border-radius: 18px;
+}
+
+.chat-panel:not(.hero-mode) .composer-card > .el-textarea,
+.chat-panel:not(.hero-mode) .composer-card > .el-input {
+  padding: 9px 14px 0;
+}
+
+.chat-panel:not(.hero-mode) .composer :deep(.el-textarea__inner) {
+  min-height: 28px !important;
+  line-height: 1.45;
+}
+
+.chat-panel:not(.hero-mode) .composer-footer {
+  padding: 2px 9px 7px;
+}
+
+.composer-footer {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 8px;
+}
+
+/* ZCode 式两层输入卡：上层深一档托盘条与卡片同宽（略内收），下层浅色卡片叠压其上 */
+.composer-missions {
+  order: 0;
+  position: relative;
+  z-index: 1;
+  width: calc(60% - 32px);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 28px;
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--text-secondary) 7%, var(--bg-card));
+}
+
+.composer-missions__workspace {
+  min-width: 0;
+}
+
+/* Conversation state: the same shelf becomes a transparent status strip above the input. */
+.composer-missions.is-conversation {
+  width: min(100%, 780px);
+  margin: 0 auto 6px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* 会话态/宽屏态的输入卡宽度由 --hero-col 统一收口（见文件末尾的等比缩放段） */
+
+
+.left-actions,
+.right-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.composer-icon-action {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.composer-icon-action:hover,
+.composer-icon-action.active {
+  background: var(--primary-fade);
+  color: var(--primary-color);
+}
+
+.composer-acg-toggle {
+  height: 25px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.composer-acg-toggle:hover,
+.composer-acg-toggle:focus-visible,
+.composer-acg-toggle.active {
+  background: var(--primary-fade);
+  color: var(--primary-color);
+  outline: none;
+}
+
+.composer-acg-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.composer-send.el-button {
+  width: 34px;
+  height: 34px;
+  margin-left: 2px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.word-count {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.hidden-file-input {
+  display: none;
+}
+
+.word-count.warning {
+  color: #f59e0b;
+}
+
+.context-usage {
+  min-height: 22px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-light);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: default;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.context-usage.normal {
+  color: var(--text-secondary);
+}
+
+.context-usage.warning {
+  color: #f59e0b;
+  border-color: color-mix(in srgb, #f59e0b 45%, transparent);
+}
+
+.context-usage.danger {
+  color: #ef4444;
+  border-color: color-mix(in srgb, #ef4444 45%, transparent);
+}
+
+.context-usage-tip {
+  text-align: center;
+  line-height: 1.6;
+}
+@media (max-width: 900px) {
+  .workflow-run-strip,
+  .chat-workflow-progress,
+  .chat-workflow-review,
+  .chat-workflow-error {
+    width: calc(100% - 32px);
+  }
+
+
+}
+
+@media (max-width: 620px) {
+  .composer-card,
+  .workflow-run-strip,
+  .chat-workflow-progress,
+  .chat-workflow-review,
+  .chat-workflow-error {
+    width: 100%;
+  }
+
+  .composer-missions {
+    width: calc(100% - 32px);
+  }
+
+  .workflow-run-strip {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .workflow-run-strip__workflow {
+    display: none;
+  }
+
+  .workflow-run-strip__actions {
+    margin-left: auto;
+  }
+
+
+  .chat-main .empty-state {
+    margin: 18px auto;
+    padding: 0 12px;
+  }
+
+  .chat-main .hero-watermark {
+    width: 128px;
+  }
+
+  .chat-main .hero-greeting {
+    font-size: 24px;
+  }
+
+  .chat-main .template-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  .chat-main .template-item {
+    min-width: 0;
+    padding: 6px 8px;
+    white-space: normal;
+  }
+
+
+  .chat-main .composer-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .composer-footer .left-actions {
+    width: 100%;
+  }
+
+
+  .composer-footer .right-actions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    width: 100%;
+  }
+
+  .composer-footer .right-actions :deep(.model-runtime-controls) {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+}
+
+@media (max-width: 1100px) {
+
+  /* 窄窗口收起对话信息栏，保证消息列可用宽度 */
+  .chat-main {
+    grid-template-columns: 1fr;
+  }
+
+  .chat-info-dock {
+    display: none;
+  }
+
+}
