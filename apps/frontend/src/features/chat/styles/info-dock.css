@@ -8,8 +8,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--wb-surface-pane);
-  border-left: 1px solid var(--wb-border-soft, color-mix(in srgb, var(--border-light) 58%, transparent));
+  /* 用户裁定：与对话区之间不画竖线，改用底色台阶分区（比对话区亮一档，仍比卡片暗） */
+  background: color-mix(in srgb, var(--bg-card) 35%, var(--wb-surface-pane));
   transition: width 0.16s var(--ease-out);
 }
 
@@ -48,7 +48,7 @@
 }
 
 .chat-info-dock__header {
-  /* 与左侧 .chat-workspace-header 同高，标题基线才对齐；1px 上内边距抵掉底部 1px 分隔线占掉的高度 */
+  /* 与左侧 .chat-workspace-header 同高，标题基线才对齐（36px 全部给内容，无分隔线占位） */
   flex: 0 0 var(--wb-tab-height, 36px);
   height: var(--wb-tab-height, 36px);
   box-sizing: border-box;
@@ -56,8 +56,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 1px 8px 0 14px;
-  border-bottom: 1px solid var(--wb-border-soft, color-mix(in srgb, var(--border-light) 58%, transparent));
+  padding: 0 8px 0 14px;
 }
 
 .chat-info-dock__eyebrow {
@@ -103,7 +102,7 @@
   scrollbar-width: thin;
 }
 
-/* 顶部选择栏：Codex 式下划线页签（细线分隔 + 激活态底部色条） */
+/* 顶部选择栏：Codex 式下划线页签（只留激活态短色条，整行分隔线已按用户裁定删除） */
 .chat-info-dock__tabs {
   display: flex;
   gap: 2px;
@@ -111,7 +110,6 @@
   min-height: 34px;
   margin: 0;
   padding: 0 8px;
-  border-bottom: 1px solid var(--wb-border-soft, color-mix(in srgb, var(--border-light) 58%, transparent));
   background: transparent;
   border-radius: 0;
   overflow-x: auto;
@@ -155,7 +153,7 @@
   position: absolute;
   left: 8px;
   right: 8px;
-  bottom: -1px;
+  bottom: 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
   background: var(--primary-color);
@@ -417,13 +415,13 @@
 }
 
 .chat-info-dock__expand {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   display: inline-grid;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;

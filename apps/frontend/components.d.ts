@@ -112,6 +112,8 @@ declare module 'vue' {
     KnowledgeDocumentsPanel: typeof import('./src/components/knowledge/KnowledgeDocumentsPanel.vue')['default']
     KnowledgeGraphVisualization: typeof import('./src/components/KnowledgeGraphVisualization.vue')['default']
     LifecycleProgress: typeof import('./src/components/workspace/LifecycleProgress.vue')['default']
+    LocalFileExplorer: typeof import('./src/components/LocalFileExplorer.vue')['default']
+    LocalTerminal: typeof import('./src/components/LocalTerminal.vue')['default']
     MarketplaceCatalogPanel: typeof import('./src/components/resource-center/MarketplaceCatalogPanel.vue')['default']
     MarketplaceInstalledPanel: typeof import('./src/components/resource-center/MarketplaceInstalledPanel.vue')['default']
     MarketplaceToolDialog: typeof import('./src/components/resource-center/MarketplaceToolDialog.vue')['default']

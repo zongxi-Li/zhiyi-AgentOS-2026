@@ -556,14 +556,17 @@
             <div v-show="chatInfoTab === 'work'" class="chat-info-dock__work" role="tabpanel" aria-label="命令与执行">
               <ConversationWorkFeed :items="conversationWorkItems" />
             </div>
-            <div v-if="chatStore.workspaceTarget === 'rcore'" v-show="chatInfoTab === 'kernel'" class="chat-info-dock__files" role="tabpanel" aria-label="内核轨迹">
-              <KernelTracePanel :key="currentConversationId" :messages="chatStore.messages" />
+            <!-- 文件 / 轨迹 / 终端：本机与 rCore 共用同一组页签，面板按执行目标切换 -->
+            <div v-show="chatInfoTab === 'kernel'" class="chat-info-dock__files" role="tabpanel" :aria-label="guestTarget ? '内核轨迹' : '执行轨迹'">
+              <KernelTracePanel :key="currentConversationId" :messages="chatStore.messages" :target="chatInfoTarget" />
             </div>
-            <div v-if="chatStore.workspaceTarget === 'rcore'" v-show="chatInfoTab === 'terminal'" class="chat-info-dock__files" role="tabpanel" aria-label="rCore 终端">
-              <GuestTerminal :active="chatInfoTab === 'terminal'" />
+            <div v-show="chatInfoTab === 'terminal'" class="chat-info-dock__files" role="tabpanel" :aria-label="guestTarget ? 'rCore 终端' : '终端'">
+              <GuestTerminal v-if="guestTarget" :active="chatInfoTab === 'terminal'" />
+              <LocalTerminal v-else :active="chatInfoTab === 'terminal'" />
             </div>
-            <div v-if="chatStore.workspaceTarget === 'rcore'" v-show="chatInfoTab === 'files'" class="chat-info-dock__files" role="tabpanel" aria-label="Guest 文件预览">
-              <GuestFileExplorer :active="chatInfoTab === 'files'" :streaming="isStreamingChat" />
+            <div v-show="chatInfoTab === 'files'" class="chat-info-dock__files" role="tabpanel" :aria-label="guestTarget ? 'Guest 文件预览' : '工作区文件预览'">
+              <GuestFileExplorer v-if="guestTarget" :active="chatInfoTab === 'files'" :streaming="isStreamingChat" />
+              <LocalFileExplorer v-else :active="chatInfoTab === 'files'" :streaming="isStreamingChat" />
             </div>
         </template>
 
@@ -623,6 +626,8 @@ import ConversationWorkFeed from '@/components/ConversationWorkFeed.vue'
 const KernelTracePanel = defineAsyncComponent(() => import('@/components/KernelTracePanel.vue'))
 const GuestFileExplorer = defineAsyncComponent(() => import('@/components/GuestFileExplorer.vue'))
 const GuestTerminal = defineAsyncComponent(() => import('@/components/GuestTerminal.vue'))
+const LocalFileExplorer = defineAsyncComponent(() => import('@/components/LocalFileExplorer.vue'))
+const LocalTerminal = defineAsyncComponent(() => import('@/components/LocalTerminal.vue'))
 import ModelRuntimeControls from '@/components/ModelRuntimeControls.vue'
 import OScodeInbox from '@/components/OScodeInbox.vue'
 import PermissionSelector from '@/components/PermissionSelector.vue'
@@ -715,16 +720,18 @@ const {
 // —— Hero 区等比缩放 ——
 // 设计基准：面板内容宽 960px 时 1:1 呈现（列宽 600px）。面板更窄（右侧信息栏展开、窗口缩小）
 // 时按同一系数同步收窄列宽并缩小字号 / 内距 / 控件尺寸，避免「卡片只剩一条缝、footer 还按
-// 原尺寸硬挤成两行」。系数下限 0.78，保证文案仍可读。
+// 原尺寸硬挤成两行」。系数下限 0.78，保证文案仍可读；上限 0.90 = 用户裁定欢迎块整体调小，
+// 宽面板下不再呈现原始 1.0 尺寸。
 const HERO_SCALE_BASE_WIDTH = 960
 const HERO_SCALE_MIN = 0.78
-const heroScale = ref(1)
+const HERO_SCALE_MAX = 0.9
+const heroScale = ref(HERO_SCALE_MAX)
 let heroScaleObserver: ResizeObserver | null = null
 let heroScaleFrame = 0
 const measureHeroScale = () => {
   const width = chatPanelRef.value?.clientWidth || 0
   if (width <= 0) return
-  const scale = Math.min(1, Math.max(HERO_SCALE_MIN, width / HERO_SCALE_BASE_WIDTH))
+  const scale = Math.min(HERO_SCALE_MAX, Math.max(HERO_SCALE_MIN, width / HERO_SCALE_BASE_WIDTH))
   const next = Math.round(scale * 100) / 100
   if (Math.abs(next - heroScale.value) >= 0.01) heroScale.value = next
 }
@@ -753,7 +760,8 @@ const CHAT_INFO_WIDTH_KEY = 'chat.chat_info_width'
 const CHAT_INFO_DEFAULT_WIDTH = DOCK_RIGHT_DEFAULT
 const CHAT_INFO_MIN_WIDTH = 280
 const CHAT_INFO_MAX_WIDTH = 960
-const CHAT_INFO_COLLAPSED_WIDTH = 44
+// 收起态细条宽度：用户裁定从 44 收窄到 32，只保留展开按钮的通过性
+const CHAT_INFO_COLLAPSED_WIDTH = 32
 const CHAT_INFO_MIN_CONVERSATION_WIDTH = 560
 const chatInfoCollapsed = ref(localStorage.getItem(CHAT_INFO_COLLAPSED_KEY) !== '0')
 const dockGeometry = useDockedWorkspaceGeometry()
@@ -1463,21 +1471,22 @@ const conversationWorkItems = computed(() => normalizeExecutionSummary(chatStore
 const pendingWorkApprovalCount = computed(() => conversationWorkItems.value
   .filter(item => item.approval?.status === 'pending').length)
 
-// 信息栏顶部选择栏（RuntimeInspector 同款页签）：信息 / 命令与执行
+// 信息栏顶部选择栏（RuntimeInspector 同款页签）：信息 / 命令与执行 / 文件 / 轨迹 / 终端
 type ChatInfoTab = 'info' | 'work' | 'files' | 'kernel' | 'terminal'
+const chatInfoTarget = computed(() => chatStore.workspaceTarget)
+const guestTarget = computed(() => chatInfoTarget.value === 'rcore')
 const chatInfoTabs = computed<Array<{ id: ChatInfoTab; label: string }>>(() => [
   { id: 'info', label: '信息' },
   { id: 'work', label: '命令与执行' },
-  ...(chatStore.workspaceTarget === 'rcore' ? [
-    { id: 'files' as const, label: '文件' },
-    { id: 'kernel' as const, label: '内核轨迹' },
-    { id: 'terminal' as const, label: 'rCore 终端' },
-  ] : [])
+  { id: 'files', label: '文件' },
+  { id: 'kernel', label: guestTarget.value ? '内核轨迹' : '执行轨迹' },
+  { id: 'terminal', label: guestTarget.value ? 'rCore 终端' : '终端' },
 ])
-const chatInfoTab = ref<ChatInfoTab>(chatStore.workspaceTarget === 'rcore' ? 'files' : 'info')
+const chatInfoTab = ref<ChatInfoTab>(guestTarget.value ? 'files' : 'info')
 
-watch(() => chatStore.workspaceTarget, target => {
-  chatInfoTab.value = target === 'rcore' ? 'files' : ['files', 'kernel', 'terminal'].includes(chatInfoTab.value) ? 'info' : chatInfoTab.value
+watch(chatInfoTarget, target => {
+  // 切到 rCore 时落在文件页签；切回本机保留当前页签，只把面板换成本机视图。
+  if (target === 'rcore') chatInfoTab.value = 'files'
 })
 
 // 有待审批而信息栏收起时自动展开并切到「命令与执行」，避免审批被藏住卡住整轮对话

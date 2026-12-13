@@ -564,3 +564,14 @@ it('keeps workspace preview fields while stripping private data', () => {
   expect(result).toMatchObject(image);
   expect(result).not.toHaveProperty('privateData');
 });
+
+it('projects the selected-workspace file explorer routes read by the Chat info dock', () => {
+  const listing = projectAgentOsResponse('/ai/agentos/v2/workspaces/current/files', {workspaceRoot:'C:/work', path:'docs', grantId:'wgrant_secret',
+    entries:[{name:'a.md', path:'docs/a.md', type:'file', inode:99}, {name:'sub', path:'docs/sub', type:'directory'}]});
+  expect(listing).toEqual({workspaceRoot:'C:/work', path:'docs', entries:[
+    {name:'a.md', path:'docs/a.md', type:'file'}, {name:'sub', path:'docs/sub', type:'directory'}]});
+  const preview = projectAgentOsResponse('/ai/agentos/v2/workspaces/current/file', {workspaceRoot:'C:/work', path:'docs/a.md',
+    content:'text', version:'v1', privateData:'secret'});
+  expect(preview).toEqual({workspaceRoot:'C:/work', path:'docs/a.md', content:'text', version:'v1',
+    kind:null, mime:null, encoding:null, format:null, reason:null});
+});

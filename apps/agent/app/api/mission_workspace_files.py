@@ -1,8 +1,9 @@
 """Mission explorer routes for frozen Run workspaces and legacy single-root hosts."""
 from __future__ import annotations
 
+import base64
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query
@@ -32,25 +33,89 @@ class WorkspaceFileSaveRequest(BaseModel):
 
 logger = logging.getLogger(__name__)
 
+_FILE_CAPABILITIES = {'read_file': 'fs.read', 'list_files': 'fs.list', 'write_file': 'fs.write'}
+
+
+def workspace_failure(code: str, tool_name: str):
+    if code in {"FS_NOT_TEXT", "FS_TOO_LARGE"}:
+        if tool_name == "read_file":
+            raise WorkspaceBinaryFallbackNeeded(code)
+        raise HTTPException(413 if code == "FS_TOO_LARGE" else 415, code)
+    if code in {"FS_STALE_VERSION", "FS_NOT_OBSERVED"}:
+        raise HTTPException(status_code=409, detail="File changed on disk; reload before saving")
+    if code in {"PATH_INVALID", "DIRECTORY_REQUIRED", "LIST_LIMIT_EXCEEDED"}:
+        raise HTTPException(status_code=400, detail=code)
+    if code in {"PATH_NOT_FOUND", "PARENT_NOT_FOUND", "FS_NOT_FOUND"}:
+        raise HTTPException(status_code=404, detail="workspace path not found")
+    if code in {
+        "PATH_OUTSIDE_WORKSPACE", "CAPABILITY_DENIED", "GRANT_REVOKED", "GRANT_EXPIRED"
+    }:
+        raise HTTPException(status_code=403, detail="workspace access denied")
+    raise HTTPException(status_code=503, detail="workspace file capability unavailable")
+
+
+def listing_children(relative_path: str, entries, max_entries: int) -> list[dict]:
+    # Hands entries have name/type; derive child paths from the authorized
+    # directory instead of requiring an executor-specific path field.
+    if not isinstance(entries, list):
+        raise HTTPException(status_code=502, detail="workspace listing response is invalid")
+    if len(entries) > max_entries:
+        raise HTTPException(status_code=400, detail="LIST_LIMIT_EXCEEDED")
+    children = []
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("name")
+        if (not isinstance(name, str) or name in {"", ".", ".."}
+                or any(c in name for c in "/\\:\x00") or item.get("type") not in {"file", "directory"}):
+            continue
+        child_path = name if relative_path == "." else relative_path.rstrip("/") + "/" + name
+        children.append({"name": name, "type": item["type"], "path": child_path})
+    return children
+
+
+def text_snapshot(result: dict) -> tuple[str, object]:
+    content = result.get("content", result.get("text"))
+    if (not isinstance(content, str) or result.get("binary") or result.get("isBinary")
+            or result.get("encoding") == "base64" or "\x00" in content):
+        raise HTTPException(status_code=415, detail="Only text files can be previewed")
+    if len(content.encode("utf-8")) > 1_048_576:
+        raise HTTPException(status_code=413, detail="File exceeds the 1 MiB preview limit")
+    return content, result.get("version")
+
+
+def binary_preview(workspace_root: str, relative_path: str, result: dict) -> dict:
+    """二进制重读的结果交给 workspace_preview 生成只读载荷（与桌面链同一合同）。"""
+    if result.get("binary") is not True or result.get("encoding") != "base64" or not isinstance(result.get("content"), str):
+        raise HTTPException(status_code=502, detail="workspace response is invalid")
+    from app.services import workspace_preview
+    try:
+        raw = base64.b64decode(result["content"], validate=True)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="workspace response is invalid") from exc
+    payload = workspace_preview.extract_preview(relative_path, raw)
+    return {"workspaceRoot": workspace_root, "path": relative_path, "version": None, **payload}
+
+
+async def read_file_preview(execute_file: Callable[[dict], Awaitable[tuple[str, str, dict]]]) -> dict:
+    """Read through `execute_file(arguments)` for one fixed path; non-text files fall back to a binary preview."""
+    try:
+        workspace_root, relative_path, result = await execute_file({"versioned": True})
+    except WorkspaceBinaryFallbackNeeded:
+        try:
+            workspace_root, relative_path, result = await execute_file({"binary": True})
+        except WorkspaceBinaryFallbackNeeded as exc:
+            # 旧执行器不支持二进制读取，或文件超出 32 MiB 预览上限：保留原状态码。
+            if exc.code == "FS_TOO_LARGE":
+                raise HTTPException(status_code=413, detail="File exceeds the 32 MiB preview limit") from exc
+            raise HTTPException(status_code=415, detail="Only UTF-8 text files can be opened") from exc
+        return binary_preview(workspace_root, relative_path, result)
+    content, version = text_snapshot(result)
+    return {"workspaceRoot": workspace_root, "path": relative_path, "content": content,
+            "version": version}
+
 
 def register_workspace_files(router: APIRouter, runtime, require_mission_access: Callable, load_run: Callable):
-    def workspace_failure(code: str, tool_name: str):
-        if code in {"FS_NOT_TEXT", "FS_TOO_LARGE"}:
-            if tool_name == "read_file":
-                raise WorkspaceBinaryFallbackNeeded(code)
-            raise HTTPException(413 if code == "FS_TOO_LARGE" else 415, code)
-        if code in {"FS_STALE_VERSION", "FS_NOT_OBSERVED"}:
-            raise HTTPException(status_code=409, detail="File changed on disk; reload before saving")
-        if code in {"PATH_INVALID", "DIRECTORY_REQUIRED", "LIST_LIMIT_EXCEEDED"}:
-            raise HTTPException(status_code=400, detail=code)
-        if code in {"PATH_NOT_FOUND", "PARENT_NOT_FOUND", "FS_NOT_FOUND"}:
-            raise HTTPException(status_code=404, detail="workspace path not found")
-        if code in {
-            "PATH_OUTSIDE_WORKSPACE", "CAPABILITY_DENIED", "GRANT_REVOKED", "GRANT_EXPIRED"
-        }:
-            raise HTTPException(status_code=403, detail="workspace access denied")
-        raise HTTPException(status_code=503, detail="workspace file capability unavailable")
-
     def workspace_run_id(mission_id: str, run_id: str | None):
         require_mission_access(mission_id)
         if run_id:
@@ -97,7 +162,7 @@ def register_workspace_files(router: APIRouter, runtime, require_mission_access:
                 raise HTTPException(403, str(exc)) from exc
             from contracts.capability import CapabilityInvocation
             from contracts.local_runtime import LocalRuntimeExecutionLimits
-            capability = {'read_file':'fs.read','list_files':'fs.list','write_file':'fs.write'}[tool_name]
+            capability = _FILE_CAPABILITIES[tool_name]
             business = dict(arguments, path=relative_path)
             business.pop('maxEntries', None)
             call_id = f'workspace-human:{mission_id}:{run_id}:{save_operation or uuid4().hex}'
@@ -165,27 +230,10 @@ def register_workspace_files(router: APIRouter, runtime, require_mission_access:
     ):
         workspace_root, relative_path, result = await execute_workspace_file(
             mission_id, path, "list_files", {"maxEntries": max_entries}, run_id=workspace_run_id(mission_id, run_id))
-        entries = result.get("entries") if isinstance(result, dict) else None
-        if not isinstance(entries, list):
-            raise HTTPException(status_code=502, detail="workspace listing response is invalid")
-        if len(entries) > max_entries:
-            raise HTTPException(status_code=400, detail="LIST_LIMIT_EXCEEDED")
-        # Hands entries have name/type; derive child paths from the authorized
-        # directory instead of requiring an executor-specific path field.
-        children = []
-        for item in entries:
-            if not isinstance(item, dict):
-                continue
-            name = item.get("name")
-            if (not isinstance(name, str) or name in {"", ".", ".."}
-                    or any(c in name for c in "/\\:\x00") or item.get("type") not in {"file", "directory"}):
-                continue
-            child_path = name if relative_path == "." else relative_path.rstrip("/") + "/" + name
-            children.append({"name": name, "type": item["type"], "path": child_path})
         return {
             "workspaceRoot": workspace_root,
             "path": relative_path,
-            "entries": children,
+            "entries": listing_children(relative_path, result.get("entries"), max_entries),
         }
 
     @router.get("/missions/{mission_id}/workspace/file")
@@ -194,40 +242,8 @@ def register_workspace_files(router: APIRouter, runtime, require_mission_access:
         return await read_workspace_snapshot(mission_id, path, workspace_run_id(mission_id, run_id))
 
     async def read_workspace_snapshot(mission_id: str, path: str, run_id: str | None):
-        try:
-            workspace_root, relative_path, result = await execute_workspace_file(
-                mission_id, path, "read_file", {"versioned": True}, run_id=run_id)
-        except WorkspaceBinaryFallbackNeeded:
-            return await read_workspace_file_binary(mission_id, path, run_id)
-        content = result.get("content", result.get("text"))
-        if (not isinstance(content, str) or result.get("binary") or result.get("isBinary")
-                or result.get("encoding") == "base64" or "\x00" in content):
-            raise HTTPException(status_code=415, detail="Only text files can be previewed")
-        if len(content.encode("utf-8")) > 1_048_576:
-            raise HTTPException(status_code=413, detail="File exceeds the 1 MiB preview limit")
-        return {"workspaceRoot": workspace_root, "path": relative_path, "content": content,
-                "version": result.get("version")}
-
-    async def read_workspace_file_binary(mission_id: str, path: str, run_id: str | None) -> dict:
-        """二进制重读：交给 workspace_preview 生成只读载荷（与桌面链同一合同）。"""
-        try:
-            workspace_root, relative_path, result = await execute_workspace_file(
-                mission_id, path, "read_file", {"binary": True}, run_id=run_id)
-        except WorkspaceBinaryFallbackNeeded as exc:
-            # 旧执行器不支持二进制读取，或文件超出 32 MiB 预览上限：保留原状态码。
-            if exc.code == "FS_TOO_LARGE":
-                raise HTTPException(status_code=413, detail="File exceeds the 32 MiB preview limit") from exc
-            raise HTTPException(status_code=415, detail="Only UTF-8 text files can be opened") from exc
-        if result.get("binary") is not True or result.get("encoding") != "base64" or not isinstance(result.get("content"), str):
-            raise HTTPException(status_code=502, detail="workspace response is invalid")
-        import base64
-        from app.services import workspace_preview
-        try:
-            raw = base64.b64decode(result["content"], validate=True)
-        except Exception as exc:
-            raise HTTPException(status_code=502, detail="workspace response is invalid") from exc
-        payload = workspace_preview.extract_preview(relative_path, raw)
-        return {"workspaceRoot": workspace_root, "path": relative_path, "version": None, **payload}
+        return await read_file_preview(lambda arguments: execute_workspace_file(
+            mission_id, path, "read_file", arguments, run_id=run_id))
 
     @router.post("/missions/{mission_id}/workspace/file")
     async def save_workspace_file(mission_id: str, body: WorkspaceFileSaveRequest,

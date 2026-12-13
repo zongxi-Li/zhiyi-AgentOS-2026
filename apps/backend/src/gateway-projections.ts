@@ -340,6 +340,9 @@ export function projectAgentOsResponse(path: string, value: unknown): unknown {
   if (/^\/missions\/[^/]+\/runs$/u.test(suffix)) return { missionId: source.missionId, runs: rows(source.runs, missionRun) };
   if (/\/workspace\/files$/u.test(suffix)) return { ...pick(source, 'workspaceRoot path'), entries: rows(source.entries, source => pick(source, 'name path type')) };
   if (/\/workspace\/file$/u.test(suffix)) return pick(source, 'workspaceRoot path content version kind mime encoding format reason');
+  // The Chat file explorer reads the user's selected workspace through the same two shapes.
+  if (suffix === '/workspaces/current/files') return { ...pick(source, 'workspaceRoot path'), entries: rows(source.entries, source => pick(source, 'name path type')) };
+  if (suffix === '/workspaces/current/file') return pick(source, 'workspaceRoot path content version kind mime encoding format reason');
   if (/\/history-config$/u.test(suffix)) {
     const input = row(source.input);
     return { ...pick(source, 'runId title reviewMode enabledPluginIds'), input: { ...pick(input, 'taskGoal userIntent materialText contractText materialIds constraints expectedArtifacts planningMode planningDiversity capabilityProfile thinkingMode reasoningEffort planningSeed webSearchEnabled'),

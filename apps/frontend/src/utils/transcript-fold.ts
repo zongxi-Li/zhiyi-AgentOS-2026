@@ -82,6 +82,15 @@ export function kernelToolLabel(toolName = ''): string | undefined {
   if (/^kernel[._]/.test(toolName)) return KERNEL_TOOL_NAMES[toolName.replace(/\./g, '_')] || toolName
 }
 
+/** 本机工作区对话可调用的命令、文件与检索工具；未登记的工具按原名展示，不代拟标签。 */
+const LOCAL_TOOL_NAMES: Record<string, string> = { ...TOOL_NAMES,
+  web_search: '搜索网页', web_extract: '读取网页', knowledge_search: '检索知识库', codebase_search: '检索代码库',
+  read_archived_tool_result: '读取归档结果', current_datetime: '查询时间', industrial_calculator: '工程计算' }
+
+export function localToolLabel(toolName = ''): string | undefined {
+  return kernelToolLabel(toolName) ? undefined : LOCAL_TOOL_NAMES[toolName] || toolName || undefined
+}
+
 export function transcriptBlockLabel(block: TranscriptBlock, item?: ExecutionSummaryItem): string {
   const name = TOOL_NAMES[block.toolName || ''] || kernelToolLabel(block.toolName) || '工具操作'
   const exit = item?.terminal?.exitCode

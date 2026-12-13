@@ -28,10 +28,10 @@ export interface AppKeyboardShortcutOptions {
 
 let disposer: (() => void) | null = null
 
-/** 焦点在内置终端（含 xterm 辅助 textarea）内时，所有应用快捷键让位。 */
+/** 焦点在内置终端（底部终端坞、对话信息栏本机终端，含 xterm 辅助 textarea）内时，所有应用快捷键让位。 */
 export const isTerminalFocusTarget = (): boolean => {
   const active = document.activeElement
-  return Boolean(active && active.closest('.desktop-terminal'))
+  return Boolean(active && active.closest('.desktop-terminal, .local-terminal'))
 }
 
 const isEditableTarget = (target: EventTarget | null): boolean => {

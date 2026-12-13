@@ -14,6 +14,16 @@ import { capabilitiesFixture } from '@/test/fixtures/runCapabilities'
 
 let chatStoreMock: ReturnType<typeof createChatStoreMock>
 
+// 右侧栏「文件 / 轨迹 / 终端」面板各有独立测试；这里只确认每种执行目标挂的是哪一个面板。
+const { panel } = vi.hoisted(() => ({ panel: (name: string) => ({
+  default: { name, props: ['active', 'streaming', 'messages', 'target'], render: () => null }
+}) }))
+vi.mock('@/components/GuestFileExplorer.vue', () => panel('GuestFileExplorer'))
+vi.mock('@/components/GuestTerminal.vue', () => panel('GuestTerminal'))
+vi.mock('@/components/KernelTracePanel.vue', () => panel('KernelTracePanel'))
+vi.mock('@/components/LocalFileExplorer.vue', () => panel('LocalFileExplorer'))
+vi.mock('@/components/LocalTerminal.vue', () => panel('LocalTerminal'))
+
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('@/stores/chat', () => ({ useChatStore: () => chatStoreMock }))
 vi.mock('@/services/api/conversation', () => ({
@@ -747,23 +757,47 @@ describe('ChatView ACG progress integration', () => {
     wrapper.unmount()
   })
 
-  it('shows the Guest files view on the right dock when the execution target changes', async () => {
+  it('offers files, trace and terminal on the right dock for either execution target', async () => {
     const { wrapper } = await mountPage('?workspace=chat')
+    await flushPromises()
+    const labels = () => wrapper.findAll('.chat-info-dock__tabs button').map(button => button.text())
+    const tab = (label: string) => wrapper.findAll('.chat-info-dock__tabs button').find(button => button.text() === label)!
+    const active = () => wrapper.get('.chat-info-dock__tabs button[aria-selected="true"]').text()
+    const mounted = (name: string) => wrapper.findComponent({ name })
+
+    expect(labels()).toEqual(['信息', '命令与执行', '文件', '执行轨迹', '终端'])
+    expect(active()).toContain('信息')
+    expect(mounted('LocalFileExplorer').exists()).toBe(true)
+    expect(mounted('GuestFileExplorer').exists()).toBe(false)
+    expect(mounted('LocalTerminal').exists()).toBe(true)
+    await tab('执行轨迹').trigger('click')
+    expect(wrapper.get('[aria-label="执行轨迹"]').isVisible()).toBe(true)
+    expect(active()).toContain('执行轨迹')
+    expect(mounted('KernelTracePanel').attributes('target')).toBe('local')
+    expect(mounted('GuestTerminal').exists()).toBe(false)
+
     chatStoreMock.workspaceTarget = 'rcore'
     await flushPromises()
-
-    expect(wrapper.get('.chat-info-dock__tabs').text()).toContain('文件')
-    expect(wrapper.get('.chat-info-dock__tabs').text()).toContain('内核轨迹')
-    await wrapper.findAll('.chat-info-dock__tabs button').find(button => button.text() === '内核轨迹')!.trigger('click')
+    expect(labels()).toEqual(['信息', '命令与执行', '文件', '内核轨迹', 'rCore 终端'])
+    // 切到 rCore 落在文件页签，Guest 面板接管。
+    expect(active()).toContain('文件')
+    expect(mounted('GuestFileExplorer').exists()).toBe(true)
+    expect(mounted('LocalFileExplorer').exists()).toBe(false)
+    expect(mounted('GuestTerminal').exists()).toBe(true)
+    expect(mounted('LocalTerminal').exists()).toBe(false)
+    await tab('内核轨迹').trigger('click')
     expect(wrapper.get('[aria-label="内核轨迹"]').isVisible()).toBe(true)
-    await wrapper.findAll('.chat-info-dock__tabs button').find(button => button.text() === '文件')!.trigger('click')
-    expect(wrapper.find('.chat-info-dock__files').exists()).toBe(true)
-    expect(wrapper.get('.chat-info-dock__tabs button[aria-selected="true"]').text()).toContain('文件')
+    expect(mounted('KernelTracePanel').attributes('target')).toBe('rcore')
 
     chatStoreMock.workspaceTarget = 'local'
     await flushPromises()
-    expect(wrapper.get('.chat-info-dock__tabs').text()).not.toContain('文件')
-    expect(wrapper.get('.chat-info-dock__tabs').text()).not.toContain('内核轨迹')
+    // 切回本机保留当前页签，只把面板换成本机视图。
+    expect(labels()).toEqual(['信息', '命令与执行', '文件', '执行轨迹', '终端'])
+    expect(active()).toContain('执行轨迹')
+    expect(wrapper.get('[aria-label="执行轨迹"]').isVisible()).toBe(true)
+    expect(mounted('KernelTracePanel').attributes('target')).toBe('local')
+    expect(mounted('LocalFileExplorer').exists()).toBe(true)
+    expect(mounted('GuestFileExplorer').exists()).toBe(false)
     wrapper.unmount()
   })
   it('restores a pending Conversation goal and explicitly resumes through the Store without inventing an operation ID', async () => {

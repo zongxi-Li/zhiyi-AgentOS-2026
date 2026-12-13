@@ -1,8 +1,8 @@
 <template>
-  <section class="kernel-trace" aria-label="内核执行轨迹">
+  <section class="kernel-trace" :aria-label="isLocal ? '执行轨迹' : '内核执行轨迹'">
     <header class="kernel-trace__header">
       <div class="kernel-trace__title">
-        <strong>内核执行轨迹</strong>
+        <strong>{{ isLocal ? '执行轨迹' : '内核执行轨迹' }}</strong>
         <span class="kernel-trace__live" v-if="running"><i aria-hidden="true"></i>{{ running }} 项进行中</span>
       </div>
       <p class="kernel-trace__stats">当前会话 · {{ entries.length }} 次调用 · {{ failures }} 次失败</p>
@@ -10,7 +10,7 @@
     <div class="kernel-trace__controls">
       <label class="kernel-trace__search">
         <el-icon aria-hidden="true"><Search /></el-icon>
-        <input v-model="search" type="search" aria-label="搜索内核轨迹" placeholder="搜索工具、PID、Domain…" />
+        <input v-model="search" type="search" :aria-label="isLocal ? '搜索执行轨迹' : '搜索内核轨迹'" :placeholder="isLocal ? '搜索工具、命令、路径…' : '搜索工具、PID、Domain…'" />
         <button v-if="search" type="button" aria-label="清除搜索" @click="search = ''">×</button>
       </label>
       <label class="kernel-trace__only" :class="{ 'is-on': onlyProblems }">
@@ -22,7 +22,7 @@
       <div class="kernel-trace__overview" aria-label="按调用顺序排列的轨迹概览">
         <div class="kernel-trace__lanes" :style="{ '--kt-cursor-num': cursorPosition }">
           <span v-if="cursorPosition !== ''" class="kernel-trace__cursor" aria-hidden="true"></span>
-          <div v-for="lane in kernelTraceLanes" :key="lane.id" class="kernel-trace__lane" :class="`lane-${lane.id}`">
+          <div v-for="lane in lanes" :key="lane.id" class="kernel-trace__lane" :class="`lane-${lane.id}`">
             <span class="kernel-trace__lane-label"><i aria-hidden="true"></i>{{ lane.label }}</span>
             <div class="kernel-trace__marks" :style="{ gridTemplateColumns: `repeat(${Math.max(visible.length, 1)}, minmax(4px, 1fr))`, minWidth: `${Math.max(visible.length, 1) * 6}px` }">
               <template v-for="entry in visible" :key="entry.id">
@@ -39,7 +39,7 @@
       </div>
       <p class="kernel-trace__note" :title="noteText"><el-icon aria-hidden="true"><InfoFilled /></el-icon><span>{{ noteText }}</span></p>
       <div class="kernel-trace__filters" aria-label="轨迹分类">
-        <button v-for="lane in [{ id: 'all', label: '全部' }, ...kernelTraceLanes]" :key="lane.id"
+        <button v-for="lane in [{ id: 'all', label: '全部' }, ...lanes]" :key="lane.id"
           type="button" :class="{ 'is-active': category === lane.id }" :aria-pressed="category === lane.id" @click="category = lane.id">
           <el-icon v-if="lane.id !== 'all'" aria-hidden="true"><component :is="laneIcon(lane.id)" /></el-icon>
           <span>{{ lane.label }}</span>
@@ -59,7 +59,7 @@
           </summary>
           <div class="kernel-trace__detail">
             <dl class="kernel-trace__rows">
-              <div v-if="entry.identity" class="kernel-trace__row"><dt>身份</dt><dd class="is-mono">{{ entry.identity }}</dd></div>
+              <div v-if="entry.identity" class="kernel-trace__row"><dt>{{ isLocal ? '对象' : '身份' }}</dt><dd class="is-mono">{{ entry.identity }}</dd></div>
               <div class="kernel-trace__row"><dt>摘要</dt><dd>{{ entry.item.activity?.summary || entry.item.description }}</dd></div>
               <div v-if="entry.item.activity?.errorCode" class="kernel-trace__row is-error"><dt>错误码</dt><dd class="is-mono">{{ entry.item.activity.errorCode }}</dd></div>
               <div class="kernel-trace__row"><dt>阶段</dt><dd class="is-mono">{{ entry.item.stage }}</dd></div>
@@ -82,33 +82,47 @@
             <dl v-if="Object.keys(entry.evidence).length" class="kernel-trace__evidence">
               <template v-for="(value, key) in entry.evidence" :key="key"><dt>{{ key }}</dt><dd>{{ formatValue(value) }}</dd></template>
             </dl>
-            <p v-else-if="!entry.item.activity?.monitorTrace" class="kernel-trace__note">这条历史记录未保存结构化内核凭证，以上为调用摘要。</p>
+            <p v-else-if="!entry.item.activity?.monitorTrace && !entry.output" class="kernel-trace__note">{{ isLocal ? '这条记录未回传输出，以上为调用回执。' : '这条历史记录未保存结构化内核凭证，以上为调用摘要。' }}</p>
+            <pre v-if="entry.output" class="kernel-trace__output">{{ entry.output.text }}</pre>
+            <p v-if="entry.output?.truncated" class="kernel-trace__note">输出已截断，全文见「命令与执行」</p>
           </div>
         </details>
       </div>
     </template>
-    <div v-else class="kernel-trace__empty" role="status"><strong>等待内核执行记录</strong><p>在 rCore Guest 对话中调用内核工具后，这里会展示真实调用与 Monitor 轨迹。</p></div>
+    <div v-else class="kernel-trace__empty" role="status">
+      <strong>{{ isLocal ? '等待执行记录' : '等待内核执行记录' }}</strong>
+      <p>{{ isLocal ? '在本机工作区对话中调用工具后，这里会展示真实调用与执行回执。' : '在 rCore Guest 对话中调用内核工具后，这里会展示真实调用与 Monitor 轨迹。' }}</p>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, type Component } from 'vue'
-import { Connection, Coordinate, Cpu, Document, InfoFilled, Key, Search } from '@element-plus/icons-vue'
+import { Connection, Coordinate, Cpu, Document, InfoFilled, Key, Monitor, Search, Tools } from '@element-plus/icons-vue'
 import type { Message } from '@/stores/chat'
-import { kernelTraceLanes, kernelTraceStatus, projectKernelTrace, traceDuration, type KernelTraceLane } from '@/features/chat/kernelTrace'
+import {
+  kernelTraceLanes, kernelTraceStatus, localTraceLanes, projectKernelTrace, projectLocalTrace, traceDuration,
+  type TraceEntry, type TraceLane, type TraceTarget,
+} from '@/features/chat/kernelTrace'
 
-const laneIcons: Record<KernelTraceLane, Component> = {
+const laneIcons: Record<TraceLane, Component> = {
   bridge: Connection, process: Cpu, capability: Key, file: Document, context: Coordinate,
+  command: Monitor, search: Search, utility: Tools,
 }
-const laneIcon = (lane: string): Component => laneIcons[lane as KernelTraceLane] || Connection
-const noteText = '横向按调用顺序排列，非时间比例。Host 调用记录与 Guest Monitor 采样分别展示；未采集的内核行为不作推断。'
+const laneIcon = (lane: string): Component => laneIcons[lane as TraceLane] || Connection
+const KERNEL_NOTE = '横向按调用顺序排列，非时间比例。Host 调用记录与 Guest Monitor 采样分别展示；未采集的内核行为不作推断。'
+const LOCAL_NOTE = '横向按调用顺序排列，非时间比例。记录来自本机工具的真实回执；未回传的输出不作推断。'
 
-const props = defineProps<{ messages: Pick<Message, 'id' | 'executionSummary'>[] }>()
+const props = withDefaults(defineProps<{ messages: Pick<Message, 'id' | 'executionSummary'>[]; target?: TraceTarget }>(), { target: 'rcore' })
+const isLocal = computed(() => props.target === 'local')
+const lanes = computed(() => isLocal.value ? localTraceLanes : kernelTraceLanes)
+const noteText = computed(() => isLocal.value ? LOCAL_NOTE : KERNEL_NOTE)
 const search = ref('')
 const onlyProblems = ref(false)
 const category = ref('all')
 const selected = ref('')
-const entries = computed(() => projectKernelTrace(props.messages))
+const entries = computed<TraceEntry[]>(() => isLocal.value
+  ? projectLocalTrace(props.messages) : projectKernelTrace(props.messages))
 const failures = computed(() => entries.value.filter(entry => kernelTraceStatus(entry.item).tone === 'failed').length)
 const running = computed(() => entries.value.filter(entry => kernelTraceStatus(entry.item).tone === 'running').length)
 const visible = computed(() => entries.value.filter(entry =>
@@ -141,6 +155,8 @@ const formatValue = (value: unknown) => typeof value === 'object' ? JSON.stringi
 .kernel-trace {
   --kt-border: var(--wb-border-soft, var(--border-light));
   --kt-inset: var(--wb-surface-inset, var(--bg-input));
+  /* 泳道标签与时间轴圆点压在面板背景上，底色要跟随所在面板（信息栏是 --wb-surface-pane）。 */
+  --kt-surface: var(--wb-surface-pane, var(--bg-app, #1e2127));
   --kt-lane: var(--text-muted);
   display: flex;
   flex: 1;
@@ -155,6 +171,9 @@ const formatValue = (value: unknown) => typeof value === 'object' ? JSON.stringi
 .lane-capability { --kt-lane: #cba365; }
 .lane-file { --kt-lane: #72b2a0; }
 .lane-context { --kt-lane: #8392bd; }
+.lane-command { --kt-lane: #78a6d8; }
+.lane-search { --kt-lane: #cba365; }
+.lane-utility { --kt-lane: #8392bd; }
 
 /* 顶部：标题 + 统计同一行，统计用等宽数字 */
 .kernel-trace__header {
@@ -242,7 +261,7 @@ const formatValue = (value: unknown) => typeof value === 'object' ? JSON.stringi
   gap: 5px;
   color: var(--text-muted);
   font-size: 10px;
-  background: var(--bg-app, #1e2127);
+  background: var(--kt-surface);
 }
 .kernel-trace__lane-label > i { width: 5px; height: 5px; border-radius: 1.5px; background: var(--kt-lane); }
 .kernel-trace__marks { display: grid; flex: 1 1 auto; align-items: center; min-width: 0; gap: 2px; }
@@ -359,7 +378,7 @@ const formatValue = (value: unknown) => typeof value === 'object' ? JSON.stringi
   height: 5px;
   border-radius: 50%;
   background: var(--kt-lane);
-  box-shadow: 0 0 0 3px var(--bg-app, #1e2127);
+  box-shadow: 0 0 0 3px var(--kt-surface);
 }
 .kernel-trace__chip {
   display: grid;
@@ -383,7 +402,7 @@ const formatValue = (value: unknown) => typeof value === 'object' ? JSON.stringi
 .tone-failed .kernel-trace__chip, .tone-unknown .kernel-trace__chip { color: var(--danger, #df7777); background: color-mix(in srgb, var(--danger, #df7777) 16%, transparent); }
 .tone-pending .kernel-trace__event-state > span { color: #cba365; }
 .tone-running .kernel-trace__event-state > span { color: var(--primary-color, #7da6df); }
-.tone-running .kernel-trace__dot { background: transparent; box-shadow: 0 0 0 1px var(--kt-lane), 0 0 0 3px var(--bg-app, #1e2127); }
+.tone-running .kernel-trace__dot { background: transparent; box-shadow: 0 0 0 1px var(--kt-lane), 0 0 0 3px var(--kt-surface); }
 
 /* 展开详情：键值行（标签暗、值亮） */
 .kernel-trace__detail { margin: 0 6px 8px 28px; padding: 8px 10px 9px; border: 1px solid var(--kt-border); border-radius: 6px; background: var(--kt-inset); overflow-wrap: anywhere; }
@@ -404,6 +423,18 @@ const formatValue = (value: unknown) => typeof value === 'object' ? JSON.stringi
 .kernel-trace__evidence { display: grid; grid-template-columns: minmax(60px, auto) minmax(0, 1fr); gap: 4px 10px; margin: 9px 0 0; padding-top: 8px; border-top: 1px solid var(--kt-border); font: 10px/1.7 var(--font-mono, monospace); }
 .kernel-trace__evidence dt { color: var(--text-muted); overflow-wrap: anywhere; }
 .kernel-trace__evidence dd { margin: 0; white-space: pre-wrap; }
+.kernel-trace__output {
+  max-height: 220px;
+  margin: 9px 0 0;
+  padding: 7px 9px;
+  overflow: auto;
+  border-radius: 5px;
+  background: var(--bg-app, #1e2127);
+  color: var(--text-secondary);
+  font: 10.5px/1.6 var(--font-mono, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .kernel-trace__empty { margin: auto 0; padding: 34px 22px; color: var(--text-muted); font-size: 11px; text-align: center; line-height: 1.8; }
 .kernel-trace__empty strong { display: block; margin-bottom: 4px; color: var(--text-secondary); font-weight: 500; }
 button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--primary-color, #7da6df); outline-offset: 1px; }

@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import type { ExecutionSummaryItem, Message } from '@/stores/chat'
-import { projectKernelTrace } from '@/features/chat/kernelTrace'
+import { projectKernelTrace, projectLocalTrace } from '@/features/chat/kernelTrace'
 import KernelTracePanel from './KernelTracePanel.vue'
 
 const call = (stage: string, status = 'completed', extra: Partial<ExecutionSummaryItem> = {}): ExecutionSummaryItem => ({
@@ -78,6 +78,91 @@ describe('KernelTracePanel', () => {
     expect(wrapper.text()).not.toContain('1 项进行中')
     expect(wrapper.text()).toContain('未保存结构化内核凭证')
     expect(wrapper.text()).not.toContain('Domain 0')
+    wrapper.unmount()
+  })
+
+  // 本机用例沿用同一夹具，只把默认摘要换成中性文案。
+  const host = (stage: string, status = 'completed', extra: Partial<ExecutionSummaryItem> = {}): ExecutionSummaryItem =>
+    ({ ...call(stage, status, extra), description: extra.description ?? '工具调用' })
+  const terminal = (command: string, extra: Partial<NonNullable<ExecutionSummaryItem['terminal']>> = {}) =>
+    ({ command, cwd: '.', exitCode: 0, stdout: '', stderr: '', timedOut: false, truncated: false, ...extra })
+
+  it('projects host tool calls into command/file/search lanes from their real receipts', () => {
+    const rows = projectLocalTrace([message('m', [
+      host('run_command:1', 'completed', { durationMs: 12, terminal: terminal('npm test', { stdout: 'ok', truncated: true }),
+        activity: { kind: 'terminal', status: 'completed' } }),
+      host('read_file:2', 'completed', { activity: { kind: 'file_read', status: 'completed', relativePath: 'docs/a.md', summary: 'Read file' } }),
+      host('patch_file:3', 'failed', { activity: { kind: 'file_patch', status: 'failed', relativePath: 'a.md', addedLines: 3, removedLines: 1, errorCode: 'FS_STALE_VERSION' } }),
+      host('knowledge_search:4', 'completed', { description: '找到 2 条' }),
+      host('some_future_tool:5', 'completed'),
+      // Kernel calls belong to the Guest view; the final answer is not a tool call.
+      host('kernel.system.ping:6'),
+      { stage: 'answer_generation', status: 'completed', description: '模型完成最终回答生成' },
+    ])])
+    expect(rows.map(row => [row.tool, row.lane, row.label])).toEqual([
+      ['run_command', 'command', '执行命令'], ['read_file', 'file', '读取文件'], ['patch_file', 'file', '修改文件'],
+      ['knowledge_search', 'search', '检索知识库'], ['some_future_tool', 'utility', 'some_future_tool'],
+    ])
+    expect(rows.map(row => row.ordinal)).toEqual([1, 2, 3, 4, 5])
+    expect(rows[0].identity).toBe('npm test')
+    expect(rows[0].evidence).toEqual({ 目录: '.', 退出码: 0 })
+    expect(rows[0].output).toEqual({ text: 'ok', truncated: true })
+    expect(rows[1].evidence).toEqual({ 路径: 'docs/a.md' })
+    expect(rows[2].evidence).toEqual({ 路径: 'a.md', 变更: '+3 / -1' })
+    expect(rows[3].evidence).toEqual({})
+    expect(rows[3].output).toBeUndefined()
+  })
+
+  it('reports a pending command from its approval and clips long output without inventing the rest', () => {
+    const approval = { approvalId: 'a1', sessionId: 's1', toolName: 'run_command', toolCallId: 'c1', invocationId: 'c1',
+      capabilityId: 'shell.exec', operationSummary: 'Run command', command: 'git   status\n--short', status: 'pending' }
+    const [pending, timedOut, long] = projectLocalTrace([message('m', [
+      host('run_command:c1', 'approval_required', { approval: approval as ExecutionSummaryItem['approval'] }),
+      host('run_command:c2', 'failed', { terminal: terminal('sleep 99', { exitCode: 124, timedOut: true }) }),
+      host('run_command:c3', 'completed', { terminal: terminal('yes', { stdout: 'x'.repeat(5000), stderr: 'boom' }) }),
+    ])])
+    expect(pending.identity).toBe('git status --short')
+    expect(pending.evidence).toEqual({})
+    expect(timedOut.evidence).toEqual({ 目录: '.', 退出码: '超时' })
+    expect(long.output?.truncated).toBe(true)
+    expect(long.output?.text.startsWith('x'.repeat(2000))).toBe(true)
+    // The clipped preview keeps its marker and only what is shown is searchable.
+    expect(long.output?.text.endsWith('…')).toBe(true)
+    expect(long.output?.text).not.toContain('boom')
+    expect(long.searchable).not.toContain('boom')
+  })
+
+  it('renders the host view without Guest wording and filters by lane', async () => {
+    const wrapper = mount(KernelTracePanel, { props: { target: 'local', messages: [message('m', [
+      host('run_command:1', 'completed', { terminal: terminal('npm test', { stdout: 'all passed' }) }),
+      host('read_file:2', 'completed', { activity: { kind: 'file_read', status: 'completed', relativePath: 'docs/a.md' } }),
+    ])] } })
+    const text = wrapper.text()
+    expect(text).toContain('执行轨迹')
+    expect(text).toContain('2 次调用 · 0 次失败')
+    expect(text).not.toContain('内核')
+    expect(text).not.toContain('rCore')
+    expect(wrapper.findAll('.kernel-trace__lane')).toHaveLength(4)
+    await wrapper.findAll('.kernel-trace__filters button').find(button => button.text() === '文件')!.trigger('click')
+    expect(wrapper.findAll('details')).toHaveLength(1)
+    expect(wrapper.get('details').text()).toContain('docs/a.md')
+    await wrapper.findAll('.kernel-trace__filters button').find(button => button.text() === '全部')!.trigger('click')
+    await wrapper.get('input[type="search"]').setValue('all passed')
+    expect(wrapper.findAll('details')).toHaveLength(1)
+    const detail = wrapper.get('details').text()
+    expect(detail).toContain('对象')
+    expect(detail).toContain('npm test')
+    expect(detail).toContain('all passed')
+    expect(detail).not.toContain('未回传输出')
+    wrapper.unmount()
+  })
+
+  it('states an empty host view and a record without output as they are', () => {
+    const empty = mount(KernelTracePanel, { props: { target: 'local', messages: [] } })
+    expect(empty.text()).toContain('等待执行记录')
+    empty.unmount()
+    const wrapper = mount(KernelTracePanel, { props: { target: 'local', messages: [message('m', [host('list_files:1')])] } })
+    expect(wrapper.get('details').text()).toContain('这条记录未回传输出')
     wrapper.unmount()
   })
 })
