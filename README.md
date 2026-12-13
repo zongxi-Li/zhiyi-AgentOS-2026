@@ -268,7 +268,7 @@ npm run test
 | 测试集                                      |                                                            结果 |
 | :------------------------------------------ | --------------------------------------------------------------: |
 | AgentOS Kernel                              |                                            **187 passed** |
-| Python Application / Packs / AgentOS v2 API |                                 **102 passed**, 1 skipped |
+| Python Application / Packs / AgentOS API |                                 **102 passed**, 1 skipped |
 | TypeScript Backend / Gateway                 |                    由 `apps/backend` 当前测试覆盖 |
 | Milan Frontend                              |                            **24 files, 115 tests passed** |
 | N03 原生栈健康检查                          | PostgreSQL / Memurai / AI / Host / Node Backend / Vite 全部 UP |

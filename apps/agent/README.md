@@ -7,7 +7,7 @@
 ## 当前职责
 
 - FastAPI 应用入口：`app/main.py`
-- AgentOS Core API：`app/api/agentos_v2.py`
+- AgentOS Core API 由 [agentos.py](app/api/agentos.py) 组装，按[路由分组](app/api/agentos_routes/README.md)定位具体处理函数。
 - 通用 Workspace Pack：`packs/workspace/`
 - LLM Gateway：`app/llm/`
 - Code index builder：`app/rag/code_index_builder.py`

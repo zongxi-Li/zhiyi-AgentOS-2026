@@ -12,7 +12,7 @@ import uvicorn
 import logging
 
 from fastapi.exceptions import RequestValidationError
-from app.api import chat, tts, agentos_v2, llm_admin, asr
+from app.api import chat, tts, agentos, llm_admin, asr
 from app.paths import APP_DATA_DIR
 from app.integrations.model_adapter import configure_model_adapter
 from app.integrations.tool_adapter import configure_tool_adapter
@@ -91,9 +91,9 @@ app.state.sync_llm_profile = lambda config: sync_active_model_profile(runtime, m
 from app.api.local_workspace import create_router as create_local_workspace_router
 app.include_router(create_local_workspace_router(runtime), prefix="/ai", tags=["LocalWorkspace"])
 app.include_router(
-    agentos_v2.create_router(runtime, coordinator),
+    agentos.create_router(runtime, coordinator),
     prefix="/ai",
-    tags=["AgentOS v2"],
+    tags=["AgentOS"],
 )
 if settings.SSE_TEST_MODE:
     from app.api import sse_test

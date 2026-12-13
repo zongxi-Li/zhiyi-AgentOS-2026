@@ -38,7 +38,7 @@ flowchart TB
 
 **聊天回复卡住**。从 [chat store](frontend/src/stores/chat.ts) 查执行 ID，经 [聊天路由](backend/src/chat.ts)、[流与终态](backend/src/chatExecutions.ts) 到 [Python 流式入口](agent/app/api/chat.py)。对话历史与模型协议会话分别保存在平台和 [Python 会话层](agent/app/llm/chat_session.py)。
 
-**工程任务没有推进**。从 [工作台](frontend/src/views/MissionWorkspaceView.vue) 核对 Mission 与 Run，再查 [API](agent/app/api/agentos_v2.py)、[协调器](agent/app/execution/coordinator.py) 和 [运行编排](agentOS/src/runtime/orchestration/README.md)。聊天执行 ID 和 Run ID 分别在两条链中使用。
+**工程任务没有推进**。从 [工作台](frontend/src/views/MissionWorkspaceView.vue) 核对 Mission 与 Run，再查 [API](agent/app/api/agentos.py)、[协调器](agent/app/execution/coordinator.py) 和 [运行编排](agentOS/src/runtime/orchestration/README.md)。聊天执行 ID 和 Run ID 分别在两条链中使用。
 
 **工作区文件不一致**。先看[文档来源](frontend/src/workbench/core/documents.ts)选择了 Electron 还是 HTTP。HTTP 经[工作区客户端](frontend/src/services/api/agentos/api/workspace.ts)到[文件路由](agent/app/api/mission_workspace_files.py)。rCore Guest 有独立的[宿主适配器](agentOS/src/adapters/README.md)。
 

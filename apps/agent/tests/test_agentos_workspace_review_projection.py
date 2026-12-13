@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from app.api.agentos_v2 import project_graph
+from app.api.agentos import project_graph
 from contracts.workflow import RuntimeRunRecord
 
 

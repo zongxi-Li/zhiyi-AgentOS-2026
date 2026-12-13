@@ -129,6 +129,10 @@ SOURCE_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/components/planner/planning_commit.py", ("tests/components/planner/test_initial_planning_sources.py", "tests/components/planner/test_planning_commit.py", "tests/components/planner/test_planning_commit_runtime.py")),
     ("src/runtime/planning_commit.py", ("tests/components/planner/test_initial_planning_sources.py", "tests/components/planner/test_planning_commit_runtime.py", "tests/components/planner/test_graph_revision_commit.py")),
     ("src/runtime/initial_planning_sources.py", ("tests/components/planner/test_initial_planning_sources.py", "tests/components/planner/test_planning_commit_runtime.py")),
+    ("apps/agent/app/api/agentos_routes/", ("../agent/tests/test_agentos_api.py",
+        "../agent/tests/test_agentos_graph_history.py", "../agent/tests/test_agentos_workspace_api.py",
+        "../agent/tests/test_agentos_artifact_api.py", "tests/runtime/test_contract_review_delivery.py")),
+    ("apps/agent/app/api/agentos.py", ("tests/runtime/test_kernel_vertical_slice.py", "tests/runtime/test_contract_review_delivery.py")),
     ("apps/agent/app/api/agentos_v2.py", ("tests/runtime/test_kernel_vertical_slice.py", "tests/runtime/test_contract_review_delivery.py")),
     ("apps/agent/app/execution/wiring.py", ("tests/components/planner/test_production_authority_assembly.py",
         "tests/storage/test_runtime_assembly_failure_cleanup.py", "tests/storage/test_c2_schema_upgrade.py")),
@@ -250,6 +254,8 @@ EXTERNAL_BASELINE = {
     # Lifespan cleanup contract at INT-2A-1-FIX-REVIEW-REMEDIATION-2
     # (cancellation safety); drift forces the lifespan cleanup tests.
     "apps/agent/app/lifespan.py": "1e4f5e7cabfd5df60ed8a7d3deb1ccd5e72b3f59499e6389ff01a422ced19b01",
+    # Track the renamed entry point independently of the archived source digest.
+    "apps/agent/app/api/agentos.py": None,
     "apps/agent/app/api/agentos_v2.py": "b78ffdd8d0b1c004f9befdd63c7372070cf9a733c244f86591328897791ccc21",
     # Resource-plane layering migration: the composition root now imports the
     # scheduler through components.resource. Keep its assembly-test pin current.
@@ -288,6 +294,11 @@ APP_TEST_INPUTS = (
     "apps/agent/tests/conftest.py",
 )
 EXTERNAL_BASELINE.update(dict.fromkeys(APP_TEST_INPUTS))
+# Include new route modules in the external snapshot without accepting their current bytes.
+EXTERNAL_BASELINE.update(dict.fromkeys(
+    path.relative_to(ROOT).as_posix()
+    for path in sorted((ROOT / "apps/agent/app/api/agentos_routes").rglob("*.py"))
+))
 EXTERNAL_SOURCES = tuple(EXTERNAL_BASELINE)
 PYTHONPATH_SEPARATOR = os.pathsep
 

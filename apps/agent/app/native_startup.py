@@ -17,7 +17,7 @@ PRELOAD_MODULES = (
     'fastapi',
     'app.execution.wiring',
     'app.execution.coordinator',
-    'app.api.agentos_v2',
+    'app.api.agentos',
     'app.ai_engine.kylin_sdk.client',
 )
 

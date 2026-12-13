@@ -113,7 +113,7 @@ flowchart LR
 | [EvolutionService](service.py) | 已实现轨迹投影、评分、提案、审核和回滚 |
 | [EvolutionStore](store.py) | 内存／SQLite 存储，保存证据、提案及策略版本，支持 CAS |
 | [ExecutionRuntime 门面](../../runtime/workflow_runtime.py) | 提供运行入口；新任务读取策略，实际消费记忆预算配置 |
-| [演化 API](../../../../agent/app/api/agentos_v2.py) | 查询版本、创建提案、审核及回滚 |
+| [演化 API](../../../../agent/app/api/agentos.py) | 查询版本、创建提案、审核及回滚 |
 | [GraphEvolutionService](graph_service.py) | 图变更提案、校验、应用三个方法均未实现 |
 | [SkillEvolutionService](skill_service.py) | 技能抽象、生命周期治理及选择均未实现 |
 

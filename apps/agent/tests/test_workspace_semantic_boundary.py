@@ -5,7 +5,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.agentos_v2 import create_router
+from app.api.agentos import create_router
 from app.security.internal_auth import TrustedUserContext, _trusted_user_context
 from components.mission.semantic_service import MissionSemanticService
 from components.mission.semantic_resolver import MissionSemanticResolver

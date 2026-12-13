@@ -1,4 +1,4 @@
-"""Stable northbound contracts for the AgentOS v2 control plane.
+"""Stable northbound contracts for the AgentOS control plane.
 
 These models are HTTP projections.  They intentionally do not mirror
 ``RuntimeRunRecord`` or expose canonical ACG, checkpoint, binding, or scheduler

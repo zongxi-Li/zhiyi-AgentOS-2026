@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-from app.api.agentos_v2 import create_router
+from app.api.agentos import create_router
 from app.execution.coordinator import RunExecutionCoordinator
 from app.security.internal_auth import TrustedUserContext, _trusted_user_context
 from contracts import stable_checksum
@@ -24,7 +24,7 @@ from support.stores.graph_activation_store import SQLiteGraphActivationStore
 from support.stores.graph_handoff_store import SQLiteGraphHandoffStore
 from support.stores.graph_materialization_store import SQLiteGraphMaterializationStore
 from support.stores.planning_commit_store import SQLitePlanningCommitStore, content_fingerprint
-from apps.agent.tests.test_agentos_v2_api import _runtime
+from apps.agent.tests.test_agentos_api import _runtime
 
 
 @pytest.fixture
@@ -129,7 +129,7 @@ def test_version_chain_uses_runtime_versions_and_only_handoff_inherited_evidence
 
 
 def test_slow_graph_history_does_not_block_other_reads(history, monkeypatch):
-    import app.api.agentos_v2 as routes
+    import app.api.agentos_routes.runs as routes
 
     entered, release = Event(), Event()
     original = routes.graph_history

@@ -24,13 +24,14 @@ CORE = ["TEST/tests/support", "TEST/tests/runtime/test_mission_semantic_converge
         "TEST/tests/runtime/test_identity_projection_lifecycle.py",
         "TEST/tests/runtime/test_acg_run.py", "TEST/tests/runtime/test_planning_loop.py",
         "TEST/tests/runtime/test_semantic_patch.py", "TEST/tests/runtime/test_graph_patch.py",
-        "TEST/tests/runtime/test_runtime_guards.py", "TEST/tests/runtime/v2"]
+        "TEST/tests/runtime/test_runtime_guards.py", "TEST/tests/runtime/test_identity_graph_runtime.py",
+        "TEST/tests/runtime/test_workspace_projection.py", "TEST/tests/runtime/test_artifact_identity.py"]
 AUDIT = list(dict.fromkeys([*CORE, *API,
     "TEST/tests/runtime/test_cancellation_and_execution_exclusivity.py",
     "TEST/tests/runtime/test_review_recovery_extraction.py",
     "TEST/tests/runtime/test_fault_recovery.py",
-    "apps/agent/tests/test_agentos_v2_api.py", "apps/agent/tests/test_agentos_v2_workspace_api.py",
-    "apps/agent/tests/test_agentos_v2_artifact_api.py", "apps/agent/tests/test_execution_coordinator.py",
+    "apps/agent/tests/test_agentos_api.py", "apps/agent/tests/test_agentos_workspace_api.py",
+    "apps/agent/tests/test_agentos_artifact_api.py", "apps/agent/tests/test_execution_coordinator.py",
     "apps/agent/tests/test_execution_runtime_application_wiring.py", "apps/agent/tests/test_internal_service_auth.py",
 ]))
 

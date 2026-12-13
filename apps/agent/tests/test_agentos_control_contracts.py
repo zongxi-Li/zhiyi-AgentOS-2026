@@ -15,7 +15,7 @@ from app.api.agentos_contracts import (
     ReviewResponse,
     RunResponse,
 )
-from app.api.agentos_v2 import (
+from app.api.agentos import (
     MissionCreateRequest,
     MissionRunCreateRequest,
     ReviewApplyRequest,
@@ -28,7 +28,7 @@ from app.middleware.errorhandler import (
 )
 
 
-FIXTURES = Path(__file__).resolve().parents[3] / "TEST" / "fixtures" / "agentos_v2"
+FIXTURES = Path(__file__).resolve().parents[3] / "TEST" / "fixtures" / "agentos_http"
 
 
 def _fixture(name: str) -> dict:

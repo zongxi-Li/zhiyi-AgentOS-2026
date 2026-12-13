@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api.agentos_v2 import create_router
+from app.api.agentos import create_router
 from app.execution.coordinator import RunExecutionCoordinator
 from components.environment.content import SQLiteContentManifestStore
 from contracts.content import ContentKind

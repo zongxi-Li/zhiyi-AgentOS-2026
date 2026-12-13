@@ -11,8 +11,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 
-import app.api.agentos_v2 as agentos_v2
-from app.api.agentos_v2 import create_router
+from app.api import agentos
+from app.api.agentos import create_router
 from app.execution.coordinator import RunExecutionCoordinator
 from app.security.internal_auth import TrustedUserContext, _trusted_user_context
 from components.executor import InMemoryExecutionValueStore
@@ -341,7 +341,7 @@ def _attach_input_service(runtime: ExecutionRuntime, tmp_path, *, max_file_bytes
     runtime.attachment_context_builder = service.context_builder
 
 
-async def test_v2_run_state_is_reference_only_and_output_requires_owned_reference(tmp_path) -> None:
+async def test_run_state_is_reference_only_and_output_requires_owned_reference(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     task = runtime.create_mission(
         "API projection must not leak input",
@@ -427,7 +427,7 @@ async def test_v2_run_state_is_reference_only_and_output_requires_owned_referenc
         assert any(event["payload"].get("prompt") == "[redacted]" for event in trace.json()["events"])
 
 
-async def test_v2_output_uses_identity_access_without_loading_full_runtime_run(tmp_path, monkeypatch) -> None:
+async def test_output_uses_identity_access_without_loading_full_runtime_run(tmp_path, monkeypatch) -> None:
     runtime = _runtime(tmp_path, with_identity=True)
     task = runtime.create_mission(
         "Output lookup must stay lightweight",
@@ -453,7 +453,7 @@ async def test_v2_output_uses_identity_access_without_loading_full_runtime_run(t
         assert missing.status_code == 404
 
 
-def test_v2_terminal_run_events_finish_without_waiting_for_a_live_publisher(tmp_path, monkeypatch) -> None:
+def test_terminal_run_events_finish_without_waiting_for_a_live_publisher(tmp_path, monkeypatch) -> None:
     runtime = _runtime(tmp_path)
     task = runtime.create_mission("Terminal event stream", workflow_id="api-workflow")
     broker = RuntimeEventBroker()
@@ -462,7 +462,7 @@ def test_v2_terminal_run_events_finish_without_waiting_for_a_live_publisher(tmp_
         raise AssertionError("terminal Run must not subscribe to future events")
 
     monkeypatch.setattr(broker, "subscribe", reject_subscription)
-    monkeypatch.setattr(agentos_v2, "runtime_event_broker", broker)
+    monkeypatch.setattr(agentos, "runtime_event_broker", broker)
     app = FastAPI()
     app.include_router(create_router(runtime, RunExecutionCoordinator(runtime)))
     with TestClient(app) as client:
@@ -476,7 +476,7 @@ def test_v2_terminal_run_events_finish_without_waiting_for_a_live_publisher(tmp_
             assert f'"status": "{status.value}"' in response.text
 
 
-def test_v2_runtime_events_restore_public_snapshot_and_close_when_completion_races_subscribe(tmp_path, monkeypatch):
+def test_runtime_events_restore_public_snapshot_and_close_when_completion_races_subscribe(tmp_path, monkeypatch):
     from support.stores.sqlite_workflow_store import SQLiteWorkflowStore
     runtime = _runtime(tmp_path)
     runtime.workflow_store = SQLiteWorkflowStore(tmp_path / 'display-runs.db')
@@ -500,7 +500,7 @@ def test_v2_runtime_events_restore_public_snapshot_and_close_when_completion_rac
     for kind, payload in [('model.started', {}), ('model.output.delta', {'delta': '{"content":"recovered","reasoning_content":"PRIVATE"}'}), ('model.completed', {})]:
         broker.publish_from_thread(run.run_id, RuntimeEvent(eventType=kind, runId=run.run_id,
             nodeId='node', attemptId='attempt', sequence=0, payload=payload))
-    monkeypatch.setattr(agentos_v2, 'runtime_event_broker', broker)
+    monkeypatch.setattr(agentos, 'runtime_event_broker', broker)
     app = FastAPI()
     app.include_router(create_router(runtime, RunExecutionCoordinator(runtime)))
     with TestClient(app) as client:
@@ -512,12 +512,12 @@ def test_v2_runtime_events_restore_public_snapshot_and_close_when_completion_rac
     assert not broker._queues
 
 
-def test_v2_runtime_events_endpoint_streams_http_before_publisher_finishes(tmp_path, monkeypatch) -> None:
+def test_runtime_events_endpoint_streams_http_before_publisher_finishes(tmp_path, monkeypatch) -> None:
     runtime = _runtime(tmp_path)
     task = runtime.create_mission("Runtime event HTTP stream", workflow_id="api-workflow")
     _, run = runtime.prepare_run(task.mission_id, workflow_id="api-workflow", defer_acg_planning=True)
     broker = RuntimeEventBroker()
-    monkeypatch.setattr(agentos_v2, "runtime_event_broker", broker)
+    monkeypatch.setattr(agentos, "runtime_event_broker", broker)
     app = FastAPI()
     app.include_router(create_router(runtime, RunExecutionCoordinator(runtime)))
 
@@ -564,7 +564,7 @@ def test_v2_runtime_events_endpoint_streams_http_before_publisher_finishes(tmp_p
     assert runtime.get_status(run.run_id).status == WorkflowStatus.PENDING
 
 
-async def test_v2_run_history_applies_all_filters_and_matches_detail_visibility(tmp_path) -> None:
+async def test_run_history_applies_all_filters_and_matches_detail_visibility(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     visible_task = runtime.create_mission(
         "Visible ACG run",
@@ -614,7 +614,7 @@ async def test_v2_run_history_applies_all_filters_and_matches_detail_visibility(
     assert hidden_detail.status_code == 404
 
 
-async def test_v2_run_list_summary_projects_payload_free_rows(tmp_path) -> None:
+async def test_run_list_summary_projects_payload_free_rows(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     task = runtime.create_mission(
         "Summary fast path run",
@@ -647,7 +647,7 @@ async def test_v2_run_list_summary_projects_payload_free_rows(tmp_path) -> None:
     assert len(detail.json()["items"][0]["steps"]) == len(run.steps)
 
 
-async def test_v2_run_history_does_not_apply_removed_architecture_heuristics(tmp_path) -> None:
+async def test_run_history_does_not_apply_removed_architecture_heuristics(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     current_task = runtime.create_mission(
         "Current architecture run",
@@ -681,7 +681,7 @@ async def test_v2_run_history_does_not_apply_removed_architecture_heuristics(tmp
     }
 
 
-async def test_v2_projects_scheduling_and_versioned_evolution_without_bodies(tmp_path) -> None:
+async def test_projects_scheduling_and_versioned_evolution_without_bodies(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     task = runtime.create_mission("Scheduling projection", workflow_id="api-workflow")
     run = await runtime.start(task.mission_id, workflow_id="api-workflow")
@@ -719,7 +719,7 @@ async def test_v2_projects_scheduling_and_versioned_evolution_without_bodies(tmp
         assert rolled_back.json()["version"] == 2
 
 
-async def test_v2_evolution_receipt_survives_replay_and_rollback(tmp_path) -> None:
+async def test_evolution_receipt_survives_replay_and_rollback(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     proposal = runtime.evolution_service.propose(
         [Trajectory(trajectoryId=f"receipt-{i}", outcome={"status": "completed"}) for i in range(3)],
@@ -748,7 +748,7 @@ async def test_v2_evolution_receipt_survives_replay_and_rollback(tmp_path) -> No
         assert after_rollback.json() == receipt.json()
 
 
-async def test_v2_legacy_outputs_are_read_only_and_only_available_without_refs(tmp_path) -> None:
+async def test_legacy_outputs_are_read_only_and_only_available_without_refs(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     task = runtime.create_mission("Legacy API projection", workflow_id="api-workflow")
     run = await runtime.start(task.mission_id, workflow_id="api-workflow")
@@ -777,7 +777,7 @@ async def test_v2_legacy_outputs_are_read_only_and_only_available_without_refs(t
         assert response.status_code == 404
 
 
-async def test_v2_history_config_returns_only_owner_visible_workbench_fields(tmp_path) -> None:
+async def test_history_config_returns_only_owner_visible_workbench_fields(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     task = runtime.create_mission(
         "Historical workbench",
@@ -814,7 +814,7 @@ async def test_v2_history_config_returns_only_owner_visible_workbench_fields(tmp
     assert _SECRET not in response.text
 
 
-async def test_v2_provenance_falls_back_to_read_only_legacy_snapshot(tmp_path) -> None:
+async def test_provenance_falls_back_to_read_only_legacy_snapshot(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     task = runtime.create_mission("Legacy provenance projection", workflow_id="api-workflow")
     _, run = runtime.prepare_run(task.mission_id, workflow_id="api-workflow")
@@ -841,7 +841,7 @@ async def test_v2_provenance_falls_back_to_read_only_legacy_snapshot(tmp_path) -
     assert _SECRET not in response.text
 
 
-async def test_v2_graph_provenance_and_checkpoint_are_separate_safe_resources(tmp_path) -> None:
+async def test_graph_provenance_and_checkpoint_are_separate_safe_resources(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     task = runtime.create_mission("API resources", workflow_id="api-workflow")
     run = await runtime.start(task.mission_id, workflow_id="api-workflow")
@@ -870,7 +870,7 @@ async def test_v2_graph_provenance_and_checkpoint_are_separate_safe_resources(tm
         assert "/agentos/v2/runs/{run_id}/reviews" in paths
 
 
-async def test_v2_resources_excludes_previous_registry_instances_without_mutating_the_store(tmp_path):
+async def test_resources_excludes_previous_registry_instances_without_mutating_the_store(tmp_path):
     from components.resource.agents.pool import AgentPool
     from components.resource.runtime.embedded_runtime import register_embedded_agents_runtime, EMBEDDED_AGENTS_RUNTIME_ID
     runtime = _runtime(tmp_path)
@@ -895,7 +895,7 @@ async def test_v2_resources_excludes_previous_registry_instances_without_mutatin
     assert runtime.resource_plane.runtime(old_ref.resource_id)  # read query performs no deletion
 
 
-async def test_v2_resources_projects_authoritative_profile_and_unknown_health(tmp_path) -> None:
+async def test_resources_projects_authoritative_profile_and_unknown_health(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     plane = runtime.resource_plane
     plane.ensure_node("node:device:api", placement=Placement.DEVICE)
@@ -937,7 +937,7 @@ async def test_v2_resources_projects_authoritative_profile_and_unknown_health(tm
 
 
 
-async def test_v2_resources_projects_registered_nodes_for_legacy_clients(tmp_path) -> None:
+async def test_resources_projects_registered_nodes_for_legacy_clients(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     plane = runtime.resource_plane
     plane.register_remote_node(
@@ -1004,7 +1004,7 @@ async def test_v2_resources_projects_registered_nodes_for_legacy_clients(tmp_pat
     assert projected["snapshot"]["latencyMs"] == 17
 
 
-async def test_v2_resources_projects_registered_model_server_as_unknown_model_endpoint(tmp_path) -> None:
+async def test_resources_projects_registered_model_server_as_unknown_model_endpoint(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     plane = runtime.resource_plane
     plane.register_remote_node(
@@ -1037,7 +1037,7 @@ async def test_v2_resources_projects_registered_model_server_as_unknown_model_en
     assert endpoint["snapshot"]["healthStatus"] == "unknown"
 
 
-async def test_v2_node_enabled_command_requires_matching_tenant(tmp_path) -> None:
+async def test_node_enabled_command_requires_matching_tenant(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     runtime.resource_plane.register_remote_node(
         NodeProfile(nodeId="node:tenant-a", placement=Placement.EDGE, trust=TrustLevel.TRUSTED, ownerScope="tenant-a"),
@@ -1068,7 +1068,7 @@ async def test_v2_node_enabled_command_requires_matching_tenant(tmp_path) -> Non
     assert runtime.resource_plane.node("node:tenant-a").enabled is False
 
 
-async def test_v2_resource_enabled_command_requires_matching_tenant(tmp_path) -> None:
+async def test_resource_enabled_command_requires_matching_tenant(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     plane = runtime.resource_plane
     plane.register_remote_node(
@@ -1158,7 +1158,7 @@ def _remote_registration_payload() -> dict:
     }
 
 
-async def test_v2_remote_resource_registration_requires_operator_and_returns_one_time_secret(tmp_path) -> None:
+async def test_remote_resource_registration_requires_operator_and_returns_one_time_secret(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     _prepare_remote_registration_host(runtime)
     app = FastAPI()
@@ -1361,7 +1361,7 @@ async def test_marketplace_real_tool_upload_execute_download_and_owner_isolation
         launcher.close()
 
 
-async def test_v2_remote_resource_credential_rotation_is_scoped_atomic_and_invalidates_old_secret(tmp_path) -> None:
+async def test_remote_resource_credential_rotation_is_scoped_atomic_and_invalidates_old_secret(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     plane = runtime.resource_plane
     plane.ensure_node("node:edge-rotation", placement=Placement.EDGE, trust=TrustLevel.TRUSTED)
@@ -1487,7 +1487,7 @@ async def test_v2_remote_resource_credential_rotation_is_scoped_atomic_and_inval
     assert projected_profile["deploymentTier"] == before_profile.placement.value
 
 
-async def test_v2_create_mission_is_idempotent_and_rejects_fingerprint_conflicts(tmp_path) -> None:
+async def test_create_mission_is_idempotent_and_rejects_fingerprint_conflicts(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     coordinator = RunExecutionCoordinator(runtime)
     app = FastAPI()
@@ -2031,7 +2031,7 @@ async def test_contract_txt_attachment_runs_through_planner_acg_runtime_and_deli
         await coordinator.shutdown()
 
 
-async def test_v2_material_and_resource_projections_preserve_unknown_capacity(tmp_path) -> None:
+async def test_material_and_resource_projections_preserve_unknown_capacity(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     task = runtime.create_mission("Resource projection", workflow_id="api-workflow")
     _, run = runtime.prepare_run(task.mission_id, workflow_id="api-workflow")
@@ -2122,7 +2122,7 @@ async def test_v2_material_and_resource_projections_preserve_unknown_capacity(tm
     assert downloaded.content == b"# title\n\n## section\ncomplete"
 
 
-async def test_v2_resource_projection_returns_context_pressure_details(tmp_path) -> None:
+async def test_resource_projection_returns_context_pressure_details(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     task = runtime.create_mission("Context pressure projection", workflow_id="api-workflow")
     _, run = runtime.prepare_run(task.mission_id, workflow_id="api-workflow")
@@ -2163,7 +2163,7 @@ async def test_v2_resource_projection_returns_context_pressure_details(tmp_path)
     assert pressure["source"] == "usage_derived"
 
 
-async def test_v2_create_mission_acknowledges_before_deferred_planning_finishes(tmp_path) -> None:
+async def test_create_mission_acknowledges_before_deferred_planning_finishes(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     coordinator = RunExecutionCoordinator(runtime)
     app = FastAPI()
@@ -2198,7 +2198,7 @@ async def test_v2_create_mission_acknowledges_before_deferred_planning_finishes(
         await coordinator.shutdown()
 
 
-async def test_v2_deferred_planning_preserves_identity_projection_alignment(tmp_path) -> None:
+async def test_deferred_planning_preserves_identity_projection_alignment(tmp_path) -> None:
     runtime = _runtime(tmp_path, with_identity=True)
     coordinator = RunExecutionCoordinator(runtime)
     app = FastAPI()
@@ -2231,7 +2231,7 @@ async def test_v2_deferred_planning_preserves_identity_projection_alignment(tmp_
         runtime.identity_lifecycle.lifecycle_service.close()
 
 
-async def test_v2_workspace_includes_runtime_only_deferred_runs(tmp_path) -> None:
+async def test_workspace_includes_runtime_only_deferred_runs(tmp_path) -> None:
     runtime = _runtime(tmp_path, with_identity=True)
     task = runtime.create_mission("Workspace Run history", workflow_id="api-workflow")
     materialized = await runtime.start(task.mission_id, workflow_id="api-workflow")
@@ -2449,7 +2449,7 @@ async def test_workspace_file_save_uses_once_approval_and_rejects_stale_versions
     finally: runtime.identity_lifecycle.lifecycle_service.close()
 
 
-async def test_v2_rerun_creates_another_run_under_same_mission(tmp_path) -> None:
+async def test_rerun_creates_another_run_under_same_mission(tmp_path) -> None:
     runtime = _runtime(tmp_path, with_identity=True)
     task = runtime.create_mission(
         "Same Mission rerun",
@@ -2497,7 +2497,7 @@ async def test_v2_rerun_creates_another_run_under_same_mission(tmp_path) -> None
         runtime.identity_lifecycle.lifecycle_service.close()
 
 
-async def test_v2_single_step_retry_is_idempotent_and_enqueues_child_run(tmp_path, monkeypatch) -> None:
+async def test_single_step_retry_is_idempotent_and_enqueues_child_run(tmp_path, monkeypatch) -> None:
     runtime = _runtime(tmp_path)
     task = runtime.create_mission("Single failed step retry", workflow_id="api-workflow")
     _, source = runtime.prepare_run(task.mission_id, workflow_id="api-workflow")
@@ -2575,7 +2575,7 @@ async def test_v2_single_step_retry_is_idempotent_and_enqueues_child_run(tmp_pat
     assert submitted == ["run_single_step_retry", "run_single_step_retry"]
 
 
-async def test_v2_deferred_planning_failure_is_classified_without_identity_backlog(tmp_path) -> None:
+async def test_deferred_planning_failure_is_classified_without_identity_backlog(tmp_path) -> None:
     runtime = _runtime(tmp_path, with_identity=True)
     coordinator = RunExecutionCoordinator(runtime)
     app = FastAPI()
@@ -2615,7 +2615,7 @@ async def test_v2_deferred_planning_failure_is_classified_without_identity_backl
         runtime.identity_lifecycle.lifecycle_service.close()
 
 
-async def test_v2_create_mission_surfaces_safe_taskplan_validation_error(tmp_path) -> None:
+async def test_create_mission_surfaces_safe_taskplan_validation_error(tmp_path) -> None:
     runtime = _runtime(tmp_path)
     coordinator = RunExecutionCoordinator(runtime)
     app = FastAPI()
@@ -2641,7 +2641,7 @@ async def test_v2_create_mission_surfaces_safe_taskplan_validation_error(tmp_pat
         await coordinator.shutdown()
 
 
-async def test_v2_identity_queries_and_graph_read_from_identity_source(tmp_path) -> None:
+async def test_identity_queries_and_graph_read_from_identity_source(tmp_path) -> None:
     runtime = _runtime(tmp_path, with_identity=True)
     task = runtime.create_mission("Identity API source", workflow_id="api-workflow")
     run = await runtime.start(task.mission_id, workflow_id="api-workflow")
@@ -2703,7 +2703,7 @@ async def test_v2_identity_queries_and_graph_read_from_identity_source(tmp_path)
         runtime.identity_lifecycle.lifecycle_service.close()
 
 
-async def test_v2_failed_mission_can_be_deleted_and_stale_deleted_rows_are_hidden(tmp_path) -> None:
+async def test_failed_mission_can_be_deleted_and_stale_deleted_rows_are_hidden(tmp_path) -> None:
     runtime = _runtime(tmp_path, with_identity=True)
     task = runtime.create_mission("Failed mission can be deleted", workflow_id="api-workflow")
     _, run = runtime.prepare_run(task.mission_id, workflow_id="api-workflow")
@@ -2736,7 +2736,7 @@ async def test_v2_failed_mission_can_be_deleted_and_stale_deleted_rows_are_hidde
         runtime.identity_lifecycle.lifecycle_service.close()
 
 
-async def test_v2_cancel_endpoint_stops_active_run_cleanly_and_preserves_terminal_history(tmp_path) -> None:
+async def test_cancel_endpoint_stops_active_run_cleanly_and_preserves_terminal_history(tmp_path) -> None:
     """取消活跃运行后，终态请求明确拒绝，不重复写入原始执行证据。"""
     gated = _GatedApiAgent(AgentProfile(agentName="api-agent", domain="general"))
     runtime = _runtime(tmp_path, agent=gated)
@@ -2768,7 +2768,7 @@ async def test_v2_cancel_endpoint_stops_active_run_cleanly_and_preserves_termina
         assert detail.json()["status"] == "cancelled"
 
 
-async def test_v2_cancel_endpoint_rejects_completed_run_as_conflict(tmp_path) -> None:
+async def test_cancel_endpoint_rejects_completed_run_as_conflict(tmp_path) -> None:
     """已完成/被取代的运行不可再取消：端点返回安全的固定冲突提示。"""
     runtime = _runtime(tmp_path)
     task = runtime.create_mission("cancel conflict probe", workflow_id="api-workflow")
@@ -2820,7 +2820,7 @@ async def test_resource_usage_declares_model_before_first_call(tmp_path) -> None
     assert body["outputPolicy"] == "catalog_default"
 
 
-async def test_v2_delete_endpoint_soft_deletes_terminal_run(tmp_path) -> None:
+async def test_delete_endpoint_soft_deletes_terminal_run(tmp_path) -> None:
     """删除端点只对终态 Run 软删：列表退场、直达 404、重复删除幂等。"""
     runtime = _runtime(tmp_path, with_identity=True)
     task = runtime.create_mission("delete endpoint probe", workflow_id="api-workflow")
@@ -2856,7 +2856,7 @@ async def test_v2_delete_endpoint_soft_deletes_terminal_run(tmp_path) -> None:
         assert again.json()["recordState"] == "deleted"
 
 
-async def test_v2_delete_endpoint_rejects_active_run_as_conflict(tmp_path) -> None:
+async def test_delete_endpoint_rejects_active_run_as_conflict(tmp_path) -> None:
     """未终态的 Run 拒绝删除：返回 409 且不改变记录状态。"""
     runtime = _runtime(tmp_path)
     task = runtime.create_mission("delete conflict probe", workflow_id="api-workflow")

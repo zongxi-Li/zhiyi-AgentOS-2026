@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api.agentos_v2 import create_router
+from app.api.agentos import create_router
 from app.execution.coordinator import RunExecutionCoordinator
 from components.environment.content import SQLiteContentManifestStore
 from contracts.content import ContentKind
@@ -24,7 +24,7 @@ from contracts.workflow import RuntimeRunRecord
 
 
 @pytest.mark.asyncio
-async def test_v2_artifact_api_is_binding_first_and_manifest_backed(tmp_path):
+async def test_artifact_api_is_binding_first_and_manifest_backed(tmp_path):
     repositories = SQLiteIdentityRepositories(SQLiteIdentityStorage(tmp_path / "identity.sqlite3"))
     service = AcgIdentityLifecycleService(repositories)
     content = SQLiteContentManifestStore(tmp_path / "content.sqlite3")

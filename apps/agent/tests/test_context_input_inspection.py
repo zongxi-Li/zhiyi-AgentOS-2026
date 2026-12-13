@@ -7,7 +7,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.agentos_v2 import create_router
+from app.api.agentos import create_router
 from app.security.internal_auth import InternalServiceAuthMiddleware
 from components.communicator.contracts import ContextPack
 from components.executor.value_store import SQLiteExecutionValueStore

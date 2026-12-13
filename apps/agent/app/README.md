@@ -6,7 +6,7 @@
 
 | 场景 | 入口 | 关键分界 |
 | --- | --- | --- |
-| Mission 与 Run | [agentos_v2](api/agentos_v2.py) · [控制接口](api/agentos_c2.py) | 请求校验和访问检查在应用层，执行规则见[运行编排](../../agentOS/src/runtime/orchestration/README.md) |
+| Mission 与 Run | [路由入口](api/agentos.py) · [分组路由](api/agentos_routes/README.md) · [控制接口](api/agentos_c2.py) | 请求校验和访问检查在应用层，执行规则见[运行编排](../../agentOS/src/runtime/orchestration/README.md) |
 | 工作区 | [文件路由](api/mission_workspace_files.py) · [授权](execution/workspace_authority.py) | 列表、预览与保存须指向同一 Run。动态授权按调用重新解析 |
 | 装配 | [execution/runtime](execution/runtime.py) · [wiring](execution/wiring.py) | 前者提供稳定导入，后者配置模型、存储、Pack 与外部依赖 |
 | 进程内执行 | [coordinator](execution/coordinator.py) | 启动恢复、任务持有和关闭；图状态交给内核 |
@@ -35,4 +35,4 @@ sequenceDiagram
     A-->>G: SSE 回复流
 ```
 
-验证见 [Mission HTTP](../tests/test_agentos_v2_api.py)、[协调器](../tests/test_execution_coordinator.py)、[聊天历史](../tests/test_chat_compaction.py) 和 [Guest 工具](../tests/test_chat_rcore_kernel_tools.py)。
+验证见 [Mission HTTP](../tests/test_agentos_api.py)、[协调器](../tests/test_execution_coordinator.py)、[聊天历史](../tests/test_chat_compaction.py) 和 [Guest 工具](../tests/test_chat_rcore_kernel_tools.py)。

@@ -70,7 +70,7 @@ def test_cache_groups_keep_prefix_and_capability_boundaries():
 async def test_resource_usage_routes_project_reported_and_missing_cache(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from httpx import ASGITransport, AsyncClient
-    from app.api.agentos_v2 import create_router
+    from app.api.agentos import create_router
     from app.execution.coordinator import RunExecutionCoordinator
     from components.environment.content import SQLiteContentManifestStore
     from components.mission.store import WorkflowRegistry

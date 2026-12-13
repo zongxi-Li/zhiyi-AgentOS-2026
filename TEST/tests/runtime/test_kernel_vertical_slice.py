@@ -1,4 +1,4 @@
-"""Real business input -> v2 native execution -> canonical artifact and HTTP."""
+"""Real business input -> native execution -> canonical artifact and HTTP."""
 
 from TEST.tests._paths import REPO_ROOT
 import asyncio
@@ -89,7 +89,7 @@ def test_contract_revision_restart_delivers_canonical_artifact_and_http(tmp_path
     monkeypatch.syspath_prepend(str((REPO_ROOT / "apps") / "agent"))
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from app.api.agentos_v2 import create_router
+    from app.api.agentos import create_router
     from app.execution.coordinator import RunExecutionCoordinator
     from app.security.internal_auth import InternalServiceAuthMiddleware
     from TEST.fixtures.contract_review import OWNER

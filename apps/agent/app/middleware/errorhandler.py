@@ -11,7 +11,7 @@ from app.observability.context import current_trace_id
 logger = logging.getLogger(__name__)
 
 
-def _is_agentos_v2(request: Request) -> bool:
+def _is_agentos_request(request: Request) -> bool:
     return "/agentos/v2" in request.url.path
 
 
@@ -34,7 +34,7 @@ def _error_code(status_code: int) -> str:
 async def agentos_http_exception_handler(request: Request, exc: HTTPException):
     """Expose one stable error envelope on the AgentOS northbound API."""
 
-    if not _is_agentos_v2(request):
+    if not _is_agentos_request(request):
         return await http_exception_handler(request, exc)
     detail = exc.detail
     if isinstance(detail, dict):
@@ -51,7 +51,7 @@ async def agentos_http_exception_handler(request: Request, exc: HTTPException):
 
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     """处理验证异常"""
-    if _is_agentos_v2(request):
+    if _is_agentos_request(request):
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             content={
@@ -73,7 +73,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 async def general_exception_handler(request: Request, exc: Exception):
     """处理通用异常"""
     logger.error("Unhandled request exception. type=%s", type(exc).__name__, exc_info=True)
-    if _is_agentos_v2(request):
+    if _is_agentos_request(request):
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={

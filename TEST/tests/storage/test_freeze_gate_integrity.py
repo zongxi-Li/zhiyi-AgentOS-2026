@@ -52,7 +52,7 @@ def test_missing_default_baseline_blocks_before_test_discovery(tmp_path, monkeyp
     assert result["pytest_counts"] is None
 
 
-@pytest.mark.parametrize("source", ["scripts/freeze_gate.py", "apps/agent/app/api/agentos_v2.py",
+@pytest.mark.parametrize("source", ["scripts/freeze_gate.py", "apps/agent/app/api/agentos.py",
                                     "apps/agent/app/main.py",
                                     "apps/agent/app/execution/wiring.py",
                                     "apps/agent/app/execution/instance_lock.py",

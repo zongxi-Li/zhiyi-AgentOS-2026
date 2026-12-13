@@ -30,7 +30,7 @@ def client_factory(monkeypatch):
     monkeypatch.syspath_prepend(str((REPO_ROOT / "apps") / "agent"))
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from app.api.agentos_v2 import create_router
+    from app.api.agentos import create_router
     from app.execution.coordinator import RunExecutionCoordinator
     from app.security.internal_auth import InternalServiceAuthMiddleware
 

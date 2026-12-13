@@ -41,7 +41,7 @@ for import_root in (
         sys.path.insert(0, str(import_root))
 
 from app.security.internal_auth import InternalServiceAuthMiddleware
-from app.api.agentos_v2 import create_router
+from app.api.agentos import create_router
 from app.execution.coordinator import RunExecutionCoordinator
 from app.execution.wiring import aclose_runtime
 from contracts.planning import PlannedTask, TaskImplementationBinding, TaskPlan
@@ -49,7 +49,7 @@ from runtime.events.live_events import RuntimeEventBroker
 from contracts.acg.schema import ACGBlueprint, StepNode
 from contracts.acg.planning import ACGResourcePlan, AgentBindingSpec
 
-import app.api.agentos_v2 as agentos_v2
+from app.api import agentos
 import components.executor.node_runner as node_runner
 import runtime.events.live_events as live_events
 import adapters.agent.native as native_module
@@ -286,7 +286,7 @@ async def _run_case(kind: str, *, disconnect: bool = False) -> dict[str, Any]:
 
         broker = TrackingBroker()
         live_events.runtime_event_broker = broker
-        agentos_v2.runtime_event_broker = broker
+        agentos.runtime_event_broker = broker
         node_runner.runtime_event_broker = broker
         native_module.runtime_event_broker = broker
         app = FastAPI()

@@ -85,9 +85,9 @@ def test_semantic_conflict_is_persisted_and_requires_review_without_creating_a_r
 def test_lookup_refuses_requests_without_a_trusted_user(tmp_path):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from app.api.agentos_v2 import create_router
+    from app.api.agentos import create_router
     from app.execution.coordinator import RunExecutionCoordinator
-    from apps.agent.tests.test_agentos_v2_api import _runtime
+    from apps.agent.tests.test_agentos_api import _runtime
     runtime = _runtime(tmp_path)
     app = FastAPI()
     app.include_router(create_router(runtime, RunExecutionCoordinator(runtime)))
@@ -98,10 +98,10 @@ def test_lookup_refuses_requests_without_a_trusted_user(tmp_path):
 async def test_trusted_unscoped_user_can_reconcile_their_own_creation(tmp_path):
     from fastapi import FastAPI
     from httpx import AsyncClient, ASGITransport
-    from app.api.agentos_v2 import create_router
+    from app.api.agentos import create_router
     from app.execution.coordinator import RunExecutionCoordinator
     from app.security.internal_auth import TrustedUserContext, _trusted_user_context
-    from apps.agent.tests.test_agentos_v2_api import _runtime
+    from apps.agent.tests.test_agentos_api import _runtime
     runtime = _runtime(tmp_path)
     coordinator = RunExecutionCoordinator(runtime)
     app = FastAPI()

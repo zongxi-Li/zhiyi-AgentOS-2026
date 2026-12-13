@@ -2,7 +2,7 @@
 import json
 from types import SimpleNamespace
 
-from app.api.agentos_v2 import _model_call_projection
+from app.api.agentos import _model_call_projection
 from contracts.workflow import RuntimeMissionRecord, RuntimeRunRecord
 from support.stores.memory_workflow_store import MemoryWorkflowStore
 from support.stores.sqlite_workflow_store import SQLiteWorkflowStore

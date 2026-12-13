@@ -15,7 +15,7 @@ from contracts import stable_checksum
 from contracts.runtime_planning import RuntimePlanningDecision
 from contracts.workflow import ReviewDecision, StepStatus
 from adapters.agent.registry import AgentNotFound
-from app.api.agentos_v2 import create_router
+from app.api.agentos import create_router
 from app.execution.coordinator import RunExecutionCoordinator
 from app.security.internal_auth import (InternalServiceAuthMiddleware, TrustedUserContext,
     _trusted_user_context, current_semantic_principal)
