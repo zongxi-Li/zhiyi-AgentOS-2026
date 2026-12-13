@@ -32,7 +32,7 @@ describe('MessageBubble Markdown rendering', () => {
 
   it('passes ordered blocks and their own tool details without aggregating the sequence', () => {
     const wrapper = shallowMount(MessageBubble, {props: {message: {
-      id: 'ordered', role: 'assistant', content: 'beforeafter', transcript: [
+      id: 'ordered', role: 'assistant', content: 'beforeafter', streamActivity: 'waiting', transcript: [
         {id:'a',kind:'text',text:'before',state:'completed'},
         {id:'tool:x',kind:'tool',callId:'x',toolName:'read_file',state:'completed'},
         {id:'b',kind:'text',text:'after',state:'completed'},
@@ -44,9 +44,34 @@ describe('MessageBubble Markdown rendering', () => {
     expect(blocks[0].props('item')).toBeUndefined()
   })
 
+  it('collapses the process timeline once the task finishes and keeps the final answer visible', async () => {
+    const message = {
+      id: 'auto-fold', role: 'assistant', content: 'beforeafter', streamActivity: 'waiting',
+      transcript: [
+        {id:'r1',kind:'reasoning',state:'completed',text:'先读取文件'},
+        {id:'tool:x',kind:'tool',callId:'x',toolName:'read_file',state:'completed'},
+        {id:'b',kind:'text',state:'completed',text:'after'},
+      ],
+    }
+    const wrapper = shallowMount(MessageBubble, {props: {message}, global: {stubs: {'el-icon':true, 'el-tooltip':true, 'el-progress':true, ImageViewer:true}}})
+    // 执行中：过程时间线展开
+    expect(wrapper.find('.thinking-process').exists()).toBe(true)
+
+    // 任务完成：自动折叠，只留最终回答
+    await wrapper.setProps({message: {...message, streamActivity: 'complete'}})
+    expect(wrapper.find('.thinking-process').exists()).toBe(false)
+    expect(wrapper.findAllComponents({name:'ChatTranscriptBlock'}).map(block=>block.props('block').id)).toEqual(['b'])
+    expect(wrapper.get('.thinking-status__hint').text()).toContain('1 项工具调用')
+
+    // 用户手动展开后仍然可见
+    await wrapper.get('.thinking-status__trigger').trigger('click')
+    expect(wrapper.find('.thinking-process').exists()).toBe(true)
+    expect(wrapper.findAllComponents({name:'ChatTranscriptBlock'}).map(block=>block.props('block').id)).toEqual(['r1','tool:x','b'])
+  })
+
   it('folds consecutive repeated tool blocks into one expandable group', () => {
     const wrapper = shallowMount(MessageBubble, {props: {message: {
-      id: 'repeated', role: 'assistant', content: '', transcript: [
+      id: 'repeated', role: 'assistant', content: '', streamActivity: 'waiting', transcript: [
         {id:'tool:a',kind:'tool',callId:'a',toolName:'get_command_output',state:'background'},
         {id:'tool:b',kind:'tool',callId:'b',toolName:'get_command_output',state:'background'},
         {id:'tool:c',kind:'tool',callId:'c',toolName:'get_command_output',state:'background'},
@@ -68,7 +93,7 @@ describe('MessageBubble Markdown rendering', () => {
 
   it('folds consecutive reasoning segments into one group with their text inline', () => {
     const wrapper = shallowMount(MessageBubble, {props: {message: {
-      id: 'reasoning-fold', role: 'assistant', content: '', transcript: [
+      id: 'reasoning-fold', role: 'assistant', content: '', streamActivity: 'waiting', transcript: [
         {id:'r1',kind:'reasoning',state:'completed',text:'第一段思考'},
         {id:'r2',kind:'reasoning',state:'completed',text:'第二段思考'},
       ]

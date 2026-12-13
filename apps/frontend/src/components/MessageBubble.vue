@@ -90,6 +90,29 @@
                 </span>
               </div>
 
+              <!-- 过程时间线：执行中展开，任务完成后随顶部状态自动折叠 -->
+              <div v-if="hasTranscript" class="thinking-process">
+                <template v-for="entry in foldedProcessView" :key="entry.kind === 'fold-group' ? entry.key : entry.id">
+                  <details v-if="entry.kind === 'fold-group'" class="chat-step-fold">
+                    <summary>
+                      <span>{{ entry.label }}</span>
+                      <span class="chat-step-fold__count">×{{ entry.blocks.length }}</span>
+                      <span v-if="entry.durationSeconds" class="chat-step-fold__duration">{{ entry.durationSeconds }} 秒</span>
+                    </summary>
+                    <div v-if="entry.reasoning" class="chat-step-fold__body chat-step-fold__body--reasoning">
+                      <div v-for="block in entry.blocks" :key="block.id" class="chat-step-fold__fragment">
+                        <pre>{{ block.text }}</pre>
+                        <small v-if="block.truncated">展示记录已达到长度上限，后续片段已截断</small>
+                      </div>
+                    </div>
+                    <div v-else class="chat-step-fold__body">
+                      <ChatTranscriptBlock v-for="block in entry.blocks" :key="block.id" :block="block" :item="transcriptItem(block)" />
+                    </div>
+                  </details>
+                  <ChatTranscriptBlock v-else :block="entry" :item="transcriptItem(entry)" />
+                </template>
+              </div>
+
               <div v-if="!hasTranscript && message.reasoningContent" class="thinking-section">
                 <div class="thinking-section__head">
                   <span>思考过程</span>
@@ -202,26 +225,9 @@
 
         <p v-if="message.streamError && (hasTranscript || message.streamError !== message.content)" class="stream-error" role="status">{{ message.streamError }}</p>
 
+        <!-- 最终回答始终常驻；思考与工具过程归入上方可折叠区域 -->
         <template v-if="hasTranscript">
-          <template v-for="entry in foldedTranscriptView" :key="entry.kind === 'fold-group' ? entry.key : entry.id">
-            <details v-if="entry.kind === 'fold-group'" class="chat-step-fold">
-              <summary>
-                <span>{{ entry.label }}</span>
-                <span class="chat-step-fold__count">×{{ entry.blocks.length }}</span>
-                <span v-if="entry.durationSeconds" class="chat-step-fold__duration">{{ entry.durationSeconds }} 秒</span>
-              </summary>
-              <div v-if="entry.reasoning" class="chat-step-fold__body chat-step-fold__body--reasoning">
-                <div v-for="block in entry.blocks" :key="block.id" class="chat-step-fold__fragment">
-                  <pre>{{ block.text }}</pre>
-                  <small v-if="block.truncated">展示记录已达到长度上限，后续片段已截断</small>
-                </div>
-              </div>
-              <div v-else class="chat-step-fold__body">
-                <ChatTranscriptBlock v-for="block in entry.blocks" :key="block.id" :block="block" :item="transcriptItem(block)" />
-              </div>
-            </details>
-            <ChatTranscriptBlock v-else :block="entry" :item="transcriptItem(entry)" />
-          </template>
+          <ChatTranscriptBlock v-for="block in answerBlocks" :key="block.id" :block="block" :item="transcriptItem(block)" />
         </template>
         <div
           v-else-if="message.content"
@@ -486,9 +492,10 @@ const hasDetails = computed(() => {
   )
 })
 
-const showThinkingStatus = computed(() => !!props.message.thinkingState || hasDetails.value)
+const showThinkingStatus = computed(() => !!props.message.thinkingState || hasDetails.value || hasProcess.value)
 
 const canExpandDetails = computed(() => {
+  if (hasProcess.value) return true
   return hasDetails.value && (
     props.message.thinkingState !== 'thinking' || Boolean(props.message.reasoningContent)
   )
@@ -539,7 +546,7 @@ const reasoningIsLong = computed(() => (props.message.reasoningContent || '').tr
 
 const collapsedHint = computed(() => {
   if (reasoningPreview.value) return '查看思考过程'
-  const count = props.message.executionSummary?.length || 0
+  const count = hasTranscript.value ? processToolCount.value : (props.message.executionSummary?.length || 0)
   return count ? `${count} 项工具调用` : ''
 })
 
@@ -554,7 +561,19 @@ const transcriptItem = (block: TranscriptBlock) => transcriptItems.value.get(
 // 连续重复的工具条目与思考分段折叠为一组，进行中的条目不折叠。
 type TranscriptFoldView = TranscriptFoldGroup & { label: string; reasoning: boolean; durationSeconds: string | null }
 type TranscriptRenderEntry = TranscriptBlock | TranscriptFoldView
-const foldedTranscriptView = computed<TranscriptRenderEntry[]>(() => foldRepeatedTranscriptBlocks(props.message.transcript || [])
+
+// 末尾连续的文本块是最终回答，其余（思考、中间叙述、工具、状态）归入可折叠的过程区。
+const answerStartIndex = computed(() => {
+  const blocks = props.message.transcript || []
+  let index = blocks.length
+  while (index > 0 && blocks[index - 1]!.kind === 'text') index -= 1
+  return index
+})
+const processBlocks = computed(() => (props.message.transcript || []).slice(0, answerStartIndex.value))
+const answerBlocks = computed(() => (props.message.transcript || []).slice(answerStartIndex.value))
+const hasProcess = computed(() => processBlocks.value.length > 0)
+
+const foldedProcessView = computed<TranscriptRenderEntry[]>(() => foldRepeatedTranscriptBlocks(processBlocks.value)
   .map((entry): TranscriptRenderEntry => {
     if (entry.kind !== 'fold-group') return entry
     const totalMs = entry.blocks.reduce((sum, block) => sum + (transcriptItem(block)?.durationMs || 0), 0)
@@ -565,6 +584,23 @@ const foldedTranscriptView = computed<TranscriptRenderEntry[]>(() => foldRepeate
       durationSeconds: totalMs ? Math.max(0.1, totalMs / 1000).toFixed(1) : null,
     }
   }))
+
+// 仍在执行：流未结束、思考未完成，或有工具在跑/等待确认（等待确认必须保持可见）。
+const ACTIVE_BLOCK_STATES = ['running', 'streaming', 'approval_required']
+const isLive = computed(() => {
+  const message = props.message
+  if (message.streamActivity === 'receiving' || message.streamActivity === 'waiting') return true
+  if (message.thinkingState === 'thinking') return true
+  return (message.transcript || []).some(block => ACTIVE_BLOCK_STATES.includes(block.state))
+})
+
+// 执行中展开过程时间线，任务完成后自动折叠；用户之后的手动展开/收起仍然生效。
+watch(() => hasTranscript.value && isLive.value, (live, wasLive) => {
+  if (live) detailsOpen.value = true
+  else if (wasLive) detailsOpen.value = false
+}, { immediate: true })
+
+const processToolCount = computed(() => processBlocks.value.filter(block => block.kind === 'tool').length)
 const toolWorkLabel = computed(() => {
   const items = toolWorkItems.value
   const completed = items.filter(item => item.status === 'completed').length
@@ -592,6 +628,7 @@ const thinkingLabel = computed(() => {
   if (props.message.thinkingState === 'complete') return `已思考${duration}`
   if (props.message.thinkingState === 'error') return `思考已中断${duration}`
   if (props.message.thinkingState === 'thinking') return '思考中'
+  if (hasTranscript.value) return isLive.value ? '执行中' : `执行过程${duration}`
   if (props.message.streamActivity === 'waiting') return props.message.streamPhase || '等待模型继续'
   if (props.message.streamActivity === 'receiving') {
     return props.message.streamPhase || '处理中'
@@ -1196,6 +1233,19 @@ const formatTime = (date: Date) => {
   max-height: min(68vh, 720px);
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+.thinking-process {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  > :first-child { margin-top: 2px; }
+  > :last-child { margin-bottom: 2px; }
+
+  :deep(.chat-step) { margin: 10px 0; }
+  :deep(.chat-step-fold) { margin: 10px 0; }
+  :deep(.chat-step pre) { max-height: 220px; }
 }
 
 .thinking-meta {
