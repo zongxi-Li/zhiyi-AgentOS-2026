@@ -93,6 +93,8 @@
           type="button"
           data-menu-item
           :class="{ 'is-overflowed': index >= plainMenuItems.length - overflowCount }"
+          @pointerenter="preloadRoute(router, item.path)"
+          @focus="preloadRoute(router, item.path)"
           @click="emit('navigate', item.path)"
         >{{ item.label }}</button>
         <div v-if="missionWorkspaceOpen" id="mission-workspace-layout-menu" class="app-topbar__layout-host" />
@@ -114,6 +116,8 @@
               :key="item.path"
               type="button"
               role="menuitem"
+              @pointerenter="preloadRoute(router, item.path)"
+              @focus="preloadRoute(router, item.path)"
               @click="selectMenuItem(item.path)"
             >
               <span class="app-topbar__dropdown-label">{{ item.label }}</span>
@@ -232,6 +236,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { preloadRoute } from '@/router/preload'
 import {
   ArrowLeft,
   ArrowRight,

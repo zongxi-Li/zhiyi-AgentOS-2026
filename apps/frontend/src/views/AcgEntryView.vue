@@ -16,11 +16,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { workflowApi } from '@/services/api/workflow'
+import ProjectListView from './ProjectListView.vue'
 
-const ProjectListView = defineAsyncComponent(() => import('./ProjectListView.vue'))
 const route = useRoute()
 const router = useRouter()
 const loading = ref(false)

@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
+import { loadMissionWorkspace } from './preload'
 import { isDesktop } from '@/platform'
 import { AUTH_ROUTE, DEFAULT_REDIRECT, isAuthenticated } from '@/features/auth/authService'
 
@@ -164,7 +165,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/agentos/missions/:missionId/workspace',
     name: 'MissionWorkspace',
-    component: () => import('@/views/MissionWorkspaceView.vue'),
+    component: loadMissionWorkspace,
     meta: {
       title: 'Mission Project Workspace'
     }

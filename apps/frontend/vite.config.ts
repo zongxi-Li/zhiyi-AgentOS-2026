@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config'
 import runtimeDefaults from '@zhiyi/shared/runtime-defaults.json' with { type: 'json' }
-import { loadEnv } from 'vite'
+import { loadEnv, normalizePath } from 'vite'
+import { globSync } from 'node:fs'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
 import Components from 'unplugin-vue-components/vite'
@@ -39,6 +40,12 @@ export default defineConfig(({ mode, command }) => {
     `http://127.0.0.1:${runtimeDefaults.ports.backend}`
 
   const devPort = isElectron ? 15100 : 3000
+  // Scan only style entry points. Vite's package-export glob walks the entire
+  // Element Plus distribution, including the library and declaration trees.
+  const elementStyles = command === 'serve'
+    ? globSync('element-plus/es/components/*/style/css.mjs', { cwd: resolve(__dirname, 'node_modules') })
+      .map(file => normalizePath(file).replace(/\.mjs$/, '')).sort()
+    : []
   // Same-origin browser GETs omit Origin. Only our exact local Vite host may
   // acquire it here; an existing cross-origin header always reaches the backend.
   const forwardLocalOrigin = (proxy: any) => proxy.on('proxyReq', (out: any, req: any) => {
@@ -115,6 +122,10 @@ export default defineConfig(({ mode, command }) => {
     },
     optimizeDeps: {
       include: [
+        // ElementPlusResolver injects these imports after Vite scans the source.
+        // Discover them together so opening a lazy route never changes the bundle.
+        'element-plus/es',
+        ...elementStyles,
         // The lazy execution graph shares Vue's render context with the shell.
         // Prebundle it at startup so loading the workbench cannot split that runtime.
         '@vue-flow/core',

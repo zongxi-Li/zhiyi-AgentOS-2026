@@ -60,6 +60,24 @@ const mountTopBar = async (props: Record<string, unknown> = {}): Promise<{ wrapp
 }
 
 describe('AppTopBar', () => {
+  it('warms the resource route on hover without mounting and reuses it on navigation', async () => {
+    const { wrapper, router } = await mountTopBar()
+    const setup = vi.fn()
+    const load = vi.fn(async () => ({ setup, template: '<div />' }))
+    router.addRoute({ path: '/agentos/resources', redirect: '/agentos/resources/overview' })
+    router.addRoute({ path: '/agentos/resources/overview', component: load })
+    const resources = wrapper.findAll('.app-topbar__menu-links button')[1]
+    await resources.trigger('pointerenter')
+    await flushPromises()
+    expect(load).toHaveBeenCalledOnce()
+    expect(setup).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(wrapper.emitted('navigate')).toBeUndefined()
+    await router.replace('/agentos/resources')
+    expect(load).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
   it('offers a layout menu host only inside Mission Workspace after the existing navigation', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes })
     await router.push('/')

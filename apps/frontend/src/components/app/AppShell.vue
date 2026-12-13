@@ -92,7 +92,6 @@
           </div>
           </div>
 
-          <Transition name="chat-panel" :css="!isDockedWorkspaceRoute">
             <section
               v-if="chatNavOpen"
               id="chat-side-panel"
@@ -184,7 +183,6 @@
                 @dblclick="resetChatPanelWidth"
               ></div>
             </section>
-          </Transition>
           </el-aside>
 
           <!-- Main Content Area -->
@@ -264,6 +262,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { loadMissionWorkspace, preloadRoute } from '@/router/preload'
 import {
   ChatDotRound, ChatLineRound, Delete, Edit, EditPen,
   Clock, Setting, SwitchButton, User,
@@ -460,6 +459,7 @@ const handleChatNavToggle = async () => {
     const contextIdBefore = chatStore.contextId
     const missionId = String(route.params.missionId || '')
     const selectedRunId = typeof route.query.runId === 'string' ? route.query.runId : ''
+    if (isMissionWorkspacePath(route.path)) preloadRoute(router, '/chat')
     // Detect in-place binding mutations as well as replacement of the index object.
     const runBindingSnapshot = () => Object.values(chatStore.workflowBindings).flat()
       .filter(item => item.missionId === missionId && item.runId === selectedRunId)
@@ -520,11 +520,12 @@ const toggleChatPanelShortcut = () => {
 }
 
 const handleAcgNavToggle = async () => {
-  if (chatNavOpen.value) closeChatPanel()
-  acgNavOpen.value = !acgNavOpen.value
-  localStorage.setItem(ACG_NAV_OPEN_KEY, acgNavOpen.value ? '1' : '0')
-  if (!isAcgPath(route.path)) {
-    acgNavOpen.value = true
+  if (isAcgPath(route.path)) {
+    acgNavOpen.value = !acgNavOpen.value
+    localStorage.setItem(ACG_NAV_OPEN_KEY, acgNavOpen.value ? '1' : '0')
+  } else {
+    // Leave the current sidebar in place until navigation actually succeeds.
+    // The route watcher updates both columns in the same render.
     localStorage.setItem(ACG_NAV_OPEN_KEY, '1')
     const generation = ++navigationGeneration
     const source = route.fullPath
@@ -534,7 +535,11 @@ const handleAcgNavToggle = async () => {
     const contextIdBefore = chatStore.contextId
     const target = isChatRoute.value ? await conversationWorkbenchTarget(index, conversationId,
       typeof route.query.runId === 'string' ? route.query.runId : undefined,
-      id => agentosApi.getWorkflowRun(id)) : null
+      id => {
+        // Fetch code alongside validation without opening an unverified Mission.
+        void loadMissionWorkspace().catch(() => {})
+        return agentosApi.getWorkflowRun(id)
+      }) : null
     if (generation !== navigationGeneration || source !== route.fullPath || index !== chatStore.workflowBindings
       || contextIdBefore !== chatStore.contextId) return
     if (!target && isChatRoute.value) {
@@ -893,7 +898,17 @@ const guardNativeFileDrop = (event: DragEvent): void => {
   if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
 }
 
+let idlePreload: number | undefined
 onMounted(() => {
+  // On desktop the opposite surface is a local module, even in dev mode.
+  // Wait for the initial route before competing for transforms and parsing.
+  if (isDesktop() && window.requestIdleCallback) {
+    void router.isReady().then(() => {
+      idlePreload = window.requestIdleCallback(() => {
+        preloadRoute(router, isChatRoute.value ? '/agentos/acg' : '/chat')
+      })
+    })
+  }
   window.addEventListener('history-refresh', handleHistoryRefresh)
   window.addEventListener('online', handleHistoryRefresh)
   window.addEventListener('acg-runs-refresh', handleHistoryRefresh)
@@ -915,6 +930,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  if (idlePreload !== undefined) window.cancelIdleCallback(idlePreload)
   conversationLoadController?.abort()
   stopChatPanelResize()
   disposeAppKeyboardShortcuts?.()
@@ -957,7 +973,6 @@ onUnmounted(() => {
   display: flex;
   flex-direction: row;
   overflow: hidden;
-  transition: width 0.22s var(--ease-out);
 }
 
 .primary-sidebar {
@@ -979,14 +994,6 @@ onUnmounted(() => {
 
 .app-sidebar.chat-panel-open .primary-sidebar {
   border-right: 0;
-}
-
-.app-sidebar.resizing {
-  transition: none;
-}
-
-.app-sidebar.resizing .primary-sidebar {
-  transition: none;
 }
 
 .sidebar-nav {
@@ -1059,26 +1066,6 @@ onUnmounted(() => {
   flex-direction: column;
   padding: 10px 8px 10px;
   overflow: hidden;
-}
-
-.chat-panel-enter-active {
-  transition: opacity 0.18s ease 0.04s, transform 0.22s var(--ease-out);
-}
-
-.chat-panel-leave-active {
-  transition: opacity 0.14s ease, transform 0.18s ease;
-}
-
-.chat-panel-enter-from,
-.chat-panel-leave-to {
-  opacity: 0;
-  transform: translateX(-10px);
-}
-
-.chat-panel-enter-to,
-.chat-panel-leave-from {
-  opacity: 1;
-  transform: translateX(0);
 }
 
 /* Sidebar menu scrolling */
@@ -1903,17 +1890,11 @@ onUnmounted(() => {
 /* Keep the application chrome still while dock contents change. */
 .docked-workspace-shell { background: var(--wb-surface-shell); }
 .docked-workspace-shell.has-dock-status { padding-bottom: var(--workbench-status-bar-height, 22px); }
-.docked-workspace-shell .app-sidebar,
-.docked-workspace-shell .primary-sidebar { transition: none; }
 .docked-workspace-shell .chat-side-panel {
   box-sizing: border-box;
   background: var(--wb-surface-pane);
   box-shadow: none;
 }
-.docked-workspace-shell .docked-workspace-shell .chat-panel-enter-active,
-.docked-workspace-shell .chat-panel-leave-active { transition: opacity 160ms ease, transform 180ms var(--ease-out); }
-.docked-workspace-shell .chat-panel-enter-from,
-.docked-workspace-shell .chat-panel-leave-to { opacity: 0; transform: translateX(-14px); }
 .docked-workspace-shell .dock-column-enter-active,
 .docked-workspace-shell .dock-column-leave-active {
   position: absolute;

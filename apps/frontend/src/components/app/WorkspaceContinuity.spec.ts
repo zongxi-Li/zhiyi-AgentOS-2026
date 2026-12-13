@@ -505,6 +505,21 @@ describe('PR-UI-02B actual Shell / Chat / Workbench continuity', () => {
     expect(clear).not.toHaveBeenCalled()
   })
 
+  it('keeps the chat sidebar mounted until the Workbench navigation succeeds', async () => {
+    const { router } = await mountShell()
+    const panel = wrapper!.get('#chat-side-panel').element
+    const pending = deferred<any>()
+    vi.mocked(agentosApi.getWorkflowRun).mockReturnValueOnce(pending.promise)
+    await wrapper!.get('.workspace-switch-btn:not(.active)').trigger('click')
+    await flushPromises()
+    expect(wrapper!.get('#chat-side-panel').element).toBe(panel)
+    expect(wrapper!.get('.workspace-switch').attributes('aria-busy')).toBe('true')
+    pending.resolve({ runId: 'run', missionId: 'mission', status: 'running' })
+    await settle()
+    expect(router.currentRoute.value.path).toBe('/agentos/missions/mission/workspace')
+    expect(wrapper!.find('#chat-side-panel').exists()).toBe(false)
+  })
+
   it('E: a denied Conversation or mismatched Mission fails closed without navigating to cached history', async () => {
     const { router, clear } = await mountShell('/agentos/missions/mission/workspace?runId=run')
     vi.mocked(conversationApi.getConversation).mockRejectedValue(new Error('403'))
@@ -515,6 +530,7 @@ describe('PR-UI-02B actual Shell / Chat / Workbench continuity', () => {
     vi.mocked(agentosApi.getWorkflowRun).mockResolvedValue({ runId: 'run', missionId: 'other', status: 'running' } as any)
     await toWorkbench()
     expect(router.currentRoute.value.path).toBe('/chat'); expect(clear).not.toHaveBeenCalled()
+    expect(wrapper!.find('#chat-side-panel').exists()).toBe(true)
   })
 
   it('E: a direct Mission link with no Binding falls back to the original Chat without inventing task identity', async () => {

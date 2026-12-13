@@ -5,9 +5,7 @@
   <KeepAlive :max="1">
     <CachedWorkspaceView v-if="isMission" :key="`mission:${viewRoute.params.missionId}`" :view="view" :view-route="viewRoute" />
   </KeepAlive>
-  <Transition name="shell-route" @leave="finishRouteLeave">
-    <component v-if="!isChat && !isMission" :is="view" :key="viewRoute.path" />
-  </Transition>
+  <component v-if="!isChat && !isMission" :is="view" :key="viewRoute.path" />
 </template>
 
 <script setup lang="ts">
@@ -20,8 +18,6 @@ const props = defineProps<{ view: VNode; viewRoute: RouteLocationNormalizedLoade
 const chat = useChatStore()
 const isChat = computed(() => props.viewRoute.path === '/chat')
 const isMission = computed(() => /^\/agentos\/missions\/[^/]+\/workspace$/.test(props.viewRoute.path))
-// Remove the old view immediately so two full-height views never share the layout.
-const finishRouteLeave = (_element: Element, done: () => void) => done()
 let blankSequence = 0
 const chatKey = ref('')
 watch(() => props.viewRoute, (route, previous) => {
@@ -37,24 +33,3 @@ watch(() => props.viewRoute, (route, previous) => {
   }
 }, { immediate: true, flush: 'sync' })
 </script>
-
-<style scoped>
-/* Route swap: the old view is removed synchronously (see finishRouteLeave) so two
-   full-height views never share the layout; only the arriving view animates. The
-   offset is small and the opacity floor high — a full fade would flash the app
-   background behind every navigation. */
-:global(.shell-route-enter-active) {
-  animation: shell-route-arrive var(--dur-view) var(--ease-out) both;
-}
-
-@keyframes shell-route-arrive {
-  from {
-    opacity: 0;
-    transform: translate3d(0, var(--enter-offset-sm), 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-</style>
