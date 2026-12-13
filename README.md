@@ -36,7 +36,7 @@
 
 系统的核心答案是 **Agentic Computation Graph (ACG)**——一种将 Step、Agent、Skill、Memory、Evidence 和 Control 建模为有类型节点，将执行依赖、通信、控制、读写与支撑关系建模为不同类型边的统一中间表示。
 
-当前版本由唯一的 `ExecutionRuntime` 承担执行真源：Planner 产出 Blueprint，Compiler 冻结 Package、合同与 Binding，ExecutionGraph 推进就绪集与并行超步，NodeRunner 装配最小 ContextPack 并提交引用；Checkpoint、Provenance、Decision 与 Identity V2 分别负责恢复、追溯、审计与查询投影。
+系统使用单一执行内核 [ExecutionRuntime](apps/agentOS/src/runtime/workflow_runtime.py)。Planner 产出 Blueprint，Compiler 冻结执行包和绑定，ExecutionGraph 选择就绪节点，NodeRunner 执行节点并提交结果引用。[身份图](apps/agentOS/docs/AgentOS身份图规范.md)记录任务、蓝图和执行结果之间的关系，供查询与追溯。
 
 ---
 
@@ -293,7 +293,7 @@ npm run test
 │       ├── contracts/      共享合同
 │       ├── domain/         领域模型与约束
 │       ├── adapters/       模型、工具、Guest 等外部适配
-│       ├── storage/        V2 实体仓储
+│       ├── storage/        身份仓储
 │       ├── support/        工作流存储、并发与注册
 │       └── tools/          ACG 序列化与图形导出
 ├── packages/shared/        聊天流协议与运行默认配置

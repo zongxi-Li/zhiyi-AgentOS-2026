@@ -2,6 +2,8 @@
 
 [应用入口](../../README.md) · [内核设计与环境](../README.md) · [五平面对照](../../../docs/架构设计/README.md) · [测试导航](../../../TEST/README.md)
 
+系统使用单一执行内核。[身份图](../docs/AgentOS身份图规范.md)记录任务、运行和执行结果之间的关系。
+
 从一次任务开始读，先打开 [ExecutionRuntime](runtime/workflow_runtime.py)，再进 [RuntimeApplication](runtime/orchestration/workflow.py) 找 `prepare_run` 或 `execute_prepared_run`。只想改一种行为时，直接在下表找归属。
 
 | 模块 | 主要问题 | 首个阅读入口 |
@@ -11,7 +13,7 @@
 | [components](components/README.md) | 具体规则由哪个部件实现 | [13 个部件按问题索引](components/README.md) |
 | [runtime](runtime/README.md) | 哪个用例调用这些部件，如何推进或恢复 | [运行编排](runtime/orchestration/README.md) |
 | [adapters](adapters/README.md) | 如何调用模型、工具和 Guest | [内核适配协议](adapters/kernel/protocols.py) |
-| [storage](storage/README.md) | 如何保存 V2 身份实体与附件元数据 | [SQLiteV2Storage](storage/sqlite.py) |
+| [storage](storage/README.md) | 如何保存 身份实体与附件元数据 | [SQLiteIdentityStorage](storage/sqlite.py) |
 | [support](support/README.md) | 工作流记录、操作回执与并发如何管理 | [工作流存储](support/stores/workflow_store.py) |
 | [tools](tools/README.md) | 如何序列化与导出计算图 | [ACGToolsService](tools/service.py) |
 

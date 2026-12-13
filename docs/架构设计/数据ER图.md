@@ -114,9 +114,9 @@ erDiagram
 
 注意：这些关系目前主要由应用代码维护。Flyway SQL 只建立了主键、唯一约束和索引，没有为 `user_id`、`role_id`、`conversation_id` 等建立完整的 PostgreSQL `FOREIGN KEY`。
 
-## 3. AgentOS Identity V2 / `identity_v2.sqlite3`
+## 3. AgentOS 身份图 / `identity_v2.sqlite3`
 
-Identity V2 是查询投影和身份一致性边界，不是实际调度节点的执行真源。
+身份图维护实体关系和查询投影。`ExecutionRuntime` 根据工作流记录推进节点执行。
 
 ```mermaid
 erDiagram

@@ -40,7 +40,7 @@
 | §7.3.2、§8.3 的 SchedulerService.schedule_ready | 就绪选择和资源准入已分开。图上已就绪的步骤仍可能等待容量。另有 [mission/progress.py](../../apps/agentOS/src/components/mission/progress.py) 只汇总进度 |
 | §4.2 的设计态和运行态 | 排查修订时还要区分物化、激活、交接、许可与派发。见[运行编排](../../apps/agentOS/src/runtime/orchestration/README.md)与[派发测试](../../TEST/tests/runtime/test_dispatch_admission.py) |
 | §8.10 的联邦隐私协同 | [模型分区接入](../../apps/agentOS/src/components/safe/integration/model_partition.py) 可验证分区计划，执行接口仍报告不可用。独立 Safe 实验与产品主链分别验证 |
-| §8.12 的存储一致性 | [平台消息](../../apps/backend/src/db.ts)、[V2 实体仓储](../../apps/agentOS/src/storage/README.md)、[工作流记录](../../apps/agentOS/src/support/README.md) 和部件专属存储分别维护。按对象选择查询入口 |
+| §8.12 的存储一致性 | [平台消息](../../apps/backend/src/db.ts)、[身份仓储](../../apps/agentOS/src/storage/README.md)、[工作流记录](../../apps/agentOS/src/support/README.md) 和部件专属存储分别维护。按对象选择查询入口 |
 | §8.13、§9 的接入与展示 | 当前原生栈使用 Vue、Fastify、FastAPI。OScode 还提供 [rCore Guest 宿主适配](../../apps/agentOS/src/adapters/kernel/rcore_backend.py)，具体可用性取决于运行环境与握手结果 |
 
 ## 维护规则

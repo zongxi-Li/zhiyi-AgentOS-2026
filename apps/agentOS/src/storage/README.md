@@ -4,6 +4,8 @@
 
 [SQLiteIdentityStorage](sqlite.py) 管理独立连接、版本检查和事务。[schema](schema.py) 定义表，[repositories](repositories.py) 实现实体与附件元数据的存取。[工作区投影修订](workspace_projection.py) 为实体库和工作流库提供共用的 SQLite 修订机制。工作流记录的[接口](../support/stores/workflow_store.py)、[内存实现](../support/stores/memory_workflow_store.py)和 [SQLite 实现](../support/stores/sqlite_workflow_store.py) 位于公共支撑层。
 
+现有服务沿用 `identity_v2.sqlite3` 和 `workflow_runs_v2` 等物理名称，独立使用身份仓储时沿用 `data/agentos_v2.sqlite3`。这些名称用于打开已有数据。身份关系见[身份图规范](../../docs/AgentOS身份图规范.md)。
+
 ## 按对象选择查询入口
 
 同一个 Run 可能同时有身份记录、工作流状态、输出引用和检查点。图中箭头表示查询入口，框内的存储名称表示职责划分。

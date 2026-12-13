@@ -156,7 +156,7 @@ runtime 可以协调跨部件事务、补偿和投影更新，但业务状态是
 ## 其他目录的收敛规则
 
 - **adapters**：按模型、Agent、工具、检索和通用传输整理现有平铺文件。部件专用数据库、模型或隐私实现可留在该部件的 `infrastructure/`，顶层不复制一套实现。
-- **storage**：当前路径已经是 `src/storage/`，文档不再使用旧 `storage/v2/`。它与 `support/stores/` 分别服务共享身份/New ACG 与历史 WorkflowStore，迁移不能直接合并 schema 或混用仓储。
+- **storage**：[身份仓储](src/storage/README.md) 保存任务、蓝图、运行身份和附件元数据。[工作流存储](src/support/README.md) 保存执行状态。两者服务于同一套执行内核。
 - **tools**：只读导出与绘图，不承担 ACG 规划/编译，也不承担 Hands 工具执行。不能为了缩小 planner 而把领域算法转移到 tools。
 - **support/acg**：数据合同迁入 contracts，规划算法与语义规则迁入 planner，注册基础设施按公开接口装配；原路径只在兼容期转发，禁止复制合同定义。
 - **原 service/agents**：Agent 协议、注册与调用适配位于 `adapters/agent/`；实例池、供给与资格管理位于 `components/resource/agents/`。旧 `service/` 不再保留第二套 Python 实现。
@@ -195,4 +195,4 @@ Hands 与 compact 的命令分别在 `src/components/environment/hands/` 和 `sr
 
 从仓库根启动时必须像上例显式传入 `TEST/tests/` 或其子目录；从 `apps/agentOS/` 启动时可用 `python -m pytest` 按配置收集。测试使用 importlib 导入方式和原生 `TEST.tests` 包，避免同名测试模块互相覆盖，并保证 Windows 多进程能够重新导入。仓库根命令使用 `--rootdir=.`，使测试节点路径与冻结门禁保持一致。
 
-[架构冗余与错位分析](docs/架构冗余与错位分析.md)保留为 2026-11-09 的历史审计；其中旧部件数、文件数、TypeScript 归属和 `storage/v2` 路径不作为本版目标结构的依据。
+[架构冗余与错位分析](docs/架构冗余与错位分析.md)保留为 2026-11-09 的历史审计；其中旧部件数、文件数、TypeScript 归属和存储路径不作为本版目标结构的依据。
