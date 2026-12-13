@@ -169,7 +169,7 @@ import FormalToolApprovals from '@/components/workspace/FormalToolApprovals.vue'
 import CopilotRunTimeline from './CopilotRunTimeline.vue'
 import ChatTranscriptBlock from '@/components/ChatTranscriptBlock.vue'
 import AgentPoolPanel from './AgentPoolPanel.vue'
-import { createStreamBatcher, type TranscriptBlock } from '../../../../backend/src/shared/chat-stream/index.mjs'
+import { createStreamBatcher, type TranscriptBlock } from '@zhiyi/shared/chat-stream'
 import { useBrand } from '@/features/brand/useBrand'
 
 const props = withDefaults(defineProps<{

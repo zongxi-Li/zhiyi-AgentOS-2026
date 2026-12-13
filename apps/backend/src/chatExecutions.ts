@@ -1,7 +1,7 @@
 /** Connection-independent ownership of the existing Python stream, not another agent loop. */
 import { setTimeout as delay } from 'node:timers/promises';
 import { EventEmitter, once } from 'node:events';
-import { createStreamBatcher, type StreamEvent } from './shared/chat-stream/index.mjs';
+import { createStreamBatcher, type StreamEvent } from '@zhiyi/shared/chat-stream';
 import { StreamCapture } from './chatCapture.js';
 import { compactMessageMetadata, one, messageWire, HttpError, type Database, type MessageRow } from './db.js';
 import type { PreparedChat, ChatConfig } from './chat.js';

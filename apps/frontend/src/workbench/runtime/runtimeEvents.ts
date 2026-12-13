@@ -3,7 +3,7 @@ import { reactive } from 'vue'
 import { apiUrl } from '@/platform'
 import { readSseFrames } from '@/utils/sse'
 import { planningContent, streamingContent } from './streamingContent'
-import { createStreamBatcher } from '../../../../backend/src/shared/chat-stream/index.mjs'
+import { createStreamBatcher } from '@zhiyi/shared/chat-stream'
 import { companionRuntimeBridge } from '@/features/companion/runtimeBridge'
 
 export interface RuntimeEvent {

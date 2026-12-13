@@ -12,6 +12,6 @@
 | 重连后消息缺失 | [chat](chat.ts) 处理命令，[ChatExecutions](chatExecutions.ts) 先发快照再跟随事件，[StreamCapture](chatCapture.ts) 聚合内容 |
 | 终态写入失败或取消 | [ChatExecutions](chatExecutions.ts) 跟踪活动请求及待恢复 ID。重试只针对终态写入。收件箱处理见 [registerChat](chat.ts) |
 | Python 已返回但界面缺少字段 | 对照 [gateway](gateway.ts) 与 [字段投影](gateway-projections.ts)，再检查前端类型与消费点 |
-| 工具状态文字不一致 | [共享流处理](shared/chat-stream/index.mjs) 同时供前后端使用 |
+| 工具状态文字不一致 | [共享流处理](../../../packages/shared/chat-stream/index.mjs) 同时供前后端使用 |
 
 验证时优先选取 [聊天执行](../test/chat-executions.test.ts)、[网关](../test/gateway.test.ts) 与 [PostgreSQL 集成](../test/platform.integration.test.ts)。数据库测试需准备独立的测试环境。

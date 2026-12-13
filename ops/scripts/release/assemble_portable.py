@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import time
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
@@ -154,8 +155,22 @@ def copy_backend(source: Path, target: Path) -> None:
     npm = shutil.which("npm.cmd") or shutil.which("npm")
     if not npm:
         raise SystemExit("装配构建机需要 npm")
-    subprocess.run([npm, "ci", "--omit=dev", "--no-audit", "--no-fund"],
-                   cwd=destination, check=True)
+    # npm links file: dependencies to absolute paths on Windows. Install in an
+    # isolated tree and dereference those links when copying the portable app.
+    shared = source.parents[1] / "packages/shared"
+    with tempfile.TemporaryDirectory(prefix="zhiyi-backend-") as temp:
+        staging = Path(temp) / "apps/backend"
+        staging.mkdir(parents=True)
+        shutil.copytree(shared, Path(temp) / "packages/shared", ignore=shutil.ignore_patterns("node_modules"))
+        for name in ("package.json", "package-lock.json"):
+            shutil.copy2(source / name, staging / name)
+        subprocess.run([npm, "ci", "--omit=dev", "--no-audit", "--no-fund"],
+                       cwd=staging, check=True)
+        shutil.copytree(staging / "node_modules", destination / "node_modules")
+    # The native launcher and Python service also support older portable layouts.
+    defaults = destination / "dist/shared/runtime-defaults.json"
+    defaults.parent.mkdir(exist_ok=True)
+    shutil.copy2(shared / "runtime-defaults.json", defaults)
 
 
 def relink_junctions(source_root: Path, destination_root: Path) -> int:
@@ -488,6 +503,7 @@ def validate(target: Path) -> list[str]:
         "apps/backend/dist/main.js",
         "apps/backend/dist/shared/runtime-defaults.json",
         "apps/backend/node_modules/fastify/package.json",
+        "apps/backend/node_modules/@zhiyi/shared/chat-stream/index.mjs",
         "apps/backend/migrations/V13__drop_user_feedback.sql",
         "apps/agent/app/main.py",
         "apps/agentOS/src/runtime/workflow_runtime.py",

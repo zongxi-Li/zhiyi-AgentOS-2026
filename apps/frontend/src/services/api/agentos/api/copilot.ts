@@ -3,7 +3,7 @@ import { agentosRequest } from '../client'
 import { runPath } from '../paths'
 import { apiUrl } from '@/platform'
 import { readSseFrames } from '@/utils/sse'
-import type { ResponseTimings } from '../../../../../../backend/src/shared/chat-stream/index.mjs'
+import type { ResponseTimings } from '@zhiyi/shared/chat-stream'
 import type { WorkspaceReviewProjection } from '../types/graph'
 
 export type CopilotProgressPhase = 'preparing' | 'waiting_model' | 'receiving' | 'retrying' | 'validating'

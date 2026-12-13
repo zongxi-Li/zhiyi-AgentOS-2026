@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applyTranscript, restoreTranscript, createStreamBatcher, type TranscriptBlock } from '../src/shared/chat-stream/index.mjs';
+import { applyTranscript, restoreTranscript, createStreamBatcher, type TranscriptBlock } from '@zhiyi/shared/chat-stream';
 import { StreamCapture } from '../src/chatCapture.js';
 
 describe('shared chat projection', () => {

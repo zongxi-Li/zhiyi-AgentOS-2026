@@ -1,6 +1,6 @@
 // 折叠连续重复的时间线块（工具轮询、思考记录分段），并提供与 ChatTranscriptBlock 一致的条目标签。
 import type { ExecutionSummaryItem } from '@/stores/chat'
-import type { TranscriptBlock } from '../../../backend/src/shared/chat-stream/index.mjs'
+import type { TranscriptBlock } from '@zhiyi/shared/chat-stream'
 
 export interface TranscriptFoldGroup {
   kind: 'fold-group'

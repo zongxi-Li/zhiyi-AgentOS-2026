@@ -20,7 +20,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { TranscriptBlock } from '../../../backend/src/shared/chat-stream/index.mjs'
+import type { TranscriptBlock } from '@zhiyi/shared/chat-stream'
 import type { ExecutionSummaryItem } from '@/stores/chat'
 import { renderMarkdown } from '@/utils/markdown'
 import { transcriptBlockLabel } from '@/utils/transcript-fold'

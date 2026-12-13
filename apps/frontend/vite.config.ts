@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config'
-import runtimeDefaults from '../backend/src/shared/runtime-defaults.json'
+import runtimeDefaults from '@zhiyi/shared/runtime-defaults.json' with { type: 'json' }
 import { loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'

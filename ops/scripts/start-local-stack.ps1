@@ -85,8 +85,8 @@ try {
     $realAction = 'up'
   }
 
-  # 端口清单（与后端构建复制的同一份合同），用于 TCP 探测和展示
-  $portsFile = Join-Path $repoRoot 'apps\backend\src\shared\runtime-defaults.json'
+  # 读取前后端共享的默认端口，用于 TCP 探测和展示
+  $portsFile = Join-Path $repoRoot 'packages\shared\runtime-defaults.json'
   $ports = $null
   if (Test-Path -LiteralPath $portsFile) {
     $ports = (Get-Content $portsFile -Raw -Encoding UTF8 | ConvertFrom-Json).ports

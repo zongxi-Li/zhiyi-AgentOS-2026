@@ -1,4 +1,4 @@
-import defaults from './shared/runtime-defaults.json' with { type: 'json' };
+import defaults from '@zhiyi/shared/runtime-defaults.json' with { type: 'json' };
 
 export interface Config {
   readonly port: number;

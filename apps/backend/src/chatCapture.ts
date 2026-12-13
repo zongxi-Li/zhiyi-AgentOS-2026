@@ -1,4 +1,4 @@
-import { toolDescription, applyTranscript, mergeResponseTimings, workingContext, contextUsage, type TranscriptBlock, type StreamEvent, type ResponseTimings } from './shared/chat-stream/index.mjs';
+import { toolDescription, applyTranscript, mergeResponseTimings, workingContext, contextUsage, type TranscriptBlock, type StreamEvent, type ResponseTimings } from '@zhiyi/shared/chat-stream';
 
 export class StreamCapture {
   content = ''; reasoning = ''; completed = false; cancelled = false;

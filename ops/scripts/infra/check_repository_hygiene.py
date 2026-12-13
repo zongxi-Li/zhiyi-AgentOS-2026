@@ -115,7 +115,7 @@ def main():
     failures = check_paths(ROOT, paths) + check_artifacts(paths) + check_python_lock(ROOT)
     for package in PACKAGES:
         failures.extend(check_package(ROOT, Path(package)))
-    for path in ("TEST/tests", "apps/agent/tests", "apps/backend/src/shared/runtime-defaults.json"):
+    for path in ("TEST/tests", "apps/agent/tests", "packages/shared/runtime-defaults.json"):
         if not (ROOT / path).exists():
             failures.append(f"required path missing: {path}")
     if (ROOT / ".python-version").read_text().strip() != "3.14":

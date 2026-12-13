@@ -88,7 +88,7 @@ os.environ.update(_guest_bridge_overrides)
 # The portable assembler ships this contract in Backend dist; source checkouts
 # read the same file before a Backend build exists.
 _backend = Path(__file__).resolve().parents[3] / "apps/backend"
-_source_defaults = _backend / "src/shared/runtime-defaults.json"
+_source_defaults = Path(__file__).resolve().parents[3] / "packages/shared/runtime-defaults.json"
 _runtime_defaults = json.loads((_source_defaults if _source_defaults.is_file() else
     _backend / "dist/shared/runtime-defaults.json").read_text(encoding="utf-8"))
 

@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import ChatTranscriptBlock from './ChatTranscriptBlock.vue'
-import type { TranscriptBlock } from '../../../backend/src/shared/chat-stream/index.mjs'
+import type { TranscriptBlock } from '@zhiyi/shared/chat-stream'
 
 const reasoning = (state = 'streaming', text = 'Public progress'): TranscriptBlock => ({
   id: 'reasoning', kind: 'reasoning', state, text

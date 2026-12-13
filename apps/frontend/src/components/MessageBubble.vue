@@ -290,7 +290,7 @@ import { copyTextToClipboard } from '@/utils/clipboard'
 import ChatTranscriptBlock from './ChatTranscriptBlock.vue'
 import { foldRepeatedTranscriptBlocks, transcriptFoldGroupLabel, type TranscriptFoldGroup } from '@/utils/transcript-fold'
 import { executionStageKey, normalizeExecutionSummary } from '@/features/chat/executionSummary'
-import type { TranscriptBlock } from '../../../backend/src/shared/chat-stream/index.mjs'
+import type { TranscriptBlock } from '@zhiyi/shared/chat-stream'
 
 interface Source {
   title?: string

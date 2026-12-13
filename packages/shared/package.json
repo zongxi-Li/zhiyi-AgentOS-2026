@@ -1,0 +1,10 @@
+{
+  "name": "@zhiyi/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./chat-stream": "./chat-stream/index.mjs",
+    "./runtime-defaults.json": "./runtime-defaults.json"
+  }
+}

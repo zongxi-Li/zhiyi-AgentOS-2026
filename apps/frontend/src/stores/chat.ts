@@ -18,7 +18,7 @@ import { useWorkflowRunsStore } from '@/stores/workflowRuns'
 import { conversationApi } from '@/services/api/conversation'
 import { getConversationWorkspace, setConversationWorkspace, type ConversationWorkspaceMode } from '@/utils/conversationWorkspace'
 import { conversationBindings, mergeDraftBindings, isActiveRunStatus } from '@/features/workspace/session'
-import { toolDescription, applyTranscript, restoreTranscript, createStreamBatcher, mergeResponseTimings, workingContext, contextUsage, type ContextUsage, type WorkingContext, type TranscriptBlock, type ResponseTimings } from '../../../backend/src/shared/chat-stream/index.mjs'
+import { toolDescription, applyTranscript, restoreTranscript, createStreamBatcher, mergeResponseTimings, workingContext, contextUsage, type ContextUsage, type WorkingContext, type TranscriptBlock, type ResponseTimings } from '@zhiyi/shared/chat-stream'
 
 export interface TerminalExecution {
   command: string

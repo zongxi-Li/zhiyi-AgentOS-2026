@@ -1,4 +1,4 @@
-import runtimeDefaults from '../../../backend/src/shared/runtime-defaults.json'
+import runtimeDefaults from '@zhiyi/shared/runtime-defaults.json'
 
 type ViteRuntimeEnv = {
   DEV?: boolean

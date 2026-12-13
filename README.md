@@ -212,7 +212,7 @@ $homeDir = "$env:LOCALAPPDATA\ZhiyiNative\default"
 & $entry down -HomeDir $homeDir -Python $py
 ```
 
-端口与 SSE 默认值统一维护于 `apps/backend/src/shared/runtime-defaults.json`；Backend 构建会复制该文件，原生启动器与 Python 配置读取同一合同。已有 `ZHIYI_BACKEND_TS_*` 环境变量作为兼容配置接口保留，目录/包名均为 `backend`。
+端口与 SSE 默认值统一维护于 `packages/shared/runtime-defaults.json`；便携包装配时会复制该文件，原生启动器与 Python 配置读取同一合同。已有 `ZHIYI_BACKEND_TS_*` 环境变量作为兼容配置接口保留，目录/包名均为 `backend`。
 
 默认 loopback 端口：PostgreSQL 15432、Memurai 16379、Python 18761、知行 Host 18765、
 TypeScript Backend 18080、Vite 15200；`-Desktop` 额外使用 Chromium CDP 19222。
@@ -296,6 +296,7 @@ npm run test
 │       ├── storage/        V2 实体仓储
 │       ├── support/        工作流存储、并发与注册
 │       └── tools/          ACG 序列化与图形导出
+├── packages/shared/        聊天流协议与运行默认配置
 ├── TEST/                   内核、架构与跨部件测试
 ├── evals/                  专项评估
 ├── scripts/                检查、维护与迁移脚本

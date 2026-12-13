@@ -44,7 +44,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowRight, Connection } from '@element-plus/icons-vue'
 import ChatTranscriptBlock from '@/components/ChatTranscriptBlock.vue'
-import type { TranscriptBlock } from '../../../../backend/src/shared/chat-stream/index.mjs'
+import type { TranscriptBlock } from '@zhiyi/shared/chat-stream'
 import { planningStageLabel } from './copilotConversation'
 import { renderCopilotMarkdown } from './copilotMarkdown'
 
