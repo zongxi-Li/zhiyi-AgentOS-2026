@@ -2,7 +2,7 @@
 
 [内核源码](../README.md) · [部件索引](../components/README.md) · [运行编排](orchestration/README.md)
 
-公开类型 [ExecutionRuntime](workflow_runtime.py) 继承 [RuntimeApplication](orchestration/workflow.py)。沿继承关系找用例实现。遇到配置差异先查调用方使用的是内核默认装配，还是 Python 服务的应用装配。
+[ExecutionRuntime](workflow_runtime.py) 是唯一公开的执行入口。它继承 [RuntimeApplication](orchestration/workflow.py) 的任务编排实现。内核默认装配与 Python 服务装配使用同一个运行时类型，区别在于注入的依赖。
 
 | 入口 | 用途 |
 | --- | --- |

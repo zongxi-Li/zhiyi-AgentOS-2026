@@ -224,9 +224,9 @@ class GraphHandoffAuthority:
         source_run.execution_state.update(taskPlan=original_plan.model_dump(mode="json", by_alias=True),
             taskPlanVersion=original_plan.plan_version, compiledACGPackage=old_package.model_dump(mode="json", by_alias=True),
             taskBindings=[{"planNodeKey": node.key, "acgNodeId": source_bindings[node.key]} for node in original_plan.nodes])
-        restore_revision_source_steps(rt, source_run, old, proposal.candidate_graph,
+        restore_revision_source_steps(source_run, old, proposal.candidate_graph,
             protected_step_ids=protected_execution_nodes(source_run, cp_state, provider.node_commits(source_run)))
-        restore_initial_source_steps(rt, source_run, old)
+        restore_initial_source_steps(source_run, old)
         source_identity_nodes = []
         for row in rows:
             node_key = row["semantic_key"]

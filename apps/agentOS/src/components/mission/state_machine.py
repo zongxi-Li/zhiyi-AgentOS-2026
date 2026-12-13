@@ -4,7 +4,7 @@
 from enum import Enum
 from typing import TypeVar
 
-from contracts.workflow import StepStatus, WorkflowStatus
+from contracts.workflow import StepStatus, WorkflowStatus, WorkflowStep, utc_now
 
 StatusT = TypeVar("StatusT", WorkflowStatus, StepStatus)
 
@@ -41,3 +41,10 @@ class StateMachine:
         if not self.can_transition(current, target):
             raise InvalidStateTransition(f"illegal transition: {current.value} -> {target.value}")
         return target
+
+    def transition_step(self, step: WorkflowStep, status: StepStatus) -> None:
+        step.status = self.transition(step.status, status)
+        if status == StepStatus.RUNNING:
+            step.started_at = step.started_at or utc_now()
+        if status == StepStatus.COMPLETED:
+            step.completed_at = step.completed_at or utc_now()

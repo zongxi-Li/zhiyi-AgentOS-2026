@@ -9,7 +9,8 @@
 | 创建与准备 | `create_mission`、`prepare_run` 管理任务起点。初始来源见 [initial_planning_sources](planning/initial_planning_sources.py) |
 | 规划与等待 | [planning_loop](planning/planning_loop.py)、[planning_wait](planning/planning_wait.py) 管理多轮决策和等待条件。提交协调见 [planning_commit](planning/planning_commit.py) |
 | 图版本 | 从 [revision](graph/graph_revision.py)、[materialization](graph/graph_materialization.py)、[activation](graph/graph_activation.py) 到 [handoff](graph/graph_handoff.py)，分别查修订、物化、激活与交接记录 |
-| 执行 | `execute_prepared_run` 协调执行。[ACGExecutionService.execute](execution/acg_execution.py) 组装节点回调，[state_persistence](execution/state_persistence.py) 协调状态保存 |
+| 执行 | `execute_prepared_run` 协调执行。[ACGExecutionService.execute](execution/acg_execution.py) 组装节点回调，[事件投影](execution/event_projection.py) 更新步骤、轨迹和阶段记忆，[状态持久化](execution/state_persistence.py) 协调保存 |
+| 步骤状态 | [图步骤投影](../projections/graph_steps.py) 按蓝图同步步骤，[状态机](../../components/mission/state_machine.py) 校验迁移并记录首次开始和完成时间 |
 | 身份一致性 | [identity_projection](identity/identity_projection.py) 和 [reconciliation](identity/reconciliation.py) 处理身份投影及对账 |
 | 人工审核 | [审核服务](review/service.py) 处理决定与冲突，工作区审核另见 [workspace_review](review/workspace_review.py) |
 | 恢复 | `resume_from_checkpoint` 处理显式恢复。[runtime_recovery](execution/runtime_recovery.py) 处理运行中断，[permit_recovery](execution/permit_recovery.py) 检查受许可步骤的恢复条件 |

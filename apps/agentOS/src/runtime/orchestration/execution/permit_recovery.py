@@ -210,7 +210,7 @@ def _retry_step_contract(services, run, step_id, generation):
         if (blueprint is None or materialization.package.blueprint_hash !=
                 stable_checksum(blueprint.model_dump(mode="json", by_alias=True))):
             break
-        step = project_frozen_graph_steps(authority.runtime, run, blueprint).get_step(step_id)
+        step = project_frozen_graph_steps(run, blueprint).get_step(step_id)
         return step, materialization.package.memory_manifest, blueprint.metadata
     raise ValueError(f"step {step_id}: historical retry lacks its admitted graph and memory policy")
 

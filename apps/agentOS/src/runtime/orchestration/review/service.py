@@ -1,12 +1,6 @@
-"""ACG 审核决定的应用边界：校验、批准/拒绝迁移与延迟记忆提交。
+"""校验审核决定的幂等键、步骤版本和检查点记录，处理拒绝或批准后的记忆提交。
 
-本服务从 ``WorkflowRuntime`` 机械迁移而来（PR-8C.3）。它回答"审核决定是否
-合法、批准后恢复输入是什么"：operation 幂等、期望 revision/step 状态、
-checkpoint 审核主体身份、拒绝终态收敛、批准后 deferred memory 落库。
-Run 锁与执行并发权威仍在 facade——本服务不触碰 ``run_lock_manager``；
-批准后的"怎么继续跑"由 facade 调用 ACGExecutionService 完成，本服务只交还
-恢复输入，不 import 也不驱动执行循环。
-"""
+审核服务返回恢复输入，由 ExecutionRuntime 持有运行锁并协调后续执行。"""
 
 from __future__ import annotations
 
@@ -27,7 +21,6 @@ from contracts.workflow import (
     TraceEventType,
     WorkflowStatus,
     WorkflowStep,
-    utc_now,
 )
 from runtime.composition.ports import CollaboratorAccess, RuntimeCollaborators
 from support.stores._policy import acg_review_subject
@@ -102,7 +95,7 @@ class ReviewService(CollaboratorAccess):
         self._validate_state_references(run=run, state=restored)
         if decision.decision is not ReviewDecisionType.APPROVED:
             if step is not None:
-                self._transition_step(step, StepStatus.FAILED)
+                self.state_machine.transition_step(step, StepStatus.FAILED)
             run.error = {"code": "review_rejected", "message": decision.comment[:500]}
             self.trace_store.append(
                 run,
@@ -130,7 +123,7 @@ class ReviewService(CollaboratorAccess):
         # resolves the review projection and must not leave a stale
         # WAITING_REVIEW step in an otherwise completed persisted run.
         if step is not None:
-            self._transition_step(step, StepStatus.COMPLETED)
+            self.state_machine.transition_step(step, StepStatus.COMPLETED)
         if subject_type == "planner":
             review = restored.review_payload or {}
             loop = RuntimePlanningState.model_validate(run.execution_state.get("planningLoop") or {})
@@ -253,13 +246,6 @@ class ReviewService(CollaboratorAccess):
             if payload.get("operationId") == operation_id:
                 return {**payload, "stepId": event.step_id}
         return None
-
-    def _transition_step(self, step: WorkflowStep, status: StepStatus) -> None:
-        step.status = self.state_machine.transition(step.status, status)
-        if status == StepStatus.RUNNING:
-            step.started_at = step.started_at or utc_now()
-        if status == StepStatus.COMPLETED:
-            step.completed_at = step.completed_at or utc_now()
 
 
 __all__ = ["ACGReviewOutcome", "ReviewConflictError", "ReviewService"]

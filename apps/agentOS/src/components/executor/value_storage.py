@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import sqlite3
 import tempfile
 
 DEFAULT_INLINE_BYTES = 256 * 1024
@@ -335,3 +334,52 @@ def transition(connection, *, run_id, references, state, protected_refs=(), term
     except BaseException:
         connection.rollback()
         raise
+
+
+def collect_value_references(payload: object, references: set[str]) -> None:
+    """从已定义的引用字段收集标识，不能把任意字符串误当成可保护的引用。"""
+    if not isinstance(payload, dict):
+        return
+    for field_name in ("outputRef", "contextRef", "graphPatchRef"):
+        value = payload.get(field_name)
+        if isinstance(value, str) and value:
+            references.add(value)
+    for field_name in ("outputRefs", "contextRefs", "graphPatchRefs"):
+        values = payload.get(field_name)
+        if isinstance(values, dict):
+            references.update(
+                value for value in values.values() if isinstance(value, str) and value
+            )
+        elif isinstance(values, list):
+            references.update(value for value in values if isinstance(value, str) and value)
+    review_payload = payload.get("reviewPayload")
+    if isinstance(review_payload, dict):
+        pending_memory = review_payload.get("pendingMemory")
+        if isinstance(pending_memory, dict):
+            output_ref = pending_memory.get("outputRef")
+            if isinstance(output_ref, str) and output_ref:
+                references.add(output_ref)
+    pending_memory = payload.get("pendingMemory")
+    if isinstance(pending_memory, dict):
+        output_ref = pending_memory.get("outputRef")
+        if isinstance(output_ref, str) and output_ref:
+            references.add(output_ref)
+    # Retain both the live rejection and its frozen Planner observation.
+    planning_loop = payload.get("planningLoop")
+    current = planning_loop.get("current") if isinstance(planning_loop, dict) else None
+    observation = current.get("observation") if isinstance(current, dict) else None
+    for scope in (payload, observation):
+        rejection = scope.get("planningCommitRejection") if isinstance(scope, dict) else None
+        if isinstance(rejection, dict):
+            proposal_ref = rejection.get("proposalRef")
+            if isinstance(proposal_ref, str) and proposal_ref.startswith("graph-patch:"):
+                references.add(proposal_ref)
+    # Frozen context entries own their diagnostic sources and snapshots.
+    if isinstance(observation, dict):
+        from contracts.runtime_planning import PlanningContextIndexEntry
+
+        for raw_entry in observation.get("contextCatalog", ()):
+            entry = PlanningContextIndexEntry.model_validate(raw_entry)
+            references.add(entry.context_ref)
+            if entry.original_ref:
+                references.add(entry.original_ref)

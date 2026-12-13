@@ -50,14 +50,14 @@ def test_explicit_run_reasoning_cannot_rewrite_frozen_initial_steps_during_revis
     # validation view. Execution history and business input must survive.
     rt._sync_run_steps_to_acg(source_view, old)
     assert any(step.input.get("reasoningPolicyReason") == "run_explicit" for step in source_view.steps)
-    restore_initial_source_steps(rt, source_view, old)
+    restore_initial_source_steps(source_view, old)
     assert source_view.steps == list(original_steps.values())
     assert source_view.input == paused.input
     unexplained = source_view.model_copy(deep=True)
     rt._sync_run_steps_to_acg(unexplained, old)
     unexplained.steps[0].input["unacceptedInput"] = "must remain visible to the source hash"
     unexplained.steps[0].goal = "unaccepted goal"
-    restore_initial_source_steps(rt, unexplained, old)
+    restore_initial_source_steps(unexplained, old)
     assert unexplained.steps[0].input["unacceptedInput"]
     assert unexplained.steps[0].goal == "unaccepted goal"
     if legacy_overlay:

@@ -14,7 +14,6 @@ import threading
 from time import monotonic
 from typing import Any, Callable, Mapping, Optional
 
-from contracts import stable_checksum
 from adapters.agent import AgentRegistry
 from contracts.acg.schema import RuntimeBlueprintSpec
 from support.async_tasks import run_blocking
@@ -28,10 +27,11 @@ from components.auditor.decision_store import DecisionStore, SQLiteDecisionStore
 from components.communicator import SQLiteReliableCommunicationStore
 from components.communicator.provenance import ProvenanceLedger
 from components.communicator.provenance_store import SQLiteProvenanceStore
+from components.executor.value_storage import collect_value_references
+from runtime.projections.graph_steps import sync_run_steps_to_acg
 from components.executor import (
     ACGExecutionState,
     ACGGraphCompiler,
-    ACGNodeRunner,
     ExecutionOrphanCleaner,
     ExecutionValueStore,
     SQLiteExecutionValueStore,
@@ -112,10 +112,7 @@ from runtime.orchestration.execution.state_persistence import (
 from runtime.orchestration.planning.planning_loop import RuntimePlanningCoordinator
 from runtime.orchestration.planning.planning_application import RuntimePlanningApplication
 from runtime.composition.dependencies import PluginScopeError, PluginScopeResolver
-from support.packs.registry import register_installed_packs
-from adapters.agent.native import register_native_runtime
 from support.stores.memory_workflow_store import MemoryWorkflowStore
-from support.stores.sqlite_workflow_store import SQLiteWorkflowStore
 from support.stores.workflow_store import WorkflowStore
 from contracts.mission_semantic import SemanticPrincipal, run_intent_basis
 from components.mission.semantic_service import MissionSemanticService
@@ -1755,7 +1752,7 @@ class RuntimeApplication(CollaboratorAccess):
                     force_dynamic=force_dynamic,
                     thinking_mode=str(run.input.get("thinkingMode") or "").strip() or None,
                     reasoning_effort=str(run.input.get("reasoningEffort") or "").strip() or None,
-                    # 仅显式 deterministicIntent 才禁用 v2 语义模型；强制动态规划
+                    # 仅显式 deterministicIntent 才禁用语义模型；强制动态规划
                     # 不能再隐式退回固定能力链。
                     deterministic_intent=bool(run.input.get("deterministicIntent")),
                     planning_diversity=run.planning_diversity,
@@ -1853,7 +1850,7 @@ class RuntimeApplication(CollaboratorAccess):
         )
 
     def _existing_semantic_task_catalog(self, mission_id: str) -> tuple[dict[str, str], ...]:
-        """Read the latest V2 planning snapshot as a stable-key catalog.
+        """Read the latest planning snapshot as a stable-key catalog.
 
         The catalog is identity metadata only.  It lets a later Run reuse an existing
         logical key for the same role/capability while leaving all semantic content in the
@@ -1880,109 +1877,7 @@ class RuntimeApplication(CollaboratorAccess):
             catalog.append({"key": task.semantic_task_key, "capabilityId": "", "logicalRole": "task"})
         return tuple(catalog)
 
-    def _sync_run_steps_to_acg(
-        self,
-        run: RuntimeRunRecord,
-        blueprint: RuntimeBlueprintSpec,
-    ) -> None:
-        """让 RuntimeRunRecord 的步骤列表与最终 ACG 蓝图保持一致。"""
-        existing = {step.step_id: step for step in run.steps}
-        agents_by_step: dict[str, list] = {}
-        for binding in blueprint.resource_plan.bindings:
-            agents_by_step.setdefault(binding.step_id, []).append(binding)
-        synced: list[WorkflowStep] = []
-        for node in blueprint.step_nodes():
-            agents = agents_by_step.get(node.node_id, [])
-            if len(agents) != 1:
-                raise ValueError(
-                    f"ACG step {node.node_id} requires exactly one AgentBindingSpec"
-                )
-            agent_name = agents[0].planned_agent_id
-            # Blueprint 是规划期唯一真源。这里把记忆策略复制到本次运行步骤，后续
-            # 即使蓝图对象被修改，也不能反向改变已创建 run 的读取、写入和预算边界。
-            node_input = dict(node.input_spec)
-            if run.input.get("reasoningEffort"):
-                node_input["reasoningEffort"] = run.input["reasoningEffort"]
-                node_input["reasoningPolicyReason"] = "run_explicit"
-            elif node.metadata.get("reasoningEffort"):
-                node_input["reasoningEffort"] = node.metadata["reasoningEffort"]
-                node_input["reasoningPolicyReason"] = node.metadata.get(
-                    "reasoningPolicyReason", "planner_policy"
-                )
-            memory_policy = node.metadata.get("memoryPolicy")
-            if memory_policy is not None:
-                if not isinstance(memory_policy, dict):
-                    raise ValueError(f"ACG step {node.node_id} memoryPolicy must be an object")
-                memory_policy = dict(memory_policy)
-                evolved_budget = (run.execution_state.get("evolutionPolicy") or {}).get(
-                    "budget_adjustment:memory_token_budget"
-                )
-                if evolved_budget is not None:
-                    if (
-                        not isinstance(evolved_budget, (int, float))
-                        or isinstance(evolved_budget, bool)
-                        or evolved_budget <= 0
-                    ):
-                        raise ValueError("active evolution memory token budget must be positive")
-                    memory_policy["tokenBudget"] = int(evolved_budget)
-                    run.execution_state.setdefault("appliedEvolutionPolicy", {})[
-                        "memoryTokenBudget"
-                    ] = int(evolved_budget)
-                # 在 prepare_run 冻结前立即校验并标准化策略。这样错误配置不会等到
-                # 节点已经调用 Agent 后才暴露；保存到运行的快照始终采用读写分离格式。
-                normalized = ACGNodeRunner._memory_policy({"memoryPolicy": memory_policy})
-                node_input["memoryPolicy"] = {
-                    "policyId": normalized["policyId"],
-                    "read": normalized["read"],
-                    "readTypes": [item.value for item in normalized["readTypes"]],
-                    "write": normalized["write"],
-                    "writeType": (
-                        normalized["writeType"].value
-                        if normalized["writeType"] is not None
-                        else None
-                    ),
-                    "limit": normalized["limit"],
-                    "tokenBudget": normalized["tokenBudget"],
-                    "requireAudit": normalized["requireAudit"],
-                }
-            step = existing.get(node.node_id)
-            if step is None:
-                step = WorkflowStep(
-                    stepId=node.node_id,
-                    name=node.name or node.node_id,
-                    agentName=agent_name,
-                    capability=node.capability,
-                    goal=node.goal,
-                    acceptanceCriteria=list(node.acceptance_criteria),
-                    sourceRefs=list(node.source_refs),
-                    logicalRole=node.logical_role,
-                    input=node_input,
-                    outputSpec=dict(node.output_spec),
-                    reviewRequired=node.review_required,
-                    maxRetries=node.retry_limit,
-                    timeout=node.timeout,
-                    priority=node.priority,
-                )
-            else:
-                step.name = node.name or step.name
-                step.agent_name = agent_name
-                step.capability = node.capability
-                step.goal = node.goal
-                step.acceptance_criteria = list(node.acceptance_criteria)
-                step.source_refs = list(node.source_refs)
-                step.logical_role = node.logical_role
-                step.input = node_input
-                step.output_spec = dict(node.output_spec)
-                step.requires_review = node.review_required
-                step.max_retries = node.retry_limit
-                step.timeout = node.timeout
-                step.priority = node.priority
-            synced.append(step)
-
-        run.steps = synced
-        step_ids = {step.step_id for step in synced}
-        if run.current_step_id not in step_ids:
-            run.current_step_id = synced[0].step_id if synced else None
+    _sync_run_steps_to_acg = staticmethod(sync_run_steps_to_acg)
 
     def _transition_run_if_needed(self, run: RuntimeRunRecord, status: WorkflowStatus) -> None:
         if run.status != status:
@@ -2388,67 +2283,18 @@ class RuntimeApplication(CollaboratorAccess):
     def _protected_execution_references(self, run: RuntimeRunRecord) -> set[str]:
         """从所有可恢复入口提取已知正文引用，不递归读取或复制任何正文。"""
         references: set[str] = set()
-        self._collect_value_references(run.execution_state, references)
-        self._collect_value_references(run.output, references)
+        collect_value_references(run.execution_state, references)
+        collect_value_references(run.output, references)
         for commit in self.execution_value_store.list_node_commits(run_id=run.run_id):
-            self._collect_value_references(commit, references)
+            collect_value_references(commit, references)
         checkpoint_states = getattr(self.checkpoint_store, "list_states", None)
         if callable(checkpoint_states):
             for state in checkpoint_states(run_id=run.run_id):
-                self._collect_value_references(state, references)
+                collect_value_references(state, references)
         for checkpoint in run.checkpoints:
-            self._collect_value_references(checkpoint.state_snapshot, references)
-            self._collect_value_references(checkpoint.output_snapshot, references)
+            collect_value_references(checkpoint.state_snapshot, references)
+            collect_value_references(checkpoint.output_snapshot, references)
         return references
-
-    @staticmethod
-    def _collect_value_references(payload: object, references: set[str]) -> None:
-        """从已定义的引用字段收集标识，不能把任意字符串误当成可保护的引用。"""
-        if not isinstance(payload, dict):
-            return
-        for field_name in ("outputRef", "contextRef", "graphPatchRef"):
-            value = payload.get(field_name)
-            if isinstance(value, str) and value:
-                references.add(value)
-        for field_name in ("outputRefs", "contextRefs", "graphPatchRefs"):
-            values = payload.get(field_name)
-            if isinstance(values, dict):
-                references.update(
-                    value for value in values.values() if isinstance(value, str) and value
-                )
-            elif isinstance(values, list):
-                references.update(value for value in values if isinstance(value, str) and value)
-        review_payload = payload.get("reviewPayload")
-        if isinstance(review_payload, dict):
-            pending_memory = review_payload.get("pendingMemory")
-            if isinstance(pending_memory, dict):
-                output_ref = pending_memory.get("outputRef")
-                if isinstance(output_ref, str) and output_ref:
-                    references.add(output_ref)
-        pending_memory = payload.get("pendingMemory")
-        if isinstance(pending_memory, dict):
-            output_ref = pending_memory.get("outputRef")
-            if isinstance(output_ref, str) and output_ref:
-                references.add(output_ref)
-        # Retain both the live rejection and its frozen Planner observation.
-        planning_loop = payload.get("planningLoop")
-        current = planning_loop.get("current") if isinstance(planning_loop, dict) else None
-        observation = current.get("observation") if isinstance(current, dict) else None
-        for scope in (payload, observation):
-            rejection = scope.get("planningCommitRejection") if isinstance(scope, dict) else None
-            if isinstance(rejection, dict):
-                proposal_ref = rejection.get("proposalRef")
-                if isinstance(proposal_ref, str) and proposal_ref.startswith("graph-patch:"):
-                    references.add(proposal_ref)
-        # Frozen context entries own their diagnostic sources and snapshots.
-        if isinstance(observation, dict):
-            from contracts.runtime_planning import PlanningContextIndexEntry
-
-            for raw_entry in observation.get("contextCatalog", ()):
-                entry = PlanningContextIndexEntry.model_validate(raw_entry)
-                references.add(entry.context_ref)
-                if entry.original_ref:
-                    references.add(entry.original_ref)
 
     def list_reviews(self, run_id: str) -> list[ReviewRecord]:
         """读取运行审核记录列表，不执行审核决策或状态迁移。"""
@@ -2640,7 +2486,7 @@ class RuntimeApplication(CollaboratorAccess):
             for step_id in waiting:
                 step = run.get_step(step_id)
                 if step.status in {StepStatus.PENDING, StepStatus.RETRYING}:
-                    self._transition_step(step, StepStatus.CANCELLED)
+                    self.state_machine.transition_step(step, StepStatus.CANCELLED)
                     step.error = "Cancelled while waiting for execution resources"
             run.active_step_ids = [step_id for step_id in run.active_step_ids if step_id not in waiting]
             if waiting:
@@ -2846,11 +2692,11 @@ class RuntimeApplication(CollaboratorAccess):
         step.error = str(exc)
         if step.retry_count < step.max_retries:
             step.retry_count += 1
-            self._transition_step(step, StepStatus.RETRYING)
+            self.state_machine.transition_step(step, StepStatus.RETRYING)
             self._transition_run(run, WorkflowStatus.RETRYING)
             self.mission_manager.mark_retrying(task)
         else:
-            self._transition_step(step, StepStatus.FAILED)
+            self.state_machine.transition_step(step, StepStatus.FAILED)
             self._transition_run(run, WorkflowStatus.FAILED)
             self.mission_manager.mark_failed(task)
         run.current_step_id = step.step_id
@@ -2901,13 +2747,6 @@ class RuntimeApplication(CollaboratorAccess):
         if status == WorkflowStatus.RUNNING:
             run.started_at = run.started_at or utc_now()
         run.updated_at = utc_now()
-
-    def _transition_step(self, step: WorkflowStep, status: StepStatus) -> None:
-        step.status = self.state_machine.transition(step.status, status)
-        if status == StepStatus.RUNNING:
-            step.started_at = step.started_at or utc_now()
-        if status == StepStatus.COMPLETED:
-            step.completed_at = step.completed_at or utc_now()
 
 
 __all__ = ["RuntimeApplication"]

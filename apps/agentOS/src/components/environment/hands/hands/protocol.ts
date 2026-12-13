@@ -4,7 +4,7 @@
  * Mirrors the ZhiYi kernel's `LocalRuntimeExecutionRequest` / `LocalRuntimeExecutionResult`
  * family (kinlin `apps/agentOS/src/contracts/local_runtime.py`) so a future Hands
  * process can sit behind the same envelope the Local Runtime already speaks, while
- * remaining an independent component with no knowledge of the WorkflowRuntime.
+ * remaining an independent component with no knowledge of ExecutionRuntime.
  *
  * Invariants inherited from the ZhiYi contract family:
  * - Authorization is carried as SYSTEM-ISSUED REFERENCES ({grantId, workspaceId}),

@@ -1,10 +1,7 @@
-"""已物化 canonical ACG Run 的执行边界：图推进、READY 调度、事件投影与执行态收敛。
+"""执行或恢复已物化的 ACG Run，协调就绪节点的资源绑定、执行与收尾。
 
-本服务从 ``WorkflowRuntime`` 机械迁移而来（PR-8C.2）。它只负责"怎么继续跑"：
-执行或恢复一个已经 materialized 的 Compiled ACG Run；"是否应该开始"、"是否
-允许并发启动另一个 Run"、"Mission lifecycle 是否允许执行"仍由 facade 裁决。
-依赖全部显式注入，禁止引用 WorkflowRuntime、ExecutionRuntime 或 Planner 语义。
-"""
+ExecutionRuntime 负责启动准入、并发限制和任务生命周期。执行服务通过
+注入的端口读写状态，事件投影交给 ExecutionEventProjector。"""
 
 from __future__ import annotations
 
@@ -33,7 +30,7 @@ from components.executor import (
     ACGNodeRunner,
 )
 from components.executor.graph import ACGSuperstepError
-from components.memory import MemoryService, StructuredMemoryEvent
+from components.memory import MemoryService
 from components.mission.state_machine import StateMachine
 from contracts.resource import ExecutionBinding, ExecutionRequirement, ModelDemand, ModelQuotaPolicy
 from contracts.execution import WorkflowProgressPhase
@@ -41,9 +38,9 @@ from contracts.workflow import (
     RuntimeMissionRecord,
     RuntimeRunRecord,
     StepStatus,
-    TraceEvent,
     TraceEventType,
     WorkflowDefinition,
+    WorkflowStep,
     WorkflowStatus,
     utc_now,
 )
@@ -62,11 +59,9 @@ from adapters.agent.resource_execution import (
 )
 from components.resource.runtime.embedded_runtime import (
     EMBEDDED_AGENTS_RUNTIME_ID,
-    refresh_embedded_agents_runtime,
 )
 from adapters.agent.base import AgentProfile
 from adapters.agent.registry import AgentNotFound
-from components.resource.agents.pool import AgentPool
 from adapters.tool.audited_runtime import AuditedToolRuntime
 from adapters.model.guarded import GuardedModelRuntime, ModelCallGateRegistry
 from adapters.tool.guarded import GuardedToolRuntime
@@ -78,13 +73,13 @@ from runtime.compatibility.execution_migration import ExecutionEngineMigratingEr
 from runtime.composition.ports import CollaboratorAccess, RuntimeCollaborators
 from runtime.orchestration.execution.binding import RuntimeBindingService, execution_requirements_for, requirements_match_manifest, queued_step_attempts
 from components.resource.model_quota import ModelCallQuota
+from runtime.orchestration.execution.event_projection import ExecutionEventProjector
 from runtime.orchestration.execution.state_persistence import (
     ACGStatePersistenceService,
     MissingACGExecutionInput,
     load_acg_execution_inputs,
 )
 from support.async_tasks import await_settled, cancel_and_wait
-from contracts.runtime_events import TRANSIENT_RUNTIME_EVENT_TYPES
 
 logger = logging.getLogger(__name__)
 
@@ -105,10 +100,8 @@ class ExecutionStateChanged(RuntimeError):
 class ACGExecutionService(CollaboratorAccess):
     """执行一个已物化的 canonical ACG Run，或从检查点恢复继续推进。
 
-    facade（``WorkflowRuntime``）保留 run 锁、执行槽与全部 public 入口；本服务
-    通过显式注入的端口回写 Run 生命周期、Mission 投影与身份 outbox，不反向
-    依赖 facade 实现。Scheduler 仍是 concrete resource 的唯一 authority，本
-    服务只调用并持久化其决定。
+    运行时持有 Run 锁和执行槽。服务通过注入的端口回写生命周期、任务投影
+    和身份事件，并持久化资源分配器的绑定决定。
     """
 
     def __init__(
@@ -157,6 +150,13 @@ class ACGExecutionService(CollaboratorAccess):
         self.state_machine = state_machine
         self.state_persistence = state_persistence
         self.ports = collaborators
+        self._event_projector = ExecutionEventProjector(
+            collaborators=collaborators,
+            state_persistence=state_persistence,
+            state_machine=state_machine,
+            load_mission=load_mission,
+            inject_fault=self._inject_fault,
+        )
         self.model_max_concurrency = model_max_concurrency
         self.model_min_interval_seconds = model_min_interval_seconds
         self._model_call_gates = ModelCallGateRegistry()
@@ -591,8 +591,7 @@ class ACGExecutionService(CollaboratorAccess):
         self.workflow_store.save_run(run)
         return True
 
-    def _ready_node_runner(self, *, run: RuntimeRunRecord, runner: ACGNodeRunner):
-        """Decorate NodeRunner after Executor readiness with binding and lease coordination."""
+    def _validated_binding_requirements(self, run: RuntimeRunRecord, runner: ACGNodeRunner):
         raw_requirements = run.execution_state.get("bindingRequirements")
         if "graphActivation" in run.execution_state:
             def invocation_guard(step_id, state):
@@ -617,6 +616,96 @@ class ACGExecutionService(CollaboratorAccess):
             )
             if not requirements_match_manifest(raw_requirements, expected):
                 raise ValueError("activated Run binding requirements differ from its compiled package")
+        return raw_requirements
+
+    def _resume_binding(
+        self, run: RuntimeRunRecord, step_id: str, attempt_id: str, receipt: dict | None,
+    ) -> ExecutionBinding | None:
+        persisted = run.execution_state.get("executionBindings", {}).get(step_id)
+        if (isinstance(persisted, dict) and persisted.get("attemptId") == attempt_id
+                and persisted.get("agentRegistration") is None
+                and self._remote_runtime_adapter(str(persisted.get("resourceId") or "")) is None):
+            raise SchedulerNoEligibleResource("legacy local allocation requires a new Attempt",
+                reason="LEGACY_LOCAL_BINDING", step_id=step_id)
+        existing_binding = (ExecutionBinding.model_validate(persisted)
+                            if isinstance(persisted, dict) and persisted.get("attemptId") == attempt_id
+                            and persisted.get("agentRegistration") is not None else None)
+        if existing_binding is not None and receipt is not None:
+            self.resource_plane.set_runtime_enabled(existing_binding.agent_registration.resource_id, enabled=False)
+            raise ResourceExecutionError("unfinished Agent operation requires explicit reconciliation", outcome_unknown=True)
+        return existing_binding
+
+    def _ensure_step_attempt(
+        self, run: RuntimeRunRecord, state: ACGExecutionState, step: WorkflowStep,
+    ) -> tuple[int, str, str]:
+        """Reuse the attempt for this generation and loop iteration on recovery."""
+        step_id = step.step_id
+        attempt_number = max(step.attempt, step.retry_count) + 1
+        loop_path = tuple(state.loop_paths.get(step_id, ()))
+        loop_key = ".".join(str(item) for item in loop_path) or "root"
+        attempts = run.execution_state.setdefault("attemptIds", {})
+        attempt_key = f"{step_id}:{attempt_number}:{loop_key}"
+        if state.execution_generation:
+            expected_attempt_id = "attempt_" + stable_checksum({
+                "generation": state.execution_generation, "run": run.run_id,
+                "step": step_id, "attempt": attempt_number, "loop": loop_key,
+            })[:12]
+            previous_attempt_id = attempts.get(attempt_key)
+            if previous_attempt_id is not None and previous_attempt_id != expected_attempt_id:
+                raise ValueError("stored Attempt identity belongs to another execution generation")
+            attempts[attempt_key] = expected_attempt_id
+            attempt_id = expected_attempt_id
+        else:
+            attempt_id = str(attempts.setdefault(
+                attempt_key,
+                new_attempt_id() if self.identity_lifecycle is not None
+                else f"{run.run_id}:{step_id}:{step.attempt}:{loop_key}",
+            ))
+        return attempt_number, attempt_key, attempt_id
+
+    def _configure_bound_agent(
+        self,
+        run: RuntimeRunRecord,
+        runner: ACGNodeRunner,
+        step: WorkflowStep,
+        binding: ExecutionBinding,
+        remote_adapter: ResourceExecutionAdapter | None,
+    ) -> tuple[str, AgentProfile]:
+        """Install the selected remote proxy or local registration on the node runner."""
+        step_id = step.step_id
+        selected_resource_id = binding.resource_id
+        if remote_adapter is not None:
+            runner.agent_registrations.pop(step_id, None)
+            runtime_profile = self.resource_plane.runtime(selected_resource_id)
+            runner.resource_execution_adapters[step_id] = remote_adapter
+            remote_agent_id = binding.metadata.get("agentId") or selected_resource_id
+            runner.agents[step_id] = ResourceAgentProxy(
+                profile=AgentProfile(
+                    agentId=str(remote_agent_id),
+                    agentName=step.agent_name or str(remote_agent_id),
+                    domain=run.domain,
+                    capabilities=list(runtime_profile.capabilities),
+                    enabled=runtime_profile.enabled,
+                ),
+                adapter=remote_adapter,
+            )
+            selected_profile = runner.agents[step_id].profile
+            agent_id = str(selected_profile.agent_id or selected_resource_id)
+        else:
+            runner.resource_execution_adapters.pop(step_id, None)
+            if binding.agent_registration is None:
+                raise AgentNotFound("local execution requires a concrete Agent allocation")
+            selected_agent = self.agent_registry.resolve_registration(binding.agent_registration,
+                allowed_agent_ids=run.execution_scope.agent_ids if run.execution_scope is not None else None)
+            agent_id = str(self.agent_registry.agent_id(selected_agent))
+            runner.agents[step_id] = selected_agent
+            runner.agent_registrations[step_id] = binding.agent_registration
+            selected_profile = selected_agent.profile
+        return agent_id, selected_profile
+
+    def _ready_node_runner(self, *, run: RuntimeRunRecord, runner: ACGNodeRunner):
+        """Decorate NodeRunner after Executor readiness with binding and lease coordination."""
+        raw_requirements = self._validated_binding_requirements(run, runner)
         if not isinstance(raw_requirements, dict):
             return runner
         # The first Planner boundary precedes READY dispatch. Publish the same
@@ -673,39 +762,8 @@ class ACGExecutionService(CollaboratorAccess):
             receipt = self.execution_value_store.get_node_commit(run_id=run.run_id, commit_id=commit_id)
             if receipt is not None and receipt.get("stage") == "committed":
                 return await runner(step_id, state)
-            attempt_number = max(step.attempt, step.retry_count) + 1
-            loop_path = tuple(state.loop_paths.get(step_id, ()))
-            loop_key = ".".join(str(item) for item in loop_path) or "root"
-            attempts = run.execution_state.setdefault("attemptIds", {})
-            attempt_key = f"{step_id}:{attempt_number}:{loop_key}"
-            if state.execution_generation:
-                expected_attempt_id = "attempt_" + stable_checksum({
-                    "generation": state.execution_generation, "run": run.run_id,
-                    "step": step_id, "attempt": attempt_number, "loop": loop_key,
-                })[:12]
-                previous_attempt_id = attempts.get(attempt_key)
-                if previous_attempt_id is not None and previous_attempt_id != expected_attempt_id:
-                    raise ValueError("stored Attempt identity belongs to another execution generation")
-                attempts[attempt_key] = expected_attempt_id
-                attempt_id = expected_attempt_id
-            else:
-                attempt_id = str(attempts.setdefault(
-                    attempt_key,
-                    new_attempt_id() if self.identity_lifecycle is not None
-                    else f"{run.run_id}:{step_id}:{step.attempt}:{loop_key}",
-                ))
-            persisted = run.execution_state.get("executionBindings", {}).get(step_id)
-            if (isinstance(persisted, dict) and persisted.get("attemptId") == attempt_id
-                    and persisted.get("agentRegistration") is None
-                    and self._remote_runtime_adapter(str(persisted.get("resourceId") or "")) is None):
-                raise SchedulerNoEligibleResource("legacy local allocation requires a new Attempt",
-                    reason="LEGACY_LOCAL_BINDING", step_id=step_id)
-            existing_binding = (ExecutionBinding.model_validate(persisted)
-                                if isinstance(persisted, dict) and persisted.get("attemptId") == attempt_id
-                                and persisted.get("agentRegistration") is not None else None)
-            if existing_binding is not None and receipt is not None:
-                self.resource_plane.set_runtime_enabled(existing_binding.agent_registration.resource_id, enabled=False)
-                raise ResourceExecutionError("unfinished Agent operation requires explicit reconciliation", outcome_unknown=True)
+            attempt_number, attempt_key, attempt_id = self._ensure_step_attempt(run, state, step)
+            existing_binding = self._resume_binding(run, step_id, attempt_id, receipt)
 
             def check_allocation_authority():
                 if self._cancellation_requested(run.run_id):
@@ -780,35 +838,10 @@ class ACGExecutionService(CollaboratorAccess):
                 keep_alive.start()
                 check_allocation_authority()
                 binding = decision.binding
-                selected_resource_id = binding.resource_id
                 remote_adapter = self._remote_runtime_adapter(selected_resource_id)
-                if remote_adapter is not None:
-                    runner.agent_registrations.pop(step_id, None)
-                    runtime_profile = self.resource_plane.runtime(selected_resource_id)
-                    runner.resource_execution_adapters[step_id] = remote_adapter
-                    remote_agent_id = binding.metadata.get("agentId") or selected_resource_id
-                    runner.agents[step_id] = ResourceAgentProxy(
-                        profile=AgentProfile(
-                            agentId=str(remote_agent_id),
-                            agentName=step.agent_name or str(remote_agent_id),
-                            domain=run.domain,
-                            capabilities=list(runtime_profile.capabilities),
-                            enabled=runtime_profile.enabled,
-                        ),
-                        adapter=remote_adapter,
-                    )
-                    selected_profile = runner.agents[step_id].profile
-                    agent_id = str(selected_profile.agent_id or selected_resource_id)
-                else:
-                    runner.resource_execution_adapters.pop(step_id, None)
-                    if binding.agent_registration is None:
-                        raise AgentNotFound("local execution requires a concrete Agent allocation")
-                    selected_agent = self.agent_registry.resolve_registration(binding.agent_registration,
-                        allowed_agent_ids=run.execution_scope.agent_ids if run.execution_scope is not None else None)
-                    agent_id = str(self.agent_registry.agent_id(selected_agent))
-                    runner.agents[step_id] = selected_agent
-                    runner.agent_registrations[step_id] = binding.agent_registration
-                    selected_profile = selected_agent.profile
+                agent_id, selected_profile = self._configure_bound_agent(
+                    run, runner, step, binding, remote_adapter,
+                )
                 run.execution_state.setdefault("logicalAgents", {})[step_id] = agent_id
                 step.status = StepStatus.RUNNING
                 step.started_at = utc_now()
@@ -1039,7 +1072,7 @@ class ACGExecutionService(CollaboratorAccess):
                             run.execution_state["activeStepIds"] = list(state.active_step_ids)
                             if execution_outcome == "cancelled" and step.status in {
                                     StepStatus.PENDING, StepStatus.RUNNING, StepStatus.RETRYING}:
-                                self._transition_step(step, StepStatus.CANCELLED)
+                                self.state_machine.transition_step(step, StepStatus.CANCELLED)
                                 step.error = "ACG node execution cancelled"
                             latest = self.workflow_store.get_run(run.run_id)
                             candidate = latest.model_copy(deep=True)
@@ -1495,6 +1528,8 @@ class ACGExecutionService(CollaboratorAccess):
             runtime_event_publisher=runtime_event_broker,
         )
 
+    _steps_by_planning_stage = staticmethod(ExecutionEventProjector.steps_by_planning_stage)
+
     def _project_event(
         self,
         run: RuntimeRunRecord,
@@ -1503,389 +1538,7 @@ class ACGExecutionService(CollaboratorAccess):
         *,
         stage_steps: dict[str, list[str]] | None = None,
     ) -> None:
-        """投影单个图事件与步骤状态；事件正文只含步骤标识、摘要或引用。"""
-        projection_before = self._acg_projection_snapshot(run, state)
-        event_type = event.get("type")
-        commit_id = event.get("commitId")
-        node_trace_batch: list[TraceEvent] = []
-        if event_type == "node_completed" and isinstance(commit_id, str) and self._is_projected_commit(run, commit_id):
-            # Trace 已经确认过该提交，说明上次在状态保存前中断。重放时不能再次追加
-            # 步骤成功、记忆访问或通信血缘事件；但可变 WorkflowStep 投影仍必须与
-            # 提交事实对齐，否则 Run 会在完成时残留 RUNNING 步骤。
-            step_id = str(event.get("stepId"))
-            step = run.get_step(step_id)
-            step.status = StepStatus.COMPLETED
-            step.completed_at = step.completed_at or utc_now()
-            run.current_step_id = step_id
-            run.completed_step_ids = list(state.completed_step_ids)
-            run.active_step_ids = list(state.active_step_ids)
-            self.state_persistence.persist(
-                run,
-                state,
-                projection_changed=(self._acg_projection_snapshot(run, state) != projection_before),
-            )
-            return
-        if event_type == "nodes_scheduled":
-            run.execution_state.pop("superstepSettlement", None)
-            for step_id in event.get("stepIds", []):
-                # A graph-ready node has not acquired its Agent yet. Only the
-                # allocated execution path may publish RUNNING/startedAt.
-                step = run.get_step(str(step_id))
-                step.status = StepStatus.PENDING
-                step.started_at = None
-                step.completed_at = None
-                run.execution_state.setdefault("schedulingStates", {}).pop(str(step_id), None)
-            run.active_step_ids = list(event.get("stepIds", []))
-            run.current_step_id = state.current_step_id
-        elif event_type == "node_completed":
-            step_id = str(event.get("stepId"))
-            step = run.get_step(step_id)
-            step.status = StepStatus.COMPLETED
-            step.completed_at = utc_now()
-            run.current_step_id = step_id
-            run.completed_step_ids = list(state.completed_step_ids)
-            # Graph 的并行 superstep 会逐个 yield 完成事件，State.activeStepIds
-            # 在整批提交前仍包含兄弟节点；已完成节点不能继续显示为活动。
-            run.active_step_ids = [
-                item for item in state.active_step_ids
-                if item not in state.completed_step_ids
-            ]
-            for runtime_event in event.get("runtimeEvents") or []:
-                if not isinstance(runtime_event, dict):
-                    continue
-                if runtime_event.get("eventType") in TRANSIENT_RUNTIME_EVENT_TYPES:
-                    continue
-                target = runtime_event.get("nodeId") or step_id
-                payload = {key: value for key, value in runtime_event.items() if key not in {"eventId", "eventType", "runId", "nodeId"}}
-                node_trace_batch.append(self.trace_store.build_event(
-                    run, event_type=TraceEventType.RUNTIME_EVENT_CLASSIFIED,
-                    step_id=str(target), observation=str(runtime_event.get("eventType") or "runtime event"),
-                    payload={"runtimeEvent": str(runtime_event.get("eventType") or ""), **payload},
-                ))
-        elif event_type == "superstep_completed":
-            self._project_completed_phase_capsules(run=run, state=state, stage_steps=stage_steps)
-            checkpoint_id = self.state_persistence.save_checkpoint(run, state)
-            state.checkpoint_id = checkpoint_id
-            run.execution_state["checkpointId"] = checkpoint_id
-            self.trace_store.append_execution_event(
-                run,
-                {"type": "checkpoint_created", "checkpointId": checkpoint_id},
-            )
-        elif event_type in {"superstep_stopping", "superstep_failed"}:
-            for step_id in event.get("failedStepIds", []):
-                run.execution_state.get("schedulingStates", {}).pop(str(step_id), None)
-                step = run.get_step(str(step_id))
-                if step.status in {StepStatus.PENDING, StepStatus.RUNNING, StepStatus.RETRYING}:
-                    self._transition_step(step, StepStatus.FAILED)
-                    step.error = str(event.get("errorCode") or "ACG superstep node failed")
-            if event_type == "superstep_stopping":
-                run.lifecycle_phase = WorkflowProgressPhase.RECOVERY
-                run.lifecycle_message = "节点执行失败，正在停止并行执行并等待清理"
-                run.execution_state["superstepSettlement"] = {
-                    "state": "stopping", "failedStepIds": list(event.get("failedStepIds") or []),
-                    "cancellingStepIds": list(event.get("cancelledStepIds") or []),
-                    "errorCode": event.get("errorCode"),
-                }
-            else:
-                for step_id in event.get("cancelledStepIds", []):
-                    run.execution_state.get("schedulingStates", {}).pop(str(step_id), None)
-                    step = run.get_step(str(step_id))
-                    if step.status in {StepStatus.PENDING, StepStatus.RUNNING, StepStatus.RETRYING}:
-                        self._transition_step(step, StepStatus.CANCELLED)
-                        step.error = "ACG superstep cancelled after sibling failure"
-                run.active_step_ids = []
-                run.execution_state["superstepSettlement"] = {
-                    "state": "ended", "failedStepIds": list(event.get("failedStepIds") or []),
-                    "cancelledStepIds": list(event.get("cancelledStepIds") or []),
-                }
-        # 条件控制节点由图在超步边界内部推进，不会产生独立的节点事件。这里根据
-        # 已持久化的 skippedStepIds 补齐 RuntimeRunRecord 的可见步骤状态，供查询、
-        # 审计和取消逻辑一致地区分“未执行”与“条件明确跳过”。
-        for step_id in state.skipped_step_ids:
-            step = run.get_step(step_id)
-            if step.status == StepStatus.PENDING:
-                step.status = StepStatus.SKIPPED_BY_CONDITION
-                step.completed_at = utc_now()
-        if event_type not in {"superstep_completed", "superstep_failed", "superstep_stopping"}:
-            if event_type == "node_completed":
-                node_trace_batch.append(self.trace_store.build_execution_event(run, event))
-            else:
-                self.trace_store.append_execution_event(run, event)
-        if event_type == "superstep_failed":
-            self.trace_store.append(
-                run,
-                TraceEventType.STEP_FAILED,
-                step_id=(event.get("failedStepIds") or [None])[0],
-                observation="ACG parallel superstep failed",
-                payload={
-                    "failedStepIds": list(event.get("failedStepIds") or []),
-                    "cancelledStepIds": list(event.get("cancelledStepIds") or []),
-                },
-            )
-        for model_call in event.get("modelInvocations", []):
-            if event_type == "node_completed":
-                node_trace_batch.append(self.trace_store.build_event(
-                    run,
-                    event_type=TraceEventType.MODEL_CALLED,
-                    step_id=event.get("stepId"),
-                    observation="Model invocation metadata projected",
-                    payload=dict(model_call),
-                ))
-            else:
-                self.trace_store.append(
-                    run,
-                    TraceEventType.MODEL_CALLED,
-                    step_id=event.get("stepId"),
-                    observation="Model invocation metadata projected",
-                    payload=dict(model_call),
-                )
-        for tool_call in event.get("toolCalls", []):
-            if event_type == "node_completed":
-                node_trace_batch.append(self.trace_store.build_event(
-                    run,
-                    event_type=TraceEventType.TOOL_CALLED,
-                    step_id=event.get("stepId"),
-                    observation="Tool invocation metadata projected",
-                    payload=dict(tool_call),
-                ))
-            else:
-                self.trace_store.append(
-                    run,
-                    TraceEventType.TOOL_CALLED,
-                    step_id=event.get("stepId"),
-                    observation="Tool invocation metadata projected",
-                    payload=dict(tool_call),
-                )
-        memory_access = event.get("memoryAccess")
-        if isinstance(memory_access, dict):
-            if event_type == "node_completed":
-                node_trace_batch.append(self.trace_store.build_event(
-                    run,
-                    event_type=TraceEventType.DATA_CONSUMED,
-                    step_id=event.get("stepId"),
-                    observation="Step memory policy applied",
-                    payload=dict(memory_access),
-                ))
-            else:
-                self.trace_store.append(
-                    run,
-                    TraceEventType.DATA_CONSUMED,
-                    step_id=event.get("stepId"),
-                    observation="Step memory policy applied",
-                    payload=dict(memory_access),
-                )
-        memory_event = event.get("memoryEvent")
-        if isinstance(memory_event, dict) and memory_event:
-            projected = StructuredMemoryEvent.model_validate(memory_event).model_dump(
-                by_alias=True, mode="json"
-            )
-            if event_type == "node_completed":
-                node_trace_batch.append(self.trace_store.build_event(
-                    run,
-                    event_type=TraceEventType.DATA_PRODUCED,
-                    step_id=event.get("stepId"),
-                    observation="Structured memory event projected",
-                    payload=projected,
-                ))
-            else:
-                self.trace_store.append(
-                    run,
-                    TraceEventType.DATA_PRODUCED,
-                    step_id=event.get("stepId"),
-                    observation="Structured memory event projected",
-                    payload=projected,
-                )
-        # 通信读取事件来自 Broker，仅允许引用、字段名、计数与逻辑通道进入审计。
-        # 即便节点事件被外部调用方伪造，也不能借此把 reason 或任何正文塞进 Trace。
-        for communication_read in event.get("communicationReads", []):
-            if not isinstance(communication_read, dict):
-                continue
-            allowed = {
-                "runId",
-                "consumerStepId",
-                "producerStepId",
-                "outputRef",
-                "fields",
-                "tokens",
-                "channel",
-                "cursor",
-                "nextCursor",
-                "operationId",
-                "readPhase",
-                "readKind",
-                "sourceTokensAvailable",
-            }
-            payload = {
-                key: value
-                for key, value in communication_read.items()
-                if key in allowed
-            }
-            if event_type == "node_completed":
-                node_trace_batch.append(self.trace_store.build_event(
-                    run,
-                    event_type=TraceEventType.DATA_CONSUMED,
-                    step_id=event.get("stepId"),
-                    observation="Broker communication read projected",
-                    payload=payload,
-                ))
-            else:
-                self.trace_store.append(
-                    run,
-                    TraceEventType.DATA_CONSUMED,
-                    step_id=event.get("stepId"),
-                    observation="Broker communication read projected",
-                    payload=payload,
-                )
-        for provenance_event in event.get("provenanceEvents", []):
-            if not isinstance(provenance_event, dict):
-                continue
-            event_name = provenance_event.get("eventType")
-            trace_type = {
-                "data_produced": TraceEventType.DATA_PRODUCED,
-                "data_consumed": TraceEventType.DATA_CONSUMED,
-            }.get(event_name)
-            payload = provenance_event.get("payload")
-            if trace_type is None or not isinstance(payload, dict):
-                continue
-            if event_type == "node_completed":
-                node_trace_batch.append(self.trace_store.build_event(
-                    run,
-                    event_type=trace_type,
-                    step_id=event.get("stepId"),
-                    observation="Communication provenance projected",
-                    payload=dict(payload),
-                ))
-            else:
-                self.trace_store.append(
-                    run,
-                    trace_type,
-                    step_id=event.get("stepId"),
-                    observation="Communication provenance projected",
-                    payload=dict(payload),
-                )
-        if node_trace_batch:
-            self.trace_store.append_batch(run, node_trace_batch)
-            self._inject_fault("after_trace")
-        # 状态持久化属于图事件投影，不依赖模型或工具调用是否存在。若放在工具循环中，
-        # 没有工具调用的普通节点会一直停留在存储层的旧快照，直到后续事件偶然覆盖。
-        self.state_persistence.persist(
-            run,
-            state,
-            projection_changed=(self._acg_projection_snapshot(run, state) != projection_before),
-        )
-
-    @staticmethod
-    def _steps_by_planning_stage(blueprint: RuntimeBlueprintSpec) -> dict[str, list[str]]:
-        stages: dict[str, list[str]] = {}
-        for node in blueprint.step_nodes():
-            stage = str(node.metadata.get("planningStage") or "execution")
-            stages.setdefault(stage, []).append(node.node_id)
-        return stages
-
-    def _project_completed_phase_capsules(
-        self,
-        *,
-        run: RuntimeRunRecord,
-        state: ACGExecutionState,
-        stage_steps: dict[str, list[str]] | None,
-    ) -> None:
-        """Persist one deterministic capsule when every step in a planning stage completed."""
-        if stage_steps is None:
-            if not isinstance(run.acg_blueprint, dict):
-                return
-            stage_steps = self._steps_by_planning_stage(RuntimeBlueprintSpec.model_validate(run.acg_blueprint))
-        completed = set(state.completed_step_ids)
-        capsule_refs = run.execution_state.setdefault("phaseCapsuleRefs", {})
-        if not isinstance(capsule_refs, dict):
-            raise ValueError("phaseCapsuleRefs must be an object")
-        task = self._load_mission(run.mission_id)
-        raw_constraints = task.input.get("constraints")
-        constraints = raw_constraints if isinstance(raw_constraints, list) else []
-        from contracts.mission_semantic import run_intent_basis
-        basis = run_intent_basis(run)
-        if basis is not None:
-            constraints = [c.text for c in basis.constraints]
-        raw_questions = task.input.get("openQuestions")
-        open_questions = raw_questions if isinstance(raw_questions, list) else []
-        service = MemoryService(store=self.memory_store)
-        for stage, step_ids in stage_steps.items():
-            if not completed.issuperset(step_ids):
-                continue
-            source_refs = [
-                state.memory_refs[step_id]
-                for step_id in step_ids
-                if state.memory_refs.get(step_id) not in {None, "memory:none"}
-            ]
-            if not source_refs:
-                continue
-            capsule = service.create_phase_capsule(
-                run_id=run.run_id,
-                phase_id=stage,
-                source_memory_refs=source_refs,
-                goal=basis.objective if basis is not None else task.title,
-                constraints=constraints,
-                open_questions=open_questions,
-            )
-            previous = capsule_refs.get(stage)
-            if previous is not None and previous != capsule.capsule_id:
-                raise ValueError(f"phase {stage} already points to a different capsule")
-            if previous == capsule.capsule_id:
-                continue
-            capsule_refs[stage] = capsule.capsule_id
-            self.trace_store.append(
-                run,
-                TraceEventType.DATA_PRODUCED,
-                observation="Phase capsule persisted",
-                payload={
-                    "kind": "phase_capsule",
-                    "phaseId": stage,
-                    "capsuleRef": capsule.capsule_id,
-                    "sourceMemoryRefs": list(capsule.source_memory_refs),
-                    "evidenceRefs": list(capsule.evidence_refs),
-                    "tokenCount": capsule.token_count,
-                },
-            )
-
-    @staticmethod
-    def _is_projected_commit(run: RuntimeRunRecord, commit_id: str) -> bool:
-        """通过既有步骤完成 Trace 判断提交是否已被投影，不额外保存正文状态。"""
-        return any(
-            event.event_type == TraceEventType.STEP_SUCCEEDED
-            and event.payload.get("commitId") == commit_id
-            for event in run.trace
-        )
-
-    @staticmethod
-    def _acg_projection_snapshot(run: RuntimeRunRecord, state: ACGExecutionState) -> str:
-        """返回用于判断 Run 是否真的发生可观察变化的稳定快照。
-
-        该快照只存在于当前投影调用，不写入执行状态或 checkpoint。Trace 事件 ID、
-        步骤状态和引用型 State 的变化都会触发版本推进；同一 commit 的重放如果没有
-        修复任何缺失投影，则不会无意义地改变 ``updatedAt``。
-        """
-        steps = [
-            {
-                "stepId": step.step_id,
-                "status": step.status.value,
-                "startedAt": step.started_at.isoformat() if step.started_at else None,
-                "completedAt": step.completed_at.isoformat() if step.completed_at else None,
-                "error": step.error,
-            }
-            for step in run.steps
-        ]
-        return json.dumps(
-            {
-                "state": state.model_dump(by_alias=True, mode="json"),
-                "completedStepIds": list(run.completed_step_ids),
-                "activeStepIds": list(run.active_step_ids),
-                "currentStepId": run.current_step_id,
-                "steps": steps,
-                "traceEventIds": [event.event_id for event in run.trace],
-            },
-            ensure_ascii=False,
-            sort_keys=True,
-            separators=(",", ":"),
-        )
+        self._event_projector.project(run, state, event, stage_steps=stage_steps)
 
     def _inject_fault(self, stage: str) -> None:
         """调用测试专用中断钩子；正常执行没有附加分支或持久化副作用。"""
@@ -2115,13 +1768,6 @@ class ACGExecutionService(CollaboratorAccess):
             ),
         )
 
-    def _transition_step(self, step, status: StepStatus) -> None:
-        step.status = self.state_machine.transition(step.status, status)
-        if status == StepStatus.RUNNING:
-            step.started_at = step.started_at or utc_now()
-        if status == StepStatus.COMPLETED:
-            step.completed_at = step.completed_at or utc_now()
-
     async def _finalize_cancelled_run(
         self,
         run: RuntimeRunRecord,
@@ -2145,7 +1791,7 @@ class ACGExecutionService(CollaboratorAccess):
         for step_id in waiting:
             step = run.get_step(step_id)
             if step.status in {StepStatus.PENDING, StepStatus.RETRYING}:
-                self._transition_step(step, StepStatus.CANCELLED)
+                self.state_machine.transition_step(step, StepStatus.CANCELLED)
                 step.error = "Cancelled while waiting for execution resources"
         run.active_step_ids = [step_id for step_id in run.active_step_ids if step_id not in waiting]
         run.execution_state["activeStepIds"] = list(run.active_step_ids)

@@ -334,7 +334,7 @@ class GraphActivationAuthority:
             activated.lifecycle_message = "Graph activated; awaiting verified execution handoff."
         activated.runtime_revision += 1
         activated.updated_at = utc_now()
-        projection = project_frozen_graph_steps(self.runtime, activated, blueprint)
+        projection = project_frozen_graph_steps(activated, blueprint)
         if not initial:
             # Existing unchanged nodes retain their exact frozen inputs and
             # execution history, including legacy compilation preferences.
