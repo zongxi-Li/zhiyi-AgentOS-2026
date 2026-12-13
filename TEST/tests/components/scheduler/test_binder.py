@@ -12,8 +12,8 @@ import threading
 import pytest
 
 from components.resource.application.resource_plane import ResourcePlane
-from components.resource.scheduler.binder import LeaseKeepAlive, ResourceBinder, placement_score
-from components.resource.scheduler.models import FATAL_SCHEDULING_REASONS
+from components.resource.allocation.binder import LeaseKeepAlive, ResourceBinder, placement_score
+from components.resource.allocation.models import FATAL_SCHEDULING_REASONS
 from contracts.agents import AgentDefinition, AgentRegistrationRef
 from contracts.resource import (
     ComputeCapacity,
@@ -574,7 +574,7 @@ def test_assessment_can_use_another_matching_instance_but_never_bypass_full_host
 
 
 def test_unavailable_agent_coordination_never_claims_readiness(monkeypatch):
-    from components.resource.scheduler.models import SchedulerUnavailable
+    from components.resource.allocation.models import SchedulerUnavailable
 
     plane = _plane()
     host = _register(plane, "runtime:shared")
@@ -608,7 +608,7 @@ def test_released_lease_identity_cannot_be_reused_for_a_new_attempt() -> None:
 
 
 def test_lease_id_replay_with_different_resource_identity_is_rejected() -> None:
-    from components.resource.scheduler.leases import InMemoryLeaseCoordinator
+    from components.resource.allocation.leases import InMemoryLeaseCoordinator
 
     coordinator = InMemoryLeaseCoordinator()
     from datetime import datetime, timezone
@@ -700,7 +700,7 @@ def test_zero_remote_snapshot_slots_do_not_override_free_redis_capacity():
 
 
 def test_unavailable_coordination_never_claims_readiness():
-    from components.resource.scheduler.models import SchedulerUnavailable
+    from components.resource.allocation.models import SchedulerUnavailable
     plane = _plane()
     _register(plane, "runtime:edge-exec-1")
     class Unavailable:
@@ -714,7 +714,7 @@ def test_unavailable_coordination_never_claims_readiness():
 def test_lease_ttl_expires_and_capacity_recovers() -> None:
     from datetime import datetime, timezone
 
-    from components.resource.scheduler.leases import InMemoryLeaseCoordinator
+    from components.resource.allocation.leases import InMemoryLeaseCoordinator
 
     plane = _plane()
     _register(plane, "runtime:edge-exec-1", capacity=1)
@@ -886,7 +886,7 @@ def test_blocked_renewal_keeps_loop_responsive_and_stop_joins_the_pair() -> None
 
 
 def test_partial_lease_renewal_retries_transient_outage_with_current_versions() -> None:
-    from components.resource.scheduler.models import SchedulerUnavailable
+    from components.resource.allocation.models import SchedulerUnavailable
 
     async def scenario() -> None:
         plane = _plane()

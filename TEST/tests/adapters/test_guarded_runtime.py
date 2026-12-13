@@ -492,8 +492,8 @@ def test_guarded_tool_maps_unknown_failure_without_argument_body() -> None:
 
 @pytest.mark.parametrize('failure', ['lease', 'scheduler'])
 def test_guarded_tool_preserves_host_recovery_failure_without_retrying(failure):
-    from components.resource.scheduler.leases import LeaseRenewalFailedError
-    from components.resource.scheduler.models import SchedulerUnavailable
+    from components.resource.allocation.leases import LeaseRenewalFailedError
+    from components.resource.allocation.models import SchedulerUnavailable
 
     exception, code = ((LeaseRenewalFailedError, 'EXECUTION_LEASE_LOST') if failure == 'lease'
                        else (SchedulerUnavailable, 'SCHEDULER_UNAVAILABLE'))

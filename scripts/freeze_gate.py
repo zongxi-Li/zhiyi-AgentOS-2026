@@ -85,11 +85,10 @@ SOURCE_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/components/resource/sqlite_support.py", ("tests/components/resource/test_store_contract.py", "tests/components/resource/test_health_store.py", "tests/components/resource/test_node_store.py")),
     ("src/components/resource/store.py", ("tests/components/resource/test_store_contract.py", "tests/components/resource/test_remote_observation.py", "tests/components/resource/test_resource_auth.py")),
     ("src/contracts/resource.py", ("tests/components/resource/test_edge_cloud_contracts.py", "tests/components/scheduler/test_binder.py")),
-    # The scheduler belongs to the resource plane. Keep the test selection
-    # aligned with the layered module location after removing the legacy shim.
-    ("src/components/resource/scheduler/binder.py", ("tests/components/scheduler/test_binder.py",)),
-    ("src/components/resource/scheduler/leases.py", ("tests/components/scheduler/test_redis_leases.py",)),
-    ("src/components/resource/scheduler/models.py", ("tests/components/scheduler/test_binder.py",)),
+    # Resource allocation consumes work selected by the graph scheduler.
+    ("src/components/resource/allocation/binder.py", ("tests/components/scheduler/test_binder.py",)),
+    ("src/components/resource/allocation/leases.py", ("tests/components/scheduler/test_redis_leases.py",)),
+    ("src/components/resource/allocation/models.py", ("tests/components/scheduler/test_binder.py",)),
     ("src/runtime/initial_execution.py", ("tests/components/planner/test_initial_execution_permit.py",
         "tests/architecture/test_capability_upgrade_gates.py")),
     ("src/runtime/graph_handoff.py", ("tests/components/planner/test_initial_execution_permit.py",

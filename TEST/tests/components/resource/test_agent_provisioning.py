@@ -9,7 +9,7 @@ from components.resource.runtime.embedded_runtime import (
     register_embedded_agents_runtime,
     refresh_embedded_agents_runtime,
 )
-from components.resource.scheduler.leases import InMemoryLeaseCoordinator
+from components.resource.allocation.leases import InMemoryLeaseCoordinator
 from adapters.agent import AgentOutput, AgentProfile, AgentRegistry, BaseAgent
 from components.resource.agents.pool import AgentPool
 from components.resource.agents.provisioning import AgentProvisioner

@@ -253,7 +253,7 @@ def test_unsatisfied_compiled_model_demand_never_falls_back_to_agent_profile():
 
 def test_provider_failover_settles_each_adapter_attempt_and_releases_capacity():
     from adapters.model.openai_runtime import ModelInvocationError
-    from components.resource.scheduler.leases import InMemoryLeaseCoordinator
+    from components.resource.allocation.leases import InMemoryLeaseCoordinator
     from contracts.resource import ModelQuotaPolicy
     from components.resource.model_quota import ModelCallQuota
 

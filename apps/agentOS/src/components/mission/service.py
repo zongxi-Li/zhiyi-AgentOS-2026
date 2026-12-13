@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from components.auditor.governance.trace import TraceStore
 from .store import WorkflowRegistry
-from .scheduler import ProgressCalculator, WorkflowProgress
+from .progress import ProgressCalculator, WorkflowProgress
 from .state_machine import StateMachine
 from contracts.workflow import (
     RuntimeMissionRecord,

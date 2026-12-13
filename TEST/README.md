@@ -22,7 +22,7 @@ python -m pytest --rootdir=. -c apps/agentOS/pytest.ini TEST/tests/components/sc
 ## 易混淆的测试位置
 
 - 工程语义分布在 [runtime](tests/runtime/test_mission_semantic_convergence.py) 和 [support](tests/support/test_mission_semantic_store.py)。
-- 资源绑定用例在 [scheduler](tests/components/scheduler/test_binder.py)，实现位于资源器的 [binder](../apps/agentOS/src/components/resource/scheduler/binder.py)。
+- 资源绑定用例在 [scheduler](tests/components/scheduler/test_binder.py)，实现位于资源器的 [binder](../apps/agentOS/src/components/resource/allocation/binder.py)。
 - [内容清单测试](tests/components/content/test_manifest_store.py) 对应 `environment/content`。Hands 和 compact 还有各自的 Node 测试。
 
 区分模拟、真实服务集成和端到端验收。运行带外部依赖的用例时用 `-rs` 查看跳过原因，保留所用配置与测试范围。

@@ -3,11 +3,11 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from contracts.resource import ModelQuotaPolicy
-from components.resource.scheduler.leases import InMemoryLeaseCoordinator, RedisLeaseCoordinator
-from components.resource.scheduler.model_quota import (
+from components.resource.allocation.leases import InMemoryLeaseCoordinator, RedisLeaseCoordinator
+from components.resource.allocation.model_quota import (
     InMemoryModelQuotaCoordinator, RedisModelQuotaCoordinator, make_model_quota_coordinator,
 )
-from components.resource.scheduler.models import SchedulerUnavailable
+from components.resource.allocation.models import SchedulerUnavailable
 
 
 NOW = datetime(2026, 11, 15, tzinfo=timezone.utc)

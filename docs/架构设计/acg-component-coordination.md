@@ -33,7 +33,7 @@ flowchart TD
 | ResourcePlane | 资源、健康、配置和容量事实 | `components/resource/application/resource_plane.py` |
 | AgentRegistry / AgentProvisioner | 定义版本、实例注册、受信模板组装、替换与回收 | `service/agents/registry.py`、`provisioning.py` |
 | AgentPool | 联合注册、能力、宿主、健康和容量，向调度器提供当前实例视图 | `service/agents/pool.py` |
-| ResourceBinder / LeaseCoordinator | 合法候选、适配评分、Agent 与宿主的容量预留、等待与释放 | `components/resource/scheduler/` |
+| ResourceBinder / LeaseCoordinator | 合法候选、适配评分、Agent 与宿主的容量预留、等待与释放 | `components/resource/allocation/` |
 | NodeRunner / Agent | 按 Step 合同执行；Agent 可在授权范围内 ReAct，不能自行声明全局任务成功 | `components/executor/node_runner.py`、`adapters/agent_tools.py` |
 | Communication / Memory | 前者按图依赖交付产物和来源；后者提供受控召回。同次执行冻结已投递记忆，避免恢复时上下文变化 | `components/communicator/`、`components/memory/`、`executor/memory_input.py` |
 | Audit / Workspace Review | 执行与输出审计、当前产物的业务验收；把问题和证据反馈规划 | `components/auditor/`、`runtime/workspace_review_execution.py` |

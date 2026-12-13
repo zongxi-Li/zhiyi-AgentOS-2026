@@ -14,7 +14,7 @@ from typing import Callable, Iterable
 
 from components.resource.catalog.contracts import InstallationJob, InstallationStatus
 from components.resource.catalog.ports import InstallationJobStore
-from components.resource.scheduler.leases import LeaseCoordinator
+from components.resource.allocation.leases import LeaseCoordinator
 from contracts.agents import AgentDefinition, AgentRegistrationRef
 
 from contracts.agent_runtime import AgentNotFound, BaseAgent

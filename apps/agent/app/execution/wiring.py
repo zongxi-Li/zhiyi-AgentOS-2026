@@ -42,9 +42,9 @@ from components.resource.domain.runtime_health import ResourceHealthMonitor
 from components.resource.infrastructure.health_store import SQLiteResourceHealthStore
 from components.resource.infrastructure.node_store import SQLiteNodeStore
 from components.resource.infrastructure.runtime_store import SQLiteResourceStore
-from components.resource.scheduler.binder import ResourceBinder
+from components.resource.allocation.binder import ResourceBinder
 from components.recovery.checkpoint import ACGCheckpointStore
-from components.resource.scheduler.leases import RedisLeaseCoordinator
+from components.resource.allocation.leases import RedisLeaseCoordinator
 from components.resource.catalog.application.service import MarketplaceService
 from components.resource.catalog.builtins.catalog import ensure_builtin_catalog
 from components.resource.infrastructure.audit_store import SQLiteResourceAuditStore

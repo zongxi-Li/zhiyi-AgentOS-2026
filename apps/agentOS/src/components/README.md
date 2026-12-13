@@ -11,7 +11,7 @@
 | 工程目标如何变成某一次 Run 的输入 | [工程管理器 mission](mission/README.md) | [工程语义](mission/semantic_service.py) |
 | 任务分解正确但图连接不对 | [规划器 planner](planner/README.md) | [语义保持](planner/acg_semantic_validator.py) |
 | 前驱已完成，为何还没有就绪 | [调度器 scheduler](scheduler/README.md) | [依赖与汇合组](scheduler/service.py) |
-| 已就绪，为何还拿不到运行资源 | [资源器 resource](resource/README.md) | [绑定与容量租约](resource/scheduler/binder.py) |
+| 已就绪，为何还拿不到运行资源 | [资源器 resource](resource/README.md) | [绑定与容量租约](resource/allocation/binder.py) |
 | 哪个步骤提交了当前结果 | [执行器 executor](executor/README.md) | [节点执行](executor/node_runner.py) |
 | 上游提供的字段为何没有进入下游上下文 | [通信器 communicator](communicator/README.md) | [受控装配](communicator/broker.py) |
 | 跨步骤召回了什么信息 | [记忆器 memory](memory/README.md) | [读写服务](memory/service.py) |

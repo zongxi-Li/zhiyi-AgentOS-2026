@@ -12,7 +12,7 @@ from time import monotonic
 from uuid import uuid4
 
 from adapters.model.protocols import StructuredGenerationError
-from components.resource.scheduler.model_quota import make_model_quota_coordinator
+from components.resource.allocation.model_quota import make_model_quota_coordinator
 from contracts.resource import ModelQuotaPolicy
 
 

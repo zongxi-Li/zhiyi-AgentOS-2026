@@ -8,7 +8,7 @@
 
 1. [MissionManager](service.py) 创建工程，通过 [WorkflowRegistry](store.py) 查找并绑定工作流定义。运行记录的持久化接口另见 [WorkflowStore](../../support/stores/workflow_store.py)。
 2. [MissionSemanticService](semantic_service.py) 管理语义提交、权限和修订决定。[解析器](semantic_resolver.py) 解析并冻结输入，[planner_input](planner_input.py) 生成规划输入。
-3. [StateMachine](state_machine.py) 判断状态转移。[进度计算](scheduler.py) 根据步骤汇总进度。图上的就绪选择归[调度器](../scheduler/README.md)。
+3. [StateMachine](state_machine.py) 判断状态转移。[进度计算](progress.py) 根据步骤汇总进度。图上的就绪选择归[调度器](../scheduler/README.md)。
 4. [身份生命周期](identity_lifecycle.py) 关联 Mission、Task、Blueprint、Run 和 Attempt。跨版本修订的决定与回执见 [mission_revision](mission_revision.py)。
 
 ## 排查与扩展

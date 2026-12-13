@@ -15,8 +15,8 @@ from app.tools.permissions import (
 )
 from app.tools.task_approval import ApprovalPolicyChanged, TaskApprovalCoordinator
 from components.executor.value_store import SQLiteExecutionValueStore
-from components.resource.scheduler.binder import ResourceBinder
-from components.resource.scheduler.leases import InMemoryLeaseCoordinator
+from components.resource.allocation.binder import ResourceBinder
+from components.resource.allocation.leases import InMemoryLeaseCoordinator
 from contracts.local_runtime import (LocalRuntimeAuthorizationRef, LocalRuntimeExecutionLimits,
     LocalRuntimeExecutionRequest, LocalRuntimeExecutionResult)
 from contracts.workflow import RuntimeMissionRecord, RuntimeRunRecord, WorkflowStatus

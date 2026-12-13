@@ -17,7 +17,7 @@ from uuid import uuid4
 from support.async_tasks import await_settled
 from support.work_timeouts import suspended_work_wait
 from components.resource.application.resource_plane import ResourcePlane
-from components.resource.scheduler.placement_policy import placement_preference
+from components.resource.allocation.placement_policy import placement_preference
 from contracts.resource import (
     NodeProfile,
     ExecutionBinding,

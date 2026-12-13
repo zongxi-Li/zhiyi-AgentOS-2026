@@ -47,11 +47,11 @@ from contracts.workflow import (
     WorkflowStatus,
     utc_now,
 )
-from components.resource.scheduler.models import (
+from components.resource.allocation.models import (
     FATAL_SCHEDULING_REASONS,
     SchedulerNoEligibleResource,
 )
-from components.resource.scheduler.leases import LeaseRenewalFailedError
+from components.resource.allocation.leases import LeaseRenewalFailedError
 from components.recovery.checkpoint import ExecutionInterrupt, ExecutionResumeCommand
 from adapters.agent.invocation import AgentInvocationAdapter
 from adapters.agent.resource_execution import (
@@ -765,7 +765,7 @@ class ACGExecutionService(CollaboratorAccess):
             if decision.status != "allocated":
                 raise RuntimeError(f"scheduler returned unsettled allocation for step {step_id}")
             assert decision.binding is not None and decision.lease is not None
-            from components.resource.scheduler.binder import LeaseKeepAlive
+            from components.resource.allocation.binder import LeaseKeepAlive
 
             keep_alive = LeaseKeepAlive(
                 self.resource_binder.coordinator, decision.lease,

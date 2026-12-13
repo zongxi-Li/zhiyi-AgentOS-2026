@@ -13,7 +13,7 @@ from components.resource.domain.runtime_health import ResourceHealthMonitor
 from components.resource.infrastructure.health_store import SQLiteResourceHealthStore
 from components.resource.infrastructure.runtime_store import SQLiteResourceStore, VersionConflict
 from components.resource.runtime.embedded_runtime import EMBEDDED_AGENTS_RUNTIME_ID, register_embedded_agents_runtime, refresh_embedded_agents_runtime
-from components.resource.scheduler.binder import ResourceBinder
+from components.resource.allocation.binder import ResourceBinder
 from contracts.resource import ExecutionRequirement, Placement, RuntimeKind, RuntimeProfile, RuntimeSnapshot
 from adapters.agent import AgentNotFound, AgentOutput, AgentProfile, AgentRegistry, BaseAgent
 from components.resource.agents.pool import AgentPool
@@ -131,7 +131,7 @@ def test_agent_and_host_capacity_are_both_reserved_and_partial_allocation_is_com
 
 def test_free_replica_cannot_bypass_host_capacity_and_renewal_keeps_binding_identity(pool):
     from datetime import datetime, timedelta, timezone
-    from components.resource.scheduler.leases import LeaseRenewalFailedError
+    from components.resource.allocation.leases import LeaseRenewalFailedError
 
     plane = pool.resource_plane
     first_ref = pool.instances()[0].ref

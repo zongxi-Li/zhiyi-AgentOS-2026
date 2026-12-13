@@ -8,7 +8,7 @@
 
 1. [ACGExecutionGraph.ready_steps](../executor/graph.py) 从执行状态整理候选步骤。[蓝图辅助入口](blueprint.py) 复用同一套选择规则。
 2. [dependency_status 与 select_ready_steps](service.py) 排除非步骤、已完成、活动中和跳过的节点，再判断依赖。`limit=0` 返回空元组，负数触发 `ValueError`。
-3. [运行时执行服务](../../runtime/orchestration/execution/acg_execution.py) 为就绪步骤调用 [ResourceBinder.wait_ready](../resource/scheduler/binder.py)。候选评分、容量和租约在资源器里处理。
+3. [运行时执行服务](../../runtime/orchestration/execution/acg_execution.py) 为就绪步骤调用 [ResourceBinder.wait_ready](../resource/allocation/binder.py)。候选评分、容量和租约在资源器里处理。
 
 ## 从就绪到执行
 
@@ -40,7 +40,7 @@ flowchart TB
 
 以分支 A、B 汇合到 C 为例。若 A 已完成、B 跳过，且两者属于 C 的同一个声明汇合组，C 可进入就绪集。若整组跳过，C 也跳过。若 B 是普通必需前驱，跳过 B 同样会让 C 跳过。
 
-排查节点等待时先看依赖与活动集合。节点已就绪却未启动，再查资源拒绝原因和租约。区别于 [Mission 进度计算](../mission/scheduler.py)，此处没有数据库写入。
+排查节点等待时先看依赖与活动集合。节点已就绪却未启动，再查资源拒绝原因和租约。区别于 [Mission 进度计算](../mission/progress.py)，此处没有数据库写入。
 
 ## 验证
 

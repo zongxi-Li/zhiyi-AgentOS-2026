@@ -19,8 +19,8 @@ from components.mission.store import WorkflowRegistry
 from components.memory.store import MemoryStore
 from components.resource.runtime.embedded_runtime import EMBEDDED_AGENTS_RUNTIME_ID
 from components.resource.application.resource_plane import ResourcePlane
-from components.resource.scheduler.binder import ResourceBinder
-from components.resource.scheduler.models import (
+from components.resource.allocation.binder import ResourceBinder
+from components.resource.allocation.models import (
     SchedulerNoEligibleResource,
 )
 from adapters.agent.resource_execution import ResourceExecutionError

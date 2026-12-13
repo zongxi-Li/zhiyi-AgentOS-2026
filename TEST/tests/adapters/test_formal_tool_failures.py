@@ -4,7 +4,7 @@ import pytest
 from adapters.tool.guarded import ToolInvocationError
 from adapters.tool.hands_http import HandsOutcomeUnknown
 from components.recovery import failure_event_from_exception
-from components.resource.scheduler.models import SchedulerUnavailable
+from components.resource.allocation.models import SchedulerUnavailable
 from contracts.tools import HostToolExecutionError
 from TEST.tests.adapters.test_unified_tools import stack, node, context_for, GeneralAgent
 

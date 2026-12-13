@@ -13,8 +13,8 @@ from components.resource.infrastructure.runtime_store import SQLiteResourceStore
 from components.resource.infrastructure.health_store import SQLiteResourceHealthStore
 from components.resource.infrastructure.node_store import SQLiteNodeStore
 from components.recovery.checkpoint import ACGCheckpointStore
-from components.resource.scheduler.binder import ResourceBinder
-from components.resource.scheduler.leases import RedisLeaseCoordinator
+from components.resource.allocation.binder import ResourceBinder
+from components.resource.allocation.leases import RedisLeaseCoordinator
 from adapters.model.guarded import GuardedModelRuntime
 from adapters.model.compatibility import ModelCompatibilityRegistry
 from runtime import ExecutionRuntime

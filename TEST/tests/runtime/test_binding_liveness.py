@@ -10,7 +10,7 @@ from components.resource.domain.runtime_health import ResourceHealthMonitor
 from components.resource.infrastructure.health_store import SQLiteResourceHealthStore
 from components.resource.infrastructure.runtime_store import SQLiteResourceStore
 from components.resource.runtime.embedded_runtime import EMBEDDED_AGENTS_RUNTIME_ID, refresh_embedded_agents_runtime
-from components.resource.scheduler.binder import ResourceBinder
+from components.resource.allocation.binder import ResourceBinder
 from contracts.resource import ExecutionRequirement, Placement, ResourceEndpoint, RuntimeKind, RuntimeProfile
 from runtime.orchestration.execution.binding import RuntimeBindingService, assess_run_requirement
 from adapters.agent import AgentProfile, AgentRegistry, BaseAgent

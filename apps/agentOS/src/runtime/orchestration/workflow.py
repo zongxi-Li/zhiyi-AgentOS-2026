@@ -58,7 +58,7 @@ from components.planner.acg_semantic_validator import (
 )
 from components.planner.task_decomposer import planning_validation_failures, safe_validation_failures
 from components.resource.application.resource_plane import ResourcePlane
-from components.resource.scheduler.binder import ResourceBinder
+from components.resource.allocation.binder import ResourceBinder
 from components.recovery.checkpoint import (
     ACGCheckpointStore,
     ExecutionResumeCommand,

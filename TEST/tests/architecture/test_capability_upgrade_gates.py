@@ -171,12 +171,10 @@ def test_workflow_runtime_and_acg_graph_remain_the_only_execution_truth() -> Non
     assert _defined_classes(SRC).isdisjoint(forbidden)
 
 
-def test_scheduler_has_no_dag_readiness_dependency() -> None:
-    """Scheduler may consume READY work but must not import or construct the DAG."""
-    _assert_scheduler_boundary(SRC / "components" / "resource" / "scheduler")
-    legacy_root = SRC / "components" / "scheduler"
-    if list(_python_sources(legacy_root)):
-        _assert_scheduler_boundary(legacy_root)
+def test_resource_allocation_has_no_dag_readiness_dependency() -> None:
+    """The resource allocator and ready-step selector cannot depend on Executor DAGs."""
+    _assert_scheduler_boundary(SRC / "components" / "resource" / "allocation")
+    _assert_scheduler_boundary(SRC / "components" / "scheduler")
 
 
 def test_resource_plane_is_the_only_resource_state_authority() -> None:

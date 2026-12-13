@@ -8,7 +8,7 @@
 
 1. 从 [PlanningEngine.plan](service.py) 看输入选择与 `PlanResult`，再读 [SemanticPlanner](semantic_planner.py) 的能力和模板路径。任务分解见 [TaskDecomposer](task_decomposer.py)。
 2. [lowering_input](lowering_input.py) 整理计划输入，[ACGLowerer.lower](acg_lowerer.py) 构造蓝图。[结构校验](acg_validation.py) 和 [语义校验](acg_semantic_validator.py) 分别检查结构与计划语义。
-3. [ACGPackageCompiler.compile_package](package_compiler.py) 编译绑定规格、通信、记忆和证据要求。[执行器编译入口](../executor/compiler.py) 负责构建执行图。运行时资源租约归 [ResourceBinder](../resource/scheduler/binder.py)。
+3. [ACGPackageCompiler.compile_package](package_compiler.py) 编译绑定规格、通信、记忆和证据要求。[执行器编译入口](../executor/compiler.py) 负责构建执行图。运行时资源租约归 [ResourceBinder](../resource/allocation/binder.py)。
 4. 修订沿 [语义补丁](semantic_patch.py)、[规划提交](planning_commit.py) 和 [运行时图版本协调](../../runtime/orchestration/graph/graph_revision.py) 排查。提案、版本提交与实际切换运行图是不同操作。
 
 ## 排查与扩展

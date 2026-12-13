@@ -28,7 +28,7 @@
 | 2 | TaskPlan、Blueprint | [任务分解](../../apps/agentOS/src/components/planner/task_decomposer.py) 与 [蓝图构造](../../apps/agentOS/src/components/planner/acg_lowerer.py)。核对步骤、依赖和能力要求 |
 | 3 | CompiledACGPackage | [ACGGraphCompiler.compile](../../apps/agentOS/src/components/executor/compiler.py) 对照蓝图 ID、版本和摘要，再由 `build_execution_graph` 检查包校验和 |
 | 4 | ExecutionGraph、就绪集 | [ACGExecutionGraph.ready_steps](../../apps/agentOS/src/components/executor/graph.py) 调用 [select_ready_steps](../../apps/agentOS/src/components/scheduler/service.py)，根据前驱、活动集合和条件汇合选出步骤 |
-| 5 | 资源绑定和执行尝试 | [运行时执行服务](../../apps/agentOS/src/runtime/orchestration/execution/acg_execution.py) 调用 [ResourceBinder.wait_ready](../../apps/agentOS/src/components/resource/scheduler/binder.py)，管理租约和调用边界 |
+| 5 | 资源绑定和执行尝试 | [运行时执行服务](../../apps/agentOS/src/runtime/orchestration/execution/acg_execution.py) 调用 [ResourceBinder.wait_ready](../../apps/agentOS/src/components/resource/allocation/binder.py)，管理租约和调用边界 |
 | 6 | 节点输入、证据与输出 | 从 [ACGNodeRunner](../../apps/agentOS/src/components/executor/node_runner.py) 查上下文、审计和结果引用，沿 [值存储](../../apps/agentOS/src/components/executor/value_store.py) 核对所属 Run |
 | 7 | 展示与恢复 | [工作台投影](../../apps/agentOS/src/runtime/projections/workspace.py) 用于显示。[检查点](../../apps/agentOS/src/components/recovery/checkpoint.py) 与 [运行时恢复](../../apps/agentOS/src/runtime/orchestration/execution/runtime_recovery.py) 处理恢复 |
 
@@ -37,7 +37,7 @@
 | 参考位置 | 当前代码的对应关系 |
 | --- | --- |
 | §4.1、§8.11 中的 WorkflowRuntime | 公开类型是 [ExecutionRuntime](../../apps/agentOS/src/runtime/workflow_runtime.py)，方法主体在 `RuntimeApplication`，后台任务由 [RunExecutionCoordinator](../../apps/agent/app/execution/coordinator.py) 持有 |
-| §7.3.2、§8.3 的 SchedulerService.schedule_ready | 就绪选择和资源准入已分开。图上已就绪的步骤仍可能等待容量。另有 [mission/scheduler.py](../../apps/agentOS/src/components/mission/scheduler.py) 只汇总进度 |
+| §7.3.2、§8.3 的 SchedulerService.schedule_ready | 就绪选择和资源准入已分开。图上已就绪的步骤仍可能等待容量。另有 [mission/progress.py](../../apps/agentOS/src/components/mission/progress.py) 只汇总进度 |
 | §4.2 的设计态和运行态 | 排查修订时还要区分物化、激活、交接、许可与派发。见[运行编排](../../apps/agentOS/src/runtime/orchestration/README.md)与[派发测试](../../TEST/tests/runtime/test_dispatch_admission.py) |
 | §8.10 的联邦隐私协同 | [模型分区接入](../../apps/agentOS/src/components/safe/integration/model_partition.py) 可验证分区计划，执行接口仍报告不可用。独立 Safe 实验与产品主链分别验证 |
 | §8.12 的存储一致性 | [平台消息](../../apps/backend/src/db.ts)、[V2 实体仓储](../../apps/agentOS/src/storage/README.md)、[工作流记录](../../apps/agentOS/src/support/README.md) 和部件专属存储分别维护。按对象选择查询入口 |

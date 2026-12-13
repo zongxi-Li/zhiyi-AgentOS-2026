@@ -86,7 +86,7 @@ def test_registered_model_runtime_closes_provider_iterator_on_consumer_cancel() 
 def test_stream_quota_settles_usage_and_releases_capacity_before_next_call() -> None:
     from datetime import timedelta
 
-    from components.resource.scheduler.leases import InMemoryLeaseCoordinator
+    from components.resource.allocation.leases import InMemoryLeaseCoordinator
     from contracts.resource import ModelQuotaPolicy
     from components.resource.model_quota import ModelCallQuota
 

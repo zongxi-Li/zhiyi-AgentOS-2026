@@ -126,7 +126,7 @@ tools → 公开 ACG 合同 / planner 的只读导出门面
 主链路为：`mission` 建立工程与顶层任务 → `planner` 生成 ACG → `auditor` 检查候选图与授权条件 → `scheduler` 选出就绪步骤 → `resource` 按资源快照与容量进行绑定 → `executor` 推进节点 → 结果提交并形成审计证据。`runtime` 组织这条链路；遇到人工审核、等待资源或失败时，分别协调审核、等待和 `recovery` 用例。
 
 - **planner / scheduler / executor**：planner 决定“任务如何分解、图如何连接”；scheduler 决定“当前哪些节点可以执行”；executor 决定“按已批准图如何推进并提交结果”。“当前最大可执行子图”以依赖满足、资源容量、权限、预算和并发限制为约束，目标是扩大当前可行执行集合，不宣称已实现全局最优求解。
-- **scheduler / resource**：scheduler 已统一依赖满足判定和就绪节点选择，由 executor 委派调用；resource 维护资源事实，通过 `resource/scheduler/` 提供资源评分、绑定与容量租约。当前就绪集与资源准入分阶段执行，尚无统一求解容量、权限、预算约束的最大子图优化器。
+- **scheduler / resource**：scheduler 已统一依赖满足判定和就绪节点选择，由 executor 委派调用；resource 维护资源事实，通过 `resource/allocation/` 提供资源评分、绑定与容量租约。当前就绪集与资源准入分阶段执行，尚无统一求解容量、权限、预算约束的最大子图优化器。
 - **mission / environment / projections**：mission 管理工程、会话关联与顶层任务；environment 管理真实文件工作区、内容引用与沙盒；runtime 的 workspace 投影只聚合展示信息，不成为第二个工程或文件工作区管理器。
 - **memory / attachments / storage**：memory 决定哪些信息成为记忆、如何检索与更新；attachments 提供原始材料、文本/结构抽取和存储数据服务，抽取结果由 memory 决定是否写入记忆；storage 实现共享实体仓储。材料读写不等于记忆读写，不绕过 memory 的权限与语义规则。
 - **executor / environment**：executor 推进图节点并验证执行收据；environment 的 Hands 执行受限文件/Shell 操作，compact 压缩上下文。二者各自保留独立的 TypeScript 构建、依赖与测试，通过明确协议接入 Python，不另建任务调度器。

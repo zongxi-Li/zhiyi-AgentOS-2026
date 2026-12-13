@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from components.executor.graph import ACGSuperstepError
-from components.resource.scheduler.leases import LeaseRenewalFailedError
+from components.resource.allocation.leases import LeaseRenewalFailedError
 from TEST.tests.runtime.test_model_binding_capacity import _prepare, _runtime
 
 
@@ -55,7 +55,7 @@ def test_lost_lease_stops_parallel_execution_before_failed_attempt_cleanup(monke
             async def stop(self):
                 pass
 
-        monkeypatch.setattr("components.resource.scheduler.binder.LeaseKeepAlive", KeepAlive)
+        monkeypatch.setattr("components.resource.allocation.binder.LeaseKeepAlive", KeepAlive)
         for key in started:
             runtime.agent_registry.resolve_by_id(key).run = execute
         run = _prepare(runtime)
@@ -118,7 +118,7 @@ def test_sibling_failure_preserves_result_committed_before_wrapper_cleanup(monke
                     cleaning.set()
                     await release.wait()
 
-        monkeypatch.setattr("components.resource.scheduler.binder.LeaseKeepAlive", KeepAlive)
+        monkeypatch.setattr("components.resource.allocation.binder.LeaseKeepAlive", KeepAlive)
         for key in ("first", "second"):
             runtime.agent_registry.resolve_by_id(key).run = execute
         run = _prepare(runtime)

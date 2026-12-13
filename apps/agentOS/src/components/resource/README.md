@@ -2,9 +2,9 @@
 
 [部件索引](../README.md) · [内核分层](../../README.md)
 
-从 [ResourceBinder.wait_ready](scheduler/binder.py) 追踪候选筛选、租约和绑定释放。只需检查步骤依赖时看[图调度器](../scheduler/README.md)。验证见 [绑定测试](../../../../../TEST/tests/components/scheduler/test_binder.py)。
+从 [ResourceBinder.wait_ready](allocation/binder.py) 追踪候选筛选、租约和绑定释放。只需检查步骤依赖时看[图调度器](../scheduler/README.md)。验证见 [绑定测试](../../../../../TEST/tests/components/scheduler/test_binder.py)。
 
-资源器把执行需求转换为一个可审计、已确认容量的资源绑定。它维护 Node、Runtime、模型端点、健康、凭据与观测事实；本部件的 `scheduler/` 负责资源资格判断、端边云放置、租约申请和绑定冻结；实际执行由 Runtime 与 adapter 完成。
+资源器把执行需求转换为一个可审计、已确认容量的资源绑定。它维护 Node、Runtime、模型端点、健康、凭据与观测事实；本部件的 `allocation/` 负责资源资格判断、端边云放置、租约申请和绑定冻结；实际执行由 Runtime 与 adapter 完成。
 
 ## 目录结构
 
@@ -49,7 +49,7 @@ components/resource/
 │   ├── __init__.py
 │   ├── embedded_runtime.py             # 进程内 Agent 能力投影
 │   └── local_runtime.py                 # 本机 Runtime 注册与健康投影
-└── scheduler/
+└── allocation/
     ├── __init__.py
     ├── binder.py                        # 候选评估、租约确认、绑定冻结
     ├── leases.py                        # 租约协调器与容量视图
@@ -74,12 +74,12 @@ components/resource/
 | `ports` | 应用层需要的存储和密钥能力接口 | `*_store.py`、`secret_box.py` | 内存/SQLite/Fernet 实现 |
 | `infrastructure` | 端口实现、SQLite 访问、加密、请求身份验证 | `*_store.py`、`sqlite/`、`crypto/`、`signing/` | 资源优先级裁决、工作流状态推进 |
 | `runtime` | 把本机或进程内可执行对象登记/投影为 Runtime 资源 | `local_runtime.py`、`embedded_runtime.py` | 为某次任务最终选定资源 |
-| `scheduler` | 资格检查、候选评分、容量租约、执行绑定和续租 | `binder.py`、`leases.py`、`placement_policy.py` | 持久化资源事实、实际执行任务 |
+| `allocation` | 资格检查、候选评分、容量租约、执行绑定和续租 | `binder.py`、`leases.py`、`placement_policy.py` | 持久化资源事实、实际执行任务 |
 
 依赖原则：
 
 ```text
-runtime / scheduler / adapters -> application -> ports
+runtime / allocation / adapters -> application -> ports
                                       |             ^
                                       v             |
                                     domain <- infrastructure
@@ -100,7 +100,7 @@ runtime / scheduler / adapters -> application -> ports
 
 `assess()` 同时检查宿主和匹配 Agent 实例的租约容量，提供当前是否可分配的事实；无关 Agent 的空位不能充当目标能力的容量。就绪检查不预留资源，实际分配仍由 `bind_ready()` 的原子租约申请确认。
 
-默认 placement 软偏好定义于 `scheduler/placement_policy.py`：Device `1.0`、Edge `0.5`、Cloud `0.0`，评分权重 `0.15`。因此默认是“端优先、边缘次选、云端兜底”，但这不是硬路由：硬约束只剩 Cloud 时仍可选 Cloud；端资源无租约容量时可继续尝试 Edge/Cloud。
+默认 placement 软偏好定义于 `allocation/placement_policy.py`：Device `1.0`、Edge `0.5`、Cloud `0.0`，评分权重 `0.15`。因此默认是“端优先、边缘次选、云端兜底”，但这不是硬路由：硬约束只剩 Cloud 时仍可选 Cloud；端资源无租约容量时可继续尝试 Edge/Cloud。
 
 资源接入时，`placement` 描述物理/信任位置，`provider`、`sourceType` 和 `adapter` 描述厂家、来源与协议适配器；三者正交。厂家扩展参数放在 `metadata`，不得把厂商字符串直接解释成能力、信任或准入许可。远程 Node 可登记为 Device、Edge 或 Cloud，但远程 Device 不得自称 `host_trusted`；是否属于远程执行由 Runtime endpoint 决定，不能由 Device placement 绕过远程执行策略。当前远程 Agent 步骤执行 adapter 仅实现 HTTP(S) `agentos_http`，模型推理 adapter 实现了签名 OpenAI Compatible `agentos_model_http`（固定调用 `/v1/chat/completions`）；gRPC、MCP、Kubernetes 等来源可以登记为元数据，但要实际调度执行仍需对应协议 adapter，未知协议不可被当成已可调用资源。
 
@@ -234,7 +234,7 @@ ACG 可以通过现有 `agentos_http` 执行适配器调用这些具体能力，
 
 ## 维护约束
 
-- 新业务流程放在 `application/`，纯业务计算放在 `domain/`，并发分配流程放在 `scheduler/`。
+- 新业务流程放在 `application/`，纯业务计算放在 `domain/`，并发分配流程放在 `allocation/`。
 - 新存储后端放入 `infrastructure/` 并实现既有 port，不让上层导入后端实现类作为接口。
 - 对外数据形状改动在权威 `contracts/` 中完成，并检查 adapters、runtime 和调度的调用方。
 - 测试按层导入权威模块路径，避免重新引入已删除的旧顶层别名。

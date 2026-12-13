@@ -25,7 +25,7 @@ from components.environment.content import ContentManifestStore
 from components.executor import ExecutionValueStore
 from components.recovery.checkpoint import ACGCheckpointStore
 from components.resource.application.resource_plane import ResourcePlane
-from components.resource.scheduler.binder import ResourceBinder
+from components.resource.allocation.binder import ResourceBinder
 from contracts.acg_lifecycle import AcgIdentityLifecyclePort
 from adapters.agent import AgentRegistry
 from support.capabilities import CapabilityCatalog

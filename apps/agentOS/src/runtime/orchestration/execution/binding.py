@@ -13,7 +13,7 @@ from typing import Any
 
 from components.resource.runtime.embedded_runtime import refresh_embedded_agents_runtime, EMBEDDED_AGENTS_RUNTIME_ID
 from components.resource.application.resource_plane import ResourcePlane
-from components.resource.scheduler.models import RequirementReadiness
+from components.resource.allocation.models import RequirementReadiness
 from contracts.authority import RuntimeResourceId
 from contracts.compiled_acg import BindingManifest
 from contracts.resource import ExecutionRequirement, NodeHealthStatus, RuntimeKind, RuntimeProfile

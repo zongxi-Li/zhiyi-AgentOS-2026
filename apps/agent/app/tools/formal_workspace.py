@@ -11,8 +11,8 @@ from uuid import uuid4
 from adapters.tool.audited_runtime import AuditedToolRuntime, ToolAuthorizationError
 from adapters.tool.hands_http import HandsExecutionCancelled, HandsOutcomeUnknown
 from support.async_tasks import await_settled
-from components.resource.scheduler.binder import LeaseKeepAlive
-from components.resource.scheduler.models import CandidateDecision, FilterReason, ReadyNodeSchedulingResult
+from components.resource.allocation.binder import LeaseKeepAlive
+from components.resource.allocation.models import CandidateDecision, FilterReason, ReadyNodeSchedulingResult
 from components.executor.value_store import SQLiteExecutionValueStore
 from contracts import stable_checksum
 from contracts.execution import NodeExecutionRecord

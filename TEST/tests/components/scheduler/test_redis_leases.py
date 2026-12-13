@@ -4,12 +4,12 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from components.resource.scheduler.leases import (
+from components.resource.allocation.leases import (
     InMemoryLeaseCoordinator,
     LeaseRenewalFailedError,
     RedisLeaseCoordinator,
 )
-from components.resource.scheduler.models import SchedulerUnavailable
+from components.resource.allocation.models import SchedulerUnavailable
 
 
 class _RedisStub:

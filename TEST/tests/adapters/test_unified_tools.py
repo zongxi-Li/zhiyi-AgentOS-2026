@@ -39,7 +39,7 @@ from components.resource.contracts.resource_signing import build_resource_signat
 from components.resource.runtime.local_runtime import (
     LocalRuntimeHealthProjector, LocalRuntimeResourceConfig, ensure_local_runtime_resource,
 )
-from components.resource.scheduler.binder import ResourceBinder
+from components.resource.allocation.binder import ResourceBinder
 from contracts.capability import CapabilityKind, CapabilityManifest
 from contracts.local_runtime import LocalRuntimeAuthorizationRef
 from contracts.tools import hands_tools
@@ -866,8 +866,8 @@ async def test_unknown_tool_name_returns_error_without_invocation(stack):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('failure', ['lease', 'scheduler', 'health', 'authorization'])
 async def test_formal_infrastructure_failure_returns_to_host_without_another_model_turn(stack, monkeypatch, failure):
-    from components.resource.scheduler.leases import LeaseRenewalFailedError
-    from components.resource.scheduler.models import SchedulerUnavailable
+    from components.resource.allocation.leases import LeaseRenewalFailedError
+    from components.resource.allocation.models import SchedulerUnavailable
     from contracts.tools import ToolExecutionAuthorizationLost
 
     expected = {'lease': 'EXECUTION_LEASE_LOST', 'scheduler': 'SCHEDULER_UNAVAILABLE',
