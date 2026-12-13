@@ -47,3 +47,19 @@ def test_rejects_tracked_research_build_outputs(tmp_path):
     assert hygiene.check_artifacts([Path("papers/planner/paper.pdf")])
     assert hygiene.check_artifacts([Path("papers/planner/README.md"), Path("papers/architecture/source.drawio"),
                                     Path("papers/architecture/deck_source.js")]) == []
+
+
+def test_rcore_archive_only_allows_named_evidence():
+    assert not hygiene.check_artifacts([hygiene.EXPERIMENT / "bench.log"])
+    assert hygiene.check_artifacts([hygiene.EXPERIMENT / "temporary.log"])
+    assert hygiene.check_artifacts([Path("papers/other/bench.log")])
+    assert hygiene.check_artifacts([hygiene.EVIDENCE])  # tracked manifest but no evidence
+
+
+def test_rejects_invalid_evidence_manifest(tmp_path, monkeypatch):
+    monkeypatch.setattr(hygiene, "ROOT", tmp_path)
+    manifest = tmp_path / hygiene.EVIDENCE
+    manifest.parent.mkdir(parents=True)
+    for entries in ([], ["../other.log"], [".build/output.log"], ["test.log", "test.log"], ["draft.pdf"]):
+        manifest.write_text(json.dumps(entries), encoding="utf-8")
+        assert hygiene.check_artifacts([])

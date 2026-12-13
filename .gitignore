@@ -178,4 +178,5 @@ frontend/.vite/
 !/papers/**/*.drawio
 !/papers/**/*.svg
 !/papers/ARTIFACTS.csv
+!/papers/architecture/rcore_experiments/evidence.json
 /papers/**/.build/

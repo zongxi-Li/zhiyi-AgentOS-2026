@@ -60,9 +60,33 @@ def check_package(root, relative):
     return failures
 
 
+EXPERIMENT = Path("papers/architecture/rcore_experiments")
+EVIDENCE = EXPERIMENT / "evidence.json"
+
+
 def check_artifacts(paths):
     failures = []
+    try:
+        entries = json.loads((ROOT / EVIDENCE).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"invalid research evidence manifest: {error}"]
+    if not isinstance(entries, list) or not entries:
+        return ["expected a non-empty research evidence list"]
+    archive = set()
+    for entry in entries:
+        if not isinstance(entry, str) or Path(entry).anchor or ".." in Path(entry).parts:
+            failures.append(f"invalid research evidence path: {entry!r}")
+            continue
+        path = EXPERIMENT / entry
+        if path in archive or ".build" in path.parts or path.suffix not in {".csv", ".png", ".log", ".json"}:
+            failures.append(f"invalid or duplicate research evidence: {entry}")
+            continue
+        archive.add(path)
+    if EVIDENCE in paths:
+        failures.extend(f"missing tracked research evidence: {item}" for item in sorted(archive.difference(paths)))
     for path in paths:
+        if path == EVIDENCE or path in archive:
+            continue
         if path.parts[0] == "papers" and (".build" in path.parts or
                 path.suffix.lower() not in RESEARCH_SOURCES and path.name != "ARTIFACTS.csv"):
             failures.append(f"research artifact must stay untracked: {path}")
