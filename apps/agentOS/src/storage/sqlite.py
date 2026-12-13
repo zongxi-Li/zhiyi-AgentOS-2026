@@ -1,4 +1,4 @@
-"""新 ACG 存储的连接、Schema 和事务边界。"""
+"""身份存储的连接、表结构和事务边界。"""
 
 from __future__ import annotations
 
@@ -10,16 +10,18 @@ from threading import RLock
 from typing import Iterator
 
 from .schema import SCHEMA_SQL
-from support.stores.workspace_projection import WorkspaceConnection, IDENTITY_SOURCES, install_revision_triggers, projection_revision
+from storage.workspace_projection import WorkspaceConnection, IDENTITY_SOURCES, install_revision_triggers, projection_revision
 
 
 CURRENT_SCHEMA_VERSION = 3
+# Keep existing standalone databases discoverable after the Python API rename.
+DEFAULT_IDENTITY_DB_PATH = "data/agentos_v2.sqlite3"
 
 
-class SQLiteV2Storage:
+class SQLiteIdentityStorage:
     """持有独立连接；不会读取或修改旧 tasks/runs 表。"""
 
-    def __init__(self, db_path: str | Path = "data/agentos_v2.sqlite3") -> None:
+    def __init__(self, db_path: str | Path = DEFAULT_IDENTITY_DB_PATH) -> None:
         self.db_path = str(db_path)
         if self.db_path != ":memory:":
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
@@ -32,7 +34,7 @@ class SQLiteV2Storage:
             self._connection.execute("PRAGMA journal_mode=WAL")
             self._connection.execute("PRAGMA synchronous=FULL")
         with self._lock:
-            # Older V2 databases were initialized by CREATE IF NOT EXISTS only.
+            # Older identity databases were initialized by CREATE IF NOT EXISTS only.
             # Add compatibility columns before running the current schema script,
             # because its indexes reference the canonical semantic key.
             self._ensure_legacy_columns()
@@ -117,11 +119,11 @@ class SQLiteV2Storage:
         with self.read() as conn:
             return projection_revision(conn, mission_id)
 
-    def __enter__(self) -> "SQLiteV2Storage":
+    def __enter__(self) -> "SQLiteIdentityStorage":
         return self
 
     def __exit__(self, *_: object) -> None:
         self.close()
 
 
-__all__ = ["CURRENT_SCHEMA_VERSION", "SQLiteV2Storage"]
+__all__ = ["CURRENT_SCHEMA_VERSION", "SQLiteIdentityStorage"]

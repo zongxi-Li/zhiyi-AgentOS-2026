@@ -17,14 +17,14 @@ from runtime import (
     WorkspaceEntryKind,
     WorkspaceIdentityQuality,
 )
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from contracts.acg.planning import ACGResourcePlan, AgentBindingSpec, CommunicationSpec
 from contracts.acg.schema import ACGBlueprint, ACGEdge, EdgeType, StepNode
 
 
 def _foundation(tmp_path):
-    storage = SQLiteV2Storage(tmp_path / "identity.sqlite3")
-    repositories = SQLiteV2Repositories(storage)
+    storage = SQLiteIdentityStorage(tmp_path / "identity.sqlite3")
+    repositories = SQLiteIdentityRepositories(storage)
     service = AcgIdentityLifecycleService(repositories)
     content = SQLiteContentManifestStore(tmp_path / "content.sqlite3")
     bridge = IdentityProjectionBridge(service, repositories, content)

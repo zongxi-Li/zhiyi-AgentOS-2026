@@ -21,11 +21,11 @@ from contracts.attachments import InputAttachmentStatus
 from contracts.acg.schema import ComplexityLevel
 from contracts.acg.semantic_profile import TaskSemanticProfile
 from support.packs.native_capabilities import build_default_capability_catalog
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 
 
 def _service(tmp_path, *, max_file_bytes=1024 * 1024, max_total_bytes=2 * 1024 * 1024):
-    repositories = SQLiteV2Repositories(SQLiteV2Storage(tmp_path / "identity.sqlite3"))
+    repositories = SQLiteIdentityRepositories(SQLiteIdentityStorage(tmp_path / "identity.sqlite3"))
     content = SQLiteContentManifestStore(tmp_path / "content.sqlite3")
     storage = LocalAttachmentStorage(tmp_path / "attachments")
     service = InputAttachmentService(

@@ -201,7 +201,7 @@ def lifecycle_run_event_type(run: RuntimeRunRecord) -> str | None:
 
     A deferred ACG Run is durably accepted before L1 planning has produced a
     TaskPlan, Blueprint and bindings.  Publishing it as ``run.prepared`` would
-    violate the V2 identity contract, so the snapshot stays inside the
+    violate the identity contract, so the snapshot stays inside the
     Execution Runtime until materialization removes ``planningDeferred``.
     """
     execution_state = run.execution_state or {}

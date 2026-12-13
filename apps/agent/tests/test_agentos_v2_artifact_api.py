@@ -17,7 +17,7 @@ from runtime import (
     IdentityProjectionBridge,
     PlannerIdentityBridge,
 )
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from contracts.acg.schema import ACGBlueprint, StepNode
 from contracts.acg.planning import ACGResourcePlan, AgentBindingSpec
 from contracts.workflow import RuntimeRunRecord
@@ -25,7 +25,7 @@ from contracts.workflow import RuntimeRunRecord
 
 @pytest.mark.asyncio
 async def test_v2_artifact_api_is_binding_first_and_manifest_backed(tmp_path):
-    repositories = SQLiteV2Repositories(SQLiteV2Storage(tmp_path / "identity.sqlite3"))
+    repositories = SQLiteIdentityRepositories(SQLiteIdentityStorage(tmp_path / "identity.sqlite3"))
     service = AcgIdentityLifecycleService(repositories)
     content = SQLiteContentManifestStore(tmp_path / "content.sqlite3")
     bridge = IdentityProjectionBridge(service, repositories, content)

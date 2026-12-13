@@ -12,7 +12,7 @@ import sqlite3
 from tempfile import TemporaryDirectory
 
 from components.recovery.checkpoint import ACGCheckpointStore
-from storage.sqlite import CURRENT_SCHEMA_VERSION, SQLiteV2Storage
+from storage.sqlite import CURRENT_SCHEMA_VERSION, SQLiteIdentityStorage
 from storage.schema import SCHEMA_SQL
 from support.stores.sqlite_workflow_store import SQLiteWorkflowStore
 from support.stores.planning_commit_store import SQLitePlanningCommitStore
@@ -22,7 +22,7 @@ from support.stores.graph_activation_store import SQLiteGraphActivationStore, va
 from contracts.workflow import RuntimeRunRecord
 from support.stores.graph_handoff_store import SQLiteGraphHandoffStore, SQLiteStagedGraphCheckpointStore
 from support.stores.execution_permit_store import SQLiteExecutionPermitStore
-from support.stores.workspace_projection import IDENTITY_SOURCES, RUNTIME_SOURCES, install_revision_triggers
+from storage.workspace_projection import IDENTITY_SOURCES, RUNTIME_SOURCES, install_revision_triggers
 
 
 UPGRADERS = (
@@ -83,7 +83,7 @@ def _initialize(role, path):
         store = ACGCheckpointStore(db_path=path)
         store.close()
     else:
-        with SQLiteV2Storage(path):
+        with SQLiteIdentityStorage(path):
             pass
 
 
@@ -115,7 +115,7 @@ def _reference():
         table = re.search(r"CREATE TABLE IF NOT EXISTS semantic_tasks \(.*?\n\);", SCHEMA_SQL, re.S).group()
         with closing(sqlite3.connect(legacy_path)) as conn:
             conn.execute(table.replace("    semantic_key TEXT,\n", "", 1))
-        with SQLiteV2Storage(legacy_path):
+        with SQLiteIdentityStorage(legacy_path):
             pass
         with _connect(legacy_path) as conn:
             result["identity_alter_semantic_tasks"] = _objects(conn)["semantic_tasks"]
@@ -477,7 +477,7 @@ def upgrade_databases(workflow, checkpoint, identity, *, initialize_empty=False)
                 factory.upgrade_schema(path)
         elif role == "checkpoint":
             SQLiteStagedGraphCheckpointStore.upgrade_schema(path)
-        # Existing Identity is deliberately NEVER passed to SQLiteV2Storage;
+        # Existing Identity is deliberately NEVER passed to SQLiteIdentityStorage;
         # only the explicitly checked additive projection extension is installed.
     after = inspect_databases(**paths)
     if any(item["status"] != "READY" for item in after.values()):

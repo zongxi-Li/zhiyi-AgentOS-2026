@@ -1,4 +1,4 @@
-"""把执行运行时（workflows.sqlite3）中缺失身份投影的 Run 回填进 identity_v2。
+"""把执行运行时（workflows.sqlite3）中缺失身份投影的 Run 回填到身份库。
 
 背景：延迟规划（planningDeferred）的重跑 Run 在规划编译失败时不会产生任何
 lifecycle outbox 事件，导致身份图（workspace / 任务历史的权威读模型）缺少该 Run，

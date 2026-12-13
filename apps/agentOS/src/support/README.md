@@ -11,4 +11,4 @@
 | 并发与超时 | [运行锁](run_locks.py) · [执行围栏](run_execution_fence.py) · [超时](work_timeouts.py) |
 | 发现与注册 | [Pack](packs/registry.py) · [Skill](skills/registry.py) · [能力](capability_registry.py) |
 
-新增查询先约定过滤条件、排序、所有者与返回值复制语义，再对两种实现运行 [存储合同测试](../../../../TEST/tests/support/test_workflow_store_contract.py)。V2 实体仓储见 [storage](../storage/README.md)。
+新增查询先约定过滤条件、排序、所有者与返回值复制语义，再对两种实现运行 [存储合同测试](../../../../TEST/tests/support/test_workflow_store_contract.py)。身份仓储见 [storage](../storage/README.md)。

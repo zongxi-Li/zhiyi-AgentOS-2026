@@ -21,7 +21,7 @@ from runtime import (
 from runtime.projections.resume_projection import build_reused_step_projection_events
 from adapters.agent import AgentRegistry
 from adapters.agent.base import AgentOutput, AgentProfile, BaseAgent
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from contracts.acg.planning import ACGResourcePlan, AgentBindingSpec, CommunicationSpec
 from contracts.acg.schema import ACGBlueprint, ACGEdge, EdgeType, StepNode
 from support.stores.memory_workflow_store import MemoryWorkflowStore
@@ -126,7 +126,7 @@ def _retry_runtime(
     identity_lifecycle = None
     if with_identity:
         identity_service = AcgIdentityLifecycleService(
-            SQLiteV2Repositories(SQLiteV2Storage(":memory:"))
+            SQLiteIdentityRepositories(SQLiteIdentityStorage(":memory:"))
         )
         identity_lifecycle = IdentityProjectionBridge(
             identity_service,
@@ -297,7 +297,7 @@ def test_checkpoint_resume_can_retry_failed_step_in_the_same_run(
         )),
     )
     identity_service = (
-        AcgIdentityLifecycleService(SQLiteV2Repositories(SQLiteV2Storage(":memory:")))
+        AcgIdentityLifecycleService(SQLiteIdentityRepositories(SQLiteIdentityStorage(":memory:")))
         if with_identity
         else None
     )
@@ -459,7 +459,7 @@ def _twice_failure_runtime(tmp_path):
         )),
     )
     identity_service = AcgIdentityLifecycleService(
-        SQLiteV2Repositories(SQLiteV2Storage(":memory:"))
+        SQLiteIdentityRepositories(SQLiteIdentityStorage(":memory:"))
     )
     content_manifest_store = SQLiteContentManifestStore(tmp_path / "twice-failure-content.sqlite3")
     runtime = ExecutionRuntime(

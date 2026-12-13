@@ -3,7 +3,7 @@
 背景（2026-09-19 排查结论）：继任 Run 断点恢复复用源 Run 已完成步骤的输出但不重新
 调度它们，Identity 侧永远没有对应 Attempt，Workspace 把已产出结果的任务显示为
 Pending · Attempt 0。根治代码在 apps/agentOS/src/runtime/workflow_runtime.py
-（prepare_single_step_retry 经 runtime/v2/resume_projection.py 补投影，随恢复落地
+（prepare_single_step_retry 经 runtime/projections/resume_projection.py 补投影，随恢复落地
 同步发生）；本脚本与之共享同一事件构建函数，只处理根治代码部署前的终态历史 run
 （受害范围盘点：177 个 run 中仅 run_8a53fc4c67e5）。
 

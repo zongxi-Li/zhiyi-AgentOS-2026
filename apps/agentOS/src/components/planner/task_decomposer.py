@@ -1603,7 +1603,7 @@ class TaskDecomposer:
                     if capability == "artifact_generation"
                     else ()
                 ),
-                decompositionRationale="Explicit degraded deterministic plan after v2 decomposition failure.",
+                decompositionRationale="Explicit degraded deterministic plan after task decomposition failure.",
                 logicalRole=(
                     FINAL_SYNTHESIS_LOGICAL_ROLE
                     if capability == "artifact_generation"

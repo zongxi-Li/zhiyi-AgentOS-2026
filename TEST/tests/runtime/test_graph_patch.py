@@ -25,7 +25,7 @@ from runtime import ExecutionRuntime
 from runtime import AcgIdentityLifecycleService, IdentityProjectionBridge
 from adapters.agent import AgentRegistry
 from adapters.agent.base import AgentOutput, AgentProfile, BaseAgent
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from contracts.acg.schema import ACGBlueprint
 from support.stores.memory_workflow_store import MemoryWorkflowStore
 
@@ -103,7 +103,7 @@ def _runtime(tmp_path, *, identity=True, agents=None):
     bridge = None
     if identity:
         lifecycle = AcgIdentityLifecycleService(
-            SQLiteV2Repositories(SQLiteV2Storage(":memory:"))
+            SQLiteIdentityRepositories(SQLiteIdentityStorage(":memory:"))
         )
         bridge = IdentityProjectionBridge(lifecycle, lifecycle.repositories)
     runtime = ExecutionRuntime(

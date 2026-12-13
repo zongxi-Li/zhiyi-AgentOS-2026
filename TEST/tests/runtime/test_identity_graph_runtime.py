@@ -15,14 +15,14 @@ from runtime import (
     AcgIdentityLifecycleService,
     IdentityProjectionBridge,
 )
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from contracts.acg.planning import ACGResourcePlan, AgentBindingSpec, CommunicationSpec
 from contracts.acg.schema import ACGBlueprint, ACGEdge, EdgeType, StepNode
 
 
 @pytest.fixture
 def foundation():
-    runtime = AcgIdentityLifecycleService(SQLiteV2Repositories(SQLiteV2Storage(":memory:")))
+    runtime = AcgIdentityLifecycleService(SQLiteIdentityRepositories(SQLiteIdentityStorage(":memory:")))
     bridge = IdentityProjectionBridge(runtime, runtime.repositories)
     try:
         yield runtime, bridge

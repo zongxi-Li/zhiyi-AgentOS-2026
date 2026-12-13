@@ -547,7 +547,7 @@ def _assemble_default_runtime(
     )
     progress.owned.append(identity_service)
     # The identity projection and the single ExecutionRuntime must observe the
-    # same ContentManifest store.  Artifact is only a V2 identity projection of
+    # same ContentManifest store.  Artifact is only an identity projection of
     # sealed manifests; it is not a second content database.
     content_manifest_store = SQLiteContentManifestStore(
         _database_path(env, "AGENTOS_CONTENT_MANIFEST_DB")

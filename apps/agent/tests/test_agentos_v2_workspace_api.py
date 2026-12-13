@@ -18,15 +18,15 @@ from contracts.resource import ExecutionBinding as RuntimeExecutionBinding, Runt
 from contracts.workflow import RuntimeRunRecord, WorkflowStatus
 from domain.models import RunStatus
 from runtime import AcgIdentityLifecycleService, IdentityProjectionBridge, PlannerIdentityBridge
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from contracts.acg.schema import ACGBlueprint, StepNode
 from contracts.acg.planning import ACGResourcePlan, AgentBindingSpec
 
 
 @pytest.mark.asyncio
 async def test_workspace_api_projects_read_model_without_artifact_body(tmp_path):
-    storage = SQLiteV2Storage(tmp_path / "identity.sqlite3")
-    repositories = SQLiteV2Repositories(storage)
+    storage = SQLiteIdentityStorage(tmp_path / "identity.sqlite3")
+    repositories = SQLiteIdentityRepositories(storage)
     service = AcgIdentityLifecycleService(repositories)
     content = SQLiteContentManifestStore(tmp_path / "content.sqlite3")
     bridge = IdentityProjectionBridge(service, repositories, content)
@@ -185,8 +185,8 @@ async def test_workspace_api_projects_read_model_without_artifact_body(tmp_path)
 
 @pytest.mark.asyncio
 async def test_workspace_api_projects_runtime_shell_while_identity_run_is_pending(tmp_path):
-    storage = SQLiteV2Storage(tmp_path / "identity-shell.sqlite3")
-    repositories = SQLiteV2Repositories(storage)
+    storage = SQLiteIdentityStorage(tmp_path / "identity-shell.sqlite3")
+    repositories = SQLiteIdentityRepositories(storage)
     service = AcgIdentityLifecycleService(repositories)
     content = SQLiteContentManifestStore(tmp_path / "content-shell.sqlite3")
     bridge = IdentityProjectionBridge(service, repositories, content)
@@ -234,8 +234,8 @@ async def test_workspace_api_projects_runtime_shell_while_identity_run_is_pendin
 
 @pytest.mark.asyncio
 async def test_workspace_api_prefers_terminal_runtime_status_over_stale_identity_run(tmp_path):
-    storage = SQLiteV2Storage(tmp_path / "identity-terminal-runtime.sqlite3")
-    repositories = SQLiteV2Repositories(storage)
+    storage = SQLiteIdentityStorage(tmp_path / "identity-terminal-runtime.sqlite3")
+    repositories = SQLiteIdentityRepositories(storage)
     service = AcgIdentityLifecycleService(repositories)
     content = SQLiteContentManifestStore(tmp_path / "content-terminal-runtime.sqlite3")
     bridge = IdentityProjectionBridge(service, repositories, content)

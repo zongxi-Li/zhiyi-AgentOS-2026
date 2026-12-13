@@ -1,16 +1,17 @@
-"""New ACG Runtime Foundation 的独立 SQLite 存储。"""
+"""身份图与附件元数据的 SQLite 存储。"""
 
 from .repositories import (
     SQLiteArtifactRepository,
     SQLiteRunArtifactBindingRepository,
-    SQLiteV2Repositories,
+    SQLiteIdentityRepositories,
 )
-from .sqlite import CURRENT_SCHEMA_VERSION, SQLiteV2Storage
+from .sqlite import CURRENT_SCHEMA_VERSION, DEFAULT_IDENTITY_DB_PATH, SQLiteIdentityStorage
 
 __all__ = [
     "CURRENT_SCHEMA_VERSION",
+    "DEFAULT_IDENTITY_DB_PATH",
     "SQLiteArtifactRepository",
     "SQLiteRunArtifactBindingRepository",
-    "SQLiteV2Repositories",
-    "SQLiteV2Storage",
+    "SQLiteIdentityRepositories",
+    "SQLiteIdentityStorage",
 ]

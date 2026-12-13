@@ -70,11 +70,11 @@ SOURCE_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("apps/agent/app/execution/model_runtime.py", ("../agent/tests/test_acg_model_runtime.py", "../agent/tests/test_execution_adapter_settlement.py")),
     ("apps/agent/app/tools/formal_workspace.py", ("tests/adapters/test_hands_integration.py", "../agent/tests/test_execution_adapter_settlement.py")),
     ("src/runtime/human_review_policy.py", ("tests/components/planner/test_human_review_policy.py",)),
-    ("src/runtime/v2/queries.py", ("tests/runtime/v2/test_artifact_identity.py", "tests/runtime/v2/test_workspace_projection.py")),
-    ("src/runtime/v2/workspace.py", ("tests/runtime/v2/test_artifact_identity.py", "tests/runtime/v2/test_workspace_projection.py")),
+    ("src/runtime/v2/queries.py", ("tests/runtime/test_artifact_identity.py", "tests/runtime/test_workspace_projection.py")),
+    ("src/runtime/v2/workspace.py", ("tests/runtime/test_artifact_identity.py", "tests/runtime/test_workspace_projection.py")),
     ("scripts/freeze_gate.py", ("tests/storage/test_freeze_gate_integrity.py",)),
     ("scripts/freeze_gate_pytest_runner.py", ("tests/storage/test_freeze_gate_integrity.py",)),
-    ("src/support/stores/c2_schema_upgrade.py", ("tests/storage/test_c2_schema_upgrade.py", "tests/storage/test_c2_schema_integrity.py", "tests/storage/v2/test_schema.py")),
+    ("src/support/stores/c2_schema_upgrade.py", ("tests/storage/test_c2_schema_upgrade.py", "tests/storage/test_c2_schema_integrity.py", "tests/storage/identity/test_schema.py")),
     ("scripts/upgrade_agentos_c2_schema.py", ("tests/storage/test_c2_schema_upgrade.py",)),
     ("src/components/resource/__init__.py", ("tests/components/resource/test_node_store.py", "tests/components/resource/test_resource_auth.py")),
     ("src/components/resource/errors.py", ("tests/components/resource/test_remote_observation.py", "tests/components/resource/test_node_store.py")),
@@ -136,7 +136,7 @@ SOURCE_TEST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         "tests/runtime/test_app_lifespan.py")),
     ("apps/agent/app/lifespan.py", ("tests/runtime/test_app_lifespan.py",)),
     ("apps/agent/app/execution/instance_lock.py", ("tests/storage/test_runtime_assembly_failure_cleanup.py",)),
-    ("src/examples/", ("tests/runtime/test_kernel_vertical_slice.py", "tests/runtime/test_contract_review_delivery.py", "tests/runtime/v2/test_workspace_projection.py")),
+    ("src/examples/", ("tests/runtime/test_kernel_vertical_slice.py", "tests/runtime/test_contract_review_delivery.py", "tests/runtime/test_workspace_projection.py")),
     ("src/runtime/planning_loop.py", ("tests/runtime/test_kernel_vertical_slice.py",)),
     ("src/adapters/agent_invocation.py", ("tests/components/planner/test_permit_recovery.py",)),
     ("src/runtime/permit_recovery.py", ("tests/components/planner/test_permit_recovery.py",)),
@@ -178,8 +178,8 @@ SOURCE_TEST_RULES += (
     ('src/components/mission/service.py', ('tests/support/test_branch_safe_mission_projection.py', 'tests/runtime/test_mission_semantic_convergence.py')),
     ('src/support/capabilities.py', ('tests/adapters/test_native_agent.py', 'tests/components/executor/test_advanced_acg_capabilities.py')),
     ('src/components/auditor/human_review_policy.py', ('tests/components/planner/test_human_review_policy.py',)),
-    ('src/runtime/projections/queries.py', ('tests/runtime/v2/test_artifact_identity.py', 'tests/runtime/v2/test_workspace_projection.py')),
-    ('src/runtime/projections/workspace.py', ('tests/runtime/v2/test_artifact_identity.py', 'tests/runtime/v2/test_workspace_projection.py')),
+    ('src/runtime/projections/queries.py', ('tests/runtime/test_artifact_identity.py', 'tests/runtime/test_workspace_projection.py')),
+    ('src/runtime/projections/workspace.py', ('tests/runtime/test_artifact_identity.py', 'tests/runtime/test_workspace_projection.py')),
     ('src/runtime/orchestration/graph/initial_execution.py', ('tests/components/planner/test_initial_execution_permit.py', 'tests/architecture/test_capability_upgrade_gates.py')),
     ('src/runtime/orchestration/graph/graph_handoff.py', ('tests/components/planner/test_initial_execution_permit.py', 'tests/components/planner/test_graph_handoff.py::test_real_prefix_handoff_preserves_all_existing_facts', 'tests/components/planner/test_graph_handoff.py::test_restart_reconstructs_same_preparation_but_cannot_execute')),
     ('src/runtime/orchestration/execution/execution_permit.py', ('tests/components/planner/test_initial_execution_permit.py', 'tests/components/planner/test_execution_permit_audit.py')),
@@ -209,8 +209,8 @@ SOURCE_TEST_RULES += (
 _OWNERSHIP_TEST_AREAS = {
     "src/adapters/": ("adapters",),
     "src/contracts/": ("contracts",),
-    "src/domain/": ("domain", "storage/v2"),
-    "src/storage/": ("storage/v2",),
+    "src/domain/": ("domain", "storage/identity"),
+    "src/storage/": ("storage/identity",),
     "src/runtime/": ("runtime",),
     "src/support/": ("support",),
     "src/tools/": ("support",),
@@ -386,10 +386,15 @@ def _current_test_path(path: str) -> str:
     """Resolve historical selection labels without rewriting accepted manifests."""
     if path.startswith("tests/"):
         path = "../../TEST/" + path
+    if path == "../agent/tests/test_legal_execution_runtime_vertical_slice.py" and not (AGENTOS / path).is_file():
+        # The contract-review restart and HTTP delivery scenario now lives in the kernel suite.
+        return "../../TEST/tests/runtime/test_kernel_vertical_slice.py"
     if path == "../../TEST/tests/runtime/test_checkpoint_promotion.py":
         # The maintained checkpoint-promotion regressions live with handoff.
         return "../../TEST/tests/components/planner/test_execution_permit.py"
-    flattened = path.replace("TEST/tests/runtime/v2/", "TEST/tests/runtime/")
+    flattened = path.replace("TEST/tests/runtime/v2/", "TEST/tests/runtime/").replace(
+        "TEST/tests/storage/v2/", "TEST/tests/storage/identity/"
+    )
     if not (AGENTOS / path.split("::", 1)[0]).is_file() and (
         AGENTOS / flattened.split("::", 1)[0]
     ).is_file():

@@ -12,13 +12,13 @@ from components.mission.semantic_resolver import MissionSemanticResolver
 from contracts.mission_semantic import MissionSemanticRequest, SemanticPrincipal
 from contracts.workflow import MissionRecordState, RunRecordState, RuntimeMissionRecord, RuntimeRunRecord, WorkflowStatus
 from runtime import AcgIdentityLifecycleService, IdentityProjectionBridge
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from support.stores.sqlite_workflow_store import SQLiteWorkflowStore
 
 
 @pytest.fixture
 def boundary(tmp_path):
-    identity = AcgIdentityLifecycleService(SQLiteV2Repositories(SQLiteV2Storage(tmp_path / "identity.sqlite3")))
+    identity = AcgIdentityLifecycleService(SQLiteIdentityRepositories(SQLiteIdentityStorage(tmp_path / "identity.sqlite3")))
     mission = identity.create_mission(user_id="owner", goal="Identity compatibility goal", metadata={"tenantId": "tenant"})
     store = SQLiteWorkflowStore(tmp_path / "workflow.sqlite3", enable_mission_semantics=True)
     store.save_mission(RuntimeMissionRecord(missionId=mission.mission_id, title="legacy title",

@@ -1,4 +1,4 @@
-"""AgentOS V2 身份图 Repository 的 SQLite 实现。"""
+"""AgentOS 身份图 Repository 的 SQLite 实现。"""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ from domain.identity_graph.bindings import (
 from domain.lifecycle_projection import LifecycleProjectionEvent
 from domain.repository.errors import EntityNotFoundError, IdentityConflictError
 
-from .sqlite import SQLiteV2Storage
+from .sqlite import SQLiteIdentityStorage
 
 
 def _json(value: Any) -> str:
@@ -66,7 +66,7 @@ def _now() -> datetime:
 
 
 class _SQLiteRepository:
-    def __init__(self, storage: SQLiteV2Storage) -> None:
+    def __init__(self, storage: SQLiteIdentityStorage) -> None:
         self.storage = storage
 
     def _insert(self, sql: str, params: tuple[Any, ...], *, entity: str) -> None:
@@ -500,7 +500,7 @@ class SQLiteRunRepository(_SQLiteRepository):
                 _iso(run.updated_at),
                 _json(run.metadata),
             ),
-            entity="WorkflowRunV2",
+            entity="WorkflowRun",
         )
 
     def get(self, run_id: RunId) -> WorkflowRun | None:
@@ -554,7 +554,7 @@ class SQLiteRunRepository(_SQLiteRepository):
         with self.storage.transaction() as conn:
             row = conn.execute("SELECT metadata_json FROM workflow_runs_v2 WHERE run_id = ?", (run_id,)).fetchone()
             if row is None:
-                raise EntityNotFoundError(f"WorkflowRunV2 not found: {run_id}")
+                raise EntityNotFoundError(f"WorkflowRun not found: {run_id}")
             metadata = {**_load_json(row["metadata_json"], {}), **(planning_metadata or {})}
             cursor = conn.execute(
                 """UPDATE workflow_runs_v2
@@ -563,7 +563,7 @@ class SQLiteRunRepository(_SQLiteRepository):
                 (blueprint_id, graph_version, _json(metadata), _iso(_now()), run_id),
             )
             if cursor.rowcount != 1:
-                raise EntityNotFoundError(f"WorkflowRunV2 not found: {run_id}")
+                raise EntityNotFoundError(f"WorkflowRun not found: {run_id}")
         run = self.get(run_id)
         assert run is not None
         return run
@@ -588,7 +588,7 @@ class SQLiteRunRepository(_SQLiteRepository):
                 (status.value, started_at, finished_at, _iso(now), run_id),
             )
             if cursor.rowcount != 1:
-                raise EntityNotFoundError(f"WorkflowRunV2 not found: {run_id}")
+                raise EntityNotFoundError(f"WorkflowRun not found: {run_id}")
         run = self.get(run_id)
         assert run is not None
         return run
@@ -604,7 +604,7 @@ class SQLiteRunRepository(_SQLiteRepository):
                 (RunStatus.PENDING.value, _iso(now), run_id, RunStatus.FAILED.value),
             )
             if cursor.rowcount != 1:
-                raise IdentityConflictError("only a failed WorkflowRunV2 can be retried in place")
+                raise IdentityConflictError("only a failed WorkflowRun can be retried in place")
         run = self.get(run_id)
         assert run is not None
         return run
@@ -627,7 +627,7 @@ class SQLiteRunRepository(_SQLiteRepository):
                 (run_id,),
             ).fetchone()
             if row is None:
-                raise EntityNotFoundError(f"WorkflowRunV2 not found: {run_id}")
+                raise EntityNotFoundError(f"WorkflowRun not found: {run_id}")
             current = _load_json(row["metadata_json"], {})
             for key in immutable_keys:
                 if (
@@ -1397,10 +1397,10 @@ class SQLiteLifecycleInboxRepository(SQLiteLifecycleProjectionEventRepository):
     table_name = "lifecycle_inbox"
 
 
-class SQLiteV2Repositories:
+class SQLiteIdentityRepositories:
     """显式聚合领域 Repository，供 ACG 身份生命周期服务依赖注入。"""
 
-    def __init__(self, storage: SQLiteV2Storage) -> None:
+    def __init__(self, storage: SQLiteIdentityStorage) -> None:
         self.storage = storage
         self.input_attachments = SQLiteInputAttachmentRepository(storage)
         self.missions = SQLiteMissionRepository(storage)
@@ -1848,5 +1848,5 @@ __all__ = [
     "SQLiteSemanticTaskRepository",
     "SQLiteTaskBindingRepository",
     "SQLiteMissionRepository",
-    "SQLiteV2Repositories",
+    "SQLiteIdentityRepositories",
 ]

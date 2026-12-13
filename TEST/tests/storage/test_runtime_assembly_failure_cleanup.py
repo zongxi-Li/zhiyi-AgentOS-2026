@@ -180,12 +180,12 @@ def test_cleanup_failure_does_not_mask_original_assembly_error(tmp_path, monkeyp
     services = spy_identity_close(monkeypatch)
     trio = initialize_trio(tmp_path)
     assert ops.upgrade_databases(**trio)["status"] == "READY"
-    from storage.sqlite import SQLiteV2Storage
+    from storage.sqlite import SQLiteIdentityStorage
 
     def boom(self):
         raise RuntimeError("cleanup close exploded")
 
-    monkeypatch.setattr(SQLiteV2Storage, "close", boom)
+    monkeypatch.setattr(SQLiteIdentityStorage, "close", boom)
     from runtime.workflow_runtime import ExecutionRuntime
 
     def bomb(self, *args, **kwargs):

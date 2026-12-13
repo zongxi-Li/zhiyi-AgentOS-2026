@@ -19,13 +19,13 @@ from domain.models import (
     WorkflowRun,
 )
 from domain.repository import EntityNotFoundError, IdentityConflictError, RepositorySet
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import DEFAULT_IDENTITY_DB_PATH, SQLiteIdentityRepositories, SQLiteIdentityStorage
 
 from contracts.execution_context import ExecutionContext
 from domain.lifecycle import require_transition
 
 class AcgIdentityLifecycleService:
-    """AgentOS V2 身份与生命周期控制面；实际执行始终由 Execution Runtime ACG 内核完成。"""
+    """AgentOS 身份与生命周期控制面；ExecutionRuntime 负责执行 ACG。"""
 
     def __init__(self, repositories: RepositorySet) -> None:
         self.repositories = repositories
@@ -33,9 +33,9 @@ class AcgIdentityLifecycleService:
     @classmethod
     def from_sqlite(
         cls,
-        db_path: str | Path = "data/agentos_v2.sqlite3",
+        db_path: str | Path = DEFAULT_IDENTITY_DB_PATH,
     ) -> "AcgIdentityLifecycleService":
-        return cls(SQLiteV2Repositories(SQLiteV2Storage(db_path)))
+        return cls(SQLiteIdentityRepositories(SQLiteIdentityStorage(db_path)))
 
     def close(self) -> None:
         self.repositories.close()
@@ -332,7 +332,7 @@ class AcgIdentityLifecycleService:
     def _run(self, run_id: RunId) -> WorkflowRun:
         run = self.repositories.runs.get(run_id)
         if run is None:
-            raise EntityNotFoundError(f"WorkflowRunV2 not found: {run_id}")
+            raise EntityNotFoundError(f"WorkflowRun not found: {run_id}")
         return run
 
     def _attempt(self, attempt_id: AttemptId) -> Attempt:

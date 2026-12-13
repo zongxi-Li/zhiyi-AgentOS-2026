@@ -1,4 +1,4 @@
-"""唯一执行运行时与 AgentOS V2 身份链的真实纵向接线。"""
+"""唯一执行运行时与 AgentOS 身份链的真实纵向接线。"""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from runtime.orchestration.identity.reconciliation import DEAD_LETTER_MAX_ATTEMP
 from runtime.workflow_runtime import ExecutionRuntime
 from adapters.agent import AgentRegistry
 from adapters.agent.base import AgentOutput, AgentProfile, BaseAgent
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from contracts.acg.schema import ACGBlueprint, StepNode
 from support.capabilities import CapabilityCatalog
 from support.packs.native_capabilities import build_default_capability_catalog
@@ -81,7 +81,7 @@ def _runtime(
     blueprint: ACGBlueprint | None = None,
     workflow_store=None,
 ):
-    repositories = SQLiteV2Repositories(SQLiteV2Storage(":memory:"))
+    repositories = SQLiteIdentityRepositories(SQLiteIdentityStorage(":memory:"))
     identity_runtime = AcgIdentityLifecycleService(repositories)
     catalog = CapabilityCatalog(
         descriptor.model_copy(update={"depends_on": []})
@@ -851,7 +851,7 @@ def test_same_mission_can_execute_another_run_after_success() -> None:
         identity_runtime.close()
 
 
-def test_identity_query_models_use_v2_repositories_as_their_only_source() -> None:
+def test_identity_query_models_use_identity_repositories_as_their_only_source() -> None:
     runtime, identity_runtime, _bridge, task = _runtime()
     try:
         _, run = runtime.prepare_run(task.mission_id)

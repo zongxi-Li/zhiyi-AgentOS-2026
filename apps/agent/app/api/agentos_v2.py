@@ -67,7 +67,7 @@ from runtime.projections.workspace import (
 from support.stores.workflow_store import RuntimeRunRecordNotTerminalError
 from runtime.events.live_events import RuntimeEventOverflow, runtime_event_broker
 from contracts.runtime_events import RuntimeEvent
-from support.stores.workspace_projection import workspace_changes
+from storage.workspace_projection import workspace_changes
 from components.attachments import AttachmentError
 from contracts.attachments import InputAttachmentStatus
 from app.api.agentos_contracts import (

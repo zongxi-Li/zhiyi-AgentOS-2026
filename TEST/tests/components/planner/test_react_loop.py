@@ -36,7 +36,7 @@ from runtime import ExecutionRuntime
 from runtime import AcgIdentityLifecycleService, IdentityProjectionBridge
 from adapters.agent import AgentRegistry
 from adapters.agent.base import AgentProfile, AgentOutput, BaseAgent
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from support.packs.native_capabilities import build_default_capability_catalog
 from support.stores.sqlite_workflow_store import SQLiteWorkflowStore
 
@@ -90,7 +90,7 @@ def runtime_at(tmp_path):
         steps=(WorkflowStepDefinition(stepId="A", name="A", agentName="runner"),
                WorkflowStepDefinition(stepId="B", name="B", agentName="runner")),
     ))
-    lifecycle = AcgIdentityLifecycleService(SQLiteV2Repositories(SQLiteV2Storage(str(tmp_path / "identity.sqlite3"))))
+    lifecycle = AcgIdentityLifecycleService(SQLiteIdentityRepositories(SQLiteIdentityStorage(str(tmp_path / "identity.sqlite3"))))
     content_store = SQLiteContentManifestStore(tmp_path / "content.sqlite3")
     workflow_store = SQLiteWorkflowStore(tmp_path / "workflow.sqlite3")
     runtime = ExecutionRuntime(

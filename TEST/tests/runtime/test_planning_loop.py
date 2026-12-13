@@ -21,7 +21,7 @@ from runtime import ExecutionRuntime
 from runtime import AcgIdentityLifecycleService, IdentityProjectionBridge
 from adapters.agent import AgentRegistry
 from adapters.agent.base import BaseAgent, AgentProfile, AgentOutput
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from support.stores.sqlite_workflow_store import SQLiteWorkflowStore
 
 
@@ -67,7 +67,7 @@ def runtime_at(tmp_path, agent=None, workflow=None, *, resource_plane=None):
         planningRelations=(TaskPlanRelation(sourceKey="step:A", targetKey="step:B", relationType="depends_on"),),
         steps=(WorkflowStepDefinition(stepId="A", name="A", agentName="runner", capability="verification" if agent.verify else None), WorkflowStepDefinition(stepId="B", name="B", agentName="runner")),
     ))
-    lifecycle = AcgIdentityLifecycleService(SQLiteV2Repositories(SQLiteV2Storage(str(tmp_path / "identity.sqlite3"))))
+    lifecycle = AcgIdentityLifecycleService(SQLiteIdentityRepositories(SQLiteIdentityStorage(str(tmp_path / "identity.sqlite3"))))
     content_store = SQLiteContentManifestStore(tmp_path / "content.sqlite3")
     runtime = ExecutionRuntime(
         agent_registry=agents, workflow_registry=workflows,

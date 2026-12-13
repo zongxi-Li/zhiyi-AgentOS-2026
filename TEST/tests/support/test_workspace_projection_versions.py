@@ -3,8 +3,8 @@ import sqlite3
 
 import pytest
 
-from storage import SQLiteV2Storage
-from support.stores.workspace_projection import (
+from storage import SQLiteIdentityStorage
+from storage.workspace_projection import (
     WorkspaceConnection, install_revision_triggers, projection_revision, workspace_changes,
 )
 
@@ -52,7 +52,7 @@ def test_commit_wakes_observers_but_rollback_does_not(tmp_path):
 
 
 def test_identity_notifies_only_after_outer_commit(tmp_path, monkeypatch):
-    with SQLiteV2Storage(tmp_path / "identity-commit.db") as identity:
+    with SQLiteIdentityStorage(tmp_path / "identity-commit.db") as identity:
         notifications = []
         monkeypatch.setattr(workspace_changes, "notify", lambda: notifications.append(True))
         with identity.transaction() as conn:
@@ -73,7 +73,7 @@ def test_identity_notifies_only_after_outer_commit(tmp_path, monkeypatch):
 
 
 def test_identity_rollback_never_notifies_and_explicit_commit_notifies_once(tmp_path, monkeypatch):
-    with SQLiteV2Storage(tmp_path / "identity-rollback.db") as identity:
+    with SQLiteIdentityStorage(tmp_path / "identity-rollback.db") as identity:
         notifications = []
         monkeypatch.setattr(workspace_changes, "notify", lambda: notifications.append(True))
         with pytest.raises(ValueError), identity.transaction() as conn:
@@ -100,7 +100,7 @@ def test_identity_rollback_never_notifies_and_explicit_commit_notifies_once(tmp_
 
 def test_identity_and_runtime_sources_install_on_existing_databases(tmp_path):
     from support.stores.sqlite_workflow_store import SQLiteWorkflowStore
-    identity = SQLiteV2Storage(tmp_path / "identity.db")
+    identity = SQLiteIdentityStorage(tmp_path / "identity.db")
     runtime = SQLiteWorkflowStore(tmp_path / "runtime.db", enable_mission_semantics=True)
     with identity.read() as conn:
         assert conn.execute("SELECT 1 FROM sqlite_master WHERE name='workspace_revision_artifacts_insert'").fetchone()

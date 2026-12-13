@@ -140,14 +140,14 @@ def test_agent_test_bootstrap_preserves_old_evidence(tmp_path):
 def test_official_alter_column_identity_layout_is_accepted_without_rewrite(paths, capsys):
     import re
     from storage.schema import SCHEMA_SQL
-    from storage.sqlite import SQLiteV2Storage
+    from storage.sqlite import SQLiteIdentityStorage
     from support.stores.c2_schema_upgrade import _initialize
     for role in ('workflow', 'checkpoint'):
         _initialize(role, paths[role])
     old_table = re.search(r'CREATE TABLE IF NOT EXISTS semantic_tasks \(.*?\n\);', SCHEMA_SQL, re.S).group()
     with closing(sqlite3.connect(paths['identity'])) as conn:
         conn.execute(old_table.replace('    semantic_key TEXT,\n', '', 1))
-    with SQLiteV2Storage(paths['identity']):
+    with SQLiteIdentityStorage(paths['identity']):
         pass  # The existing official migration appends the compatibility column.
     before = paths['identity'].read_bytes()
     assert receipt(paths, capsys, '--apply')[0] == 0

@@ -133,7 +133,6 @@ class IdentityProjectionBridge:
             goal=self._task_goal(task),
             description=str(task.input.get("description") or ""),
             metadata={
-                "identityGeneration": "v2",
                 "runtimeDomain": task.domain,
                 "runtimeIntent": task.intent,
                 "principalSource": (
@@ -306,7 +305,6 @@ class IdentityProjectionBridge:
             blueprint_id=domain_blueprint.blueprint_id,
             run_id=run.run_id,
             metadata={
-                "identityGeneration": "v2",
                 "workflowId": run.workflow_id,
                 "runtimeGraphId": blueprint.graph_id,
                 # The Run points at the immutable planning snapshot while the
@@ -727,7 +725,7 @@ class IdentityProjectionBridge:
     def _ensure_attempt(self, run: Any, step_id: str, attempt_number: int, attempt_id: str | None = None) -> str:
         domain_run = self.repositories.runs.get(run.run_id)
         if domain_run is None:
-            raise EntityNotFoundError(f"WorkflowRunV2 not found: {run.run_id}")
+            raise EntityNotFoundError(f"WorkflowRun not found: {run.run_id}")
         node = self._resolve_semantic_task(domain_run.blueprint_id, step_id)
         return self.lifecycle_service.create_attempt(
             run_id=run.run_id,
@@ -932,7 +930,7 @@ class IdentityProjectionBridge:
             raise IdentityConflictError(
                 "one Attempt cannot produce multiple Artifact variants for the same artifactKey"
             )
-        # Artifact and binding writes share the V2 transaction.  ContentManifest
+        # Artifact and binding writes share the identity transaction.  ContentManifest
         # sealing already happened in the content store; this prevents a malformed
         # multi-artifact event from leaving an unbound Artifact behind.
         with self.repositories.storage.transaction():
@@ -1132,7 +1130,7 @@ class IdentityProjectionBridge:
                             for execution in self.repositories.step_executions.list_for_attempt(item.attempt_id))):
                     return
             if run.status is not RunStatus.FAILED:
-                raise IdentityConflictError("only a failed WorkflowRunV2 can be retried in place")
+                raise IdentityConflictError("only a failed WorkflowRun can be retried in place")
             self.lifecycle_service.retry_failed_run(run_id)
 
     def on_run_superseded(
@@ -1159,7 +1157,7 @@ class IdentityProjectionBridge:
         if run.status is RunStatus.SUPERSEDED:
             return
         if run.status in {RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.CANCELLED}:
-            raise IdentityConflictError("terminal WorkflowRunV2 cannot be superseded")
+            raise IdentityConflictError("terminal WorkflowRun cannot be superseded")
         self.lifecycle_service.finish_run(run_id, RunStatus.SUPERSEDED)
 
     def _on_run_finished(self, run_id: str, status: str) -> None:
@@ -1174,7 +1172,7 @@ class IdentityProjectionBridge:
         if run.status is target:
             return
         if run.status in {RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.CANCELLED}:
-            raise IdentityConflictError("terminal WorkflowRunV2 status cannot be rewritten")
+            raise IdentityConflictError("terminal WorkflowRun status cannot be rewritten")
         self.lifecycle_service.finish_run(run_id, target)
 
     def register_blueprint(
@@ -1272,7 +1270,7 @@ class IdentityProjectionBridge:
             raise EntityNotFoundError(f"AcgBlueprint not found: {blueprint_id}")
         run = self.repositories.runs.get(run_id)
         if run is None:
-            raise EntityNotFoundError(f"WorkflowRunV2 not found: {run_id}")
+            raise EntityNotFoundError(f"WorkflowRun not found: {run_id}")
         if run.blueprint_id != blueprint_id or run.mission_id != blueprint.mission_id:
             raise IdentityConflictError("Compilation identities do not belong to the Run")
         runtime_blueprint = RuntimeBlueprintSpec.model_validate(blueprint.graph)
@@ -1429,7 +1427,7 @@ class IdentityProjectionBridge:
     def _run(self, run_id: str):
         run = self.repositories.runs.get(run_id)
         if run is None:
-            raise EntityNotFoundError(f"WorkflowRunV2 not found: {run_id}")
+            raise EntityNotFoundError(f"WorkflowRun not found: {run_id}")
         return run
 
     def _execution(self, step_execution_id: str, run_id: str, attempt_id: str):

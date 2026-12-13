@@ -405,7 +405,7 @@ def test_checkpoint_cas_rollback_and_deleted_run_cannot_resurrect(tmp_path):
 
 
 def test_display_checkpoint_does_not_wake_mission_projection_readers(tmp_path, monkeypatch):
-    from support.stores.workspace_projection import workspace_changes
+    from storage.workspace_projection import workspace_changes
     store = store_at(tmp_path / 'runs.db')
     notifications = []
     monkeypatch.setattr(workspace_changes, 'notify', lambda: notifications.append(True))

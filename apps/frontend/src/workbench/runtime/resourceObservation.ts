@@ -8,7 +8,7 @@ import {
 /**
  * Read-only resource projection for the Workbench.
  *
- * The ResourceService remains the authority for profiles/snapshots and the V2
+ * The ResourceService remains the authority for profiles/snapshots and the
  * execution tree remains the source for observed resource usage.  This adapter
  * only joins those two responses for Inspector consumption; it does not cache
  * or persist runtime state.

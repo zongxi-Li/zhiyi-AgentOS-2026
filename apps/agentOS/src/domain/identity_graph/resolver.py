@@ -60,7 +60,7 @@ class IdentityResolver:
             raise EntityNotFoundError(f"Attempt not found: {execution.attempt_id}")
         run = self.repositories.runs.get(execution.run_id)
         if run is None:
-            raise EntityNotFoundError(f"WorkflowRunV2 not found: {execution.run_id}")
+            raise EntityNotFoundError(f"WorkflowRun not found: {execution.run_id}")
         binding = self.repositories.execution_bindings.get_for_attempt(attempt.attempt_id)
         if binding is None:
             raise EntityNotFoundError(

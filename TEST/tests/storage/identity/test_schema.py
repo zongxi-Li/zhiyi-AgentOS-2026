@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from storage import CURRENT_SCHEMA_VERSION, SQLiteV2Storage
+from storage import CURRENT_SCHEMA_VERSION, SQLiteIdentityStorage
 
 
-def test_v2_schema_is_independent_and_complete() -> None:
-    with SQLiteV2Storage(":memory:") as storage:
+def test_schema_is_independent_and_complete() -> None:
+    with SQLiteIdentityStorage(":memory:") as storage:
         with storage.read() as conn:
             tables = {
                 row[0]

@@ -23,7 +23,7 @@ from runtime import (
     IdentityQueryService,
     PlannerIdentityBridge,
 )
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from contracts.acg.schema import ACGBlueprint, StepNode
 
 
@@ -47,8 +47,8 @@ def test_final_synthesis_output_schema_accepts_canonical_run_deliverable_type() 
 
 
 def _foundation(tmp_path):
-    storage = SQLiteV2Storage(tmp_path / "identity.sqlite3")
-    repositories = SQLiteV2Repositories(storage)
+    storage = SQLiteIdentityStorage(tmp_path / "identity.sqlite3")
+    repositories = SQLiteIdentityRepositories(storage)
     service = AcgIdentityLifecycleService(repositories)
     content = SQLiteContentManifestStore(tmp_path / "content.sqlite3")
     bridge = IdentityProjectionBridge(service, repositories, content)
@@ -348,7 +348,7 @@ def test_run_artifact_binding_slot_is_unique_and_not_artifact_id(tmp_path):
         service.close()
 
 
-def test_v2_schema_migrates_legacy_semantic_key_only_when_unambiguous(tmp_path):
+def test_schema_migrates_legacy_semantic_key_only_when_unambiguous(tmp_path):
     path = tmp_path / "legacy-v2.sqlite3"
     with sqlite3.connect(path) as conn:
         conn.execute(
@@ -378,7 +378,7 @@ def test_v2_schema_migrates_legacy_semantic_key_only_when_unambiguous(tmp_path):
         )
         conn.execute("PRAGMA user_version = 1")
 
-    with SQLiteV2Storage(path) as storage:
+    with SQLiteIdentityStorage(path) as storage:
         with storage.read() as conn:
             row = conn.execute(
                 "SELECT semantic_key FROM semantic_tasks WHERE task_id = ?",

@@ -1,4 +1,4 @@
-"""Read-only Mission Workspace projection over the V2 identity graph.
+"""Read-only Mission Workspace projection over the identity graph.
 
 This module deliberately contains no persistence.  A workspace is a product
 read model assembled from the existing Mission, Run, planning, graph,
@@ -603,7 +603,7 @@ class MissionWorkspaceProjector:
             for node in (blueprint.graph.get("nodes", []) if isinstance(blueprint.graph, dict) else [])
             if isinstance(node, dict) and node.get("nodeId")
         }
-        details = self._v2_artifacts_for_run(run.run_id)
+        details = self._identity_artifacts_for_run(run.run_id)
         entries: list[WorkspaceEntry] = []
         known_refs = {detail.artifact.content_ref for detail in details}
         ordered_details = sorted(
@@ -670,7 +670,7 @@ class MissionWorkspaceProjector:
         self._append_legacy_manifest_entries(run.run_id, known_refs, entries, diagnostics)
         return entries
 
-    def _v2_artifacts_for_run(self, run_id: str) -> list[Any]:
+    def _identity_artifacts_for_run(self, run_id: str) -> list[Any]:
         details: list[Any] = []
         for binding in self.repositories.run_artifact_bindings.list_for_run(run_id):
             artifact = self.repositories.artifacts.get(binding.artifact_id)
@@ -695,7 +695,7 @@ class MissionWorkspaceProjector:
         if legacy:
             diagnostics.append(WorkspaceDiagnostic(
                 code="LEGACY_ARTIFACT_IDENTITY",
-                message="Some artifact content has no canonical V2 Artifact identity.",
+                message="Some artifact content has no canonical Artifact identity.",
                 details={"count": len(legacy)},
             ))
         start = max((item.display_order for item in entries), default=0) + 1

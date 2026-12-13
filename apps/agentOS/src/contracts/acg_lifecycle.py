@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
 
 class AcgIdentityLifecyclePort(Protocol):
-    """执行内核只依赖此端口，不依赖 V2 Repository 或具体数据库。"""
+    """执行内核只依赖此端口，不依赖 身份仓储 或具体数据库。"""
 
     def new_mission_id(self) -> str: ...
     def on_mission_created(self, task: Any) -> None: ...

@@ -573,7 +573,7 @@ class PlanningEngine:
         )
         notes.extend(rejected)
         if task_plan.metadata.get("degraded"):
-            notes.append(str(task_plan.metadata.get("degradationReason") or "v2 decomposition used explicit degraded plan"))
+            notes.append(str(task_plan.metadata.get("degradationReason") or "task decomposition used explicit degraded plan"))
         return PlanResult(
             blueprint=blueprint,
             profile=profile,

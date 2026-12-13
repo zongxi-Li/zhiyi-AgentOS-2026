@@ -763,3 +763,13 @@ def test_profile_reader_never_observes_unconfirmed_publication(tmp_path, monkeyp
         estimate = gate['load_complete_estimate']('a' * 64, ids)
         assert estimate == dict(status='UNKNOWN', reason='PROFILE_READ_LOCK_UNAVAILABLE', seconds=None)
     assert gate['load_complete_estimate']('a' * 64, ids)['status'] == 'KNOWN'
+
+
+def test_archived_storage_test_paths_select_current_identity_tests():
+    gate = load()
+    selected, uncovered = gate["resolve_tests"]([
+        "TEST/tests/storage/v2/test_schema.py",
+        "TEST/tests/storage/identity/test_schema.py",
+    ])
+    assert uncovered == []
+    assert selected == ["../../TEST/tests/storage/identity/test_schema.py"]

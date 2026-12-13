@@ -20,7 +20,7 @@ from contracts.mission_semantic import (
 from support.stores.mission_semantic_store import (
     MissionSemanticStore, prepare_commit, replay, request_fingerprint, semantic_outbox, snapshot,
 )
-from support.stores.workspace_projection import WorkspaceConnection, RUNTIME_SOURCES, install_revision_triggers, projection_revision
+from storage.workspace_projection import WorkspaceConnection, RUNTIME_SOURCES, install_revision_triggers, projection_revision
 
 from contracts.workflow import MissionRecordState, RunRecordState, RuntimeMissionRecord, RuntimeRunRecord, WorkflowStatus, utc_now
 from contracts.task_operator_policy import TaskOperatorPolicy, TaskOperatorPolicyChange
@@ -105,7 +105,7 @@ class SQLiteWorkflowStore(WorkflowStore, MissionSemanticStore):
             install_revision_triggers(conn, RUNTIME_SOURCES)
 
     def _init_semantic_schema(self) -> None:
-        """Additive v1 migration; separate from IdentityV2's schema version.
+        """Additive v1 migration; separate from the identity schema version.
 
         No legacy payload backfill. Existing tables are never dropped. Older
         binaries can read their original tables but must not perform hard purge

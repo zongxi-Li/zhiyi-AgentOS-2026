@@ -5,7 +5,7 @@ import { loadResourceObservation } from './resourceObservation'
 describe('loadResourceObservation', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('joins real profiles with V2 attempt bindings without changing health', async () => {
+  it('joins real profiles with attempt bindings without changing health', async () => {
     vi.spyOn(agentosApi, 'listResources').mockResolvedValue({
       total: 1,
       items: [{

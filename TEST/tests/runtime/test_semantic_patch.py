@@ -38,7 +38,7 @@ from components.planner.semantic_patch import derive_graph_patch
 from runtime import AcgIdentityLifecycleService, IdentityProjectionBridge
 from adapters.agent import AgentRegistry
 from adapters.agent.base import AgentOutput, AgentProfile, BaseAgent
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from contracts.acg.schema import ACGBlueprint, EdgeType, StepNode
 from support.stores.memory_workflow_store import MemoryWorkflowStore
 
@@ -81,7 +81,7 @@ def _paused(tmp_path):
         ),
     ))
     lifecycle = AcgIdentityLifecycleService(
-        SQLiteV2Repositories(SQLiteV2Storage(":memory:"))
+        SQLiteIdentityRepositories(SQLiteIdentityStorage(":memory:"))
     )
     runtime = ExecutionRuntime(
         agent_registry=agents,

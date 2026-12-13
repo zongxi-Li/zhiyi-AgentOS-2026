@@ -9,12 +9,12 @@ from domain.identity_graph import (
 )
 from domain.repository import IdentityConflictError
 from runtime import AcgIdentityLifecycleService
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 
 
 def test_task_binding_rejects_node_outside_blueprint() -> None:
-    storage = SQLiteV2Storage(":memory:")
-    runtime = AcgIdentityLifecycleService(SQLiteV2Repositories(storage))
+    storage = SQLiteIdentityStorage(":memory:")
+    runtime = AcgIdentityLifecycleService(SQLiteIdentityRepositories(storage))
     try:
         task = runtime.create_mission(user_id="user-1", goal="审查合同")
         node = runtime.create_task(
@@ -39,8 +39,8 @@ def test_task_binding_rejects_node_outside_blueprint() -> None:
 
 
 def test_provenance_links_are_directional() -> None:
-    storage = SQLiteV2Storage(":memory:")
-    repositories = SQLiteV2Repositories(storage)
+    storage = SQLiteIdentityStorage(":memory:")
+    repositories = SQLiteIdentityRepositories(storage)
     try:
         link = ProvenanceLink(
             sourceId="step_execution_0123456789ab",

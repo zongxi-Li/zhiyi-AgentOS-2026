@@ -1,4 +1,4 @@
-"""从 V2 Identity Graph 读取产品查询模型。"""
+"""从 身份图 读取产品查询模型。"""
 
 from __future__ import annotations
 
@@ -158,7 +158,7 @@ class IdentityQueryService:
         *,
         run_id: str | None = None,
     ) -> MissionWorkspaceProjection:
-        """Build the read-only Workspace projection from V2 authorities."""
+        """Build the read-only Workspace projection from identity records."""
         return self.workspace_projector.project(mission_id, run_id=run_id)
 
     def mission_run_history(self, mission_id: str) -> MissionRunHistory:

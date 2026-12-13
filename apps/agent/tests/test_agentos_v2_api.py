@@ -62,7 +62,7 @@ from runtime import AcgIdentityLifecycleService, IdentityProjectionBridge
 from adapters.agent import AgentRegistry
 from adapters.agent.base import AgentOutput, AgentProfile, BaseAgent
 from support.stores.memory_workflow_store import MemoryWorkflowStore
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 
 
 _SECRET = "REFERENCE-ONLY-OUTPUT-BODY"
@@ -306,7 +306,7 @@ def _runtime(tmp_path, *, with_identity: bool = False, agent: BaseAgent | None =
     content_manifest_store = None
     if with_identity:
         identity_service = AcgIdentityLifecycleService(
-            SQLiteV2Repositories(SQLiteV2Storage(":memory:"))
+            SQLiteIdentityRepositories(SQLiteIdentityStorage(":memory:"))
         )
         content_manifest_store = SQLiteContentManifestStore(tmp_path / "api-content.sqlite3")
         identity_lifecycle = IdentityProjectionBridge(

@@ -7,10 +7,10 @@ from datetime import datetime, timezone
 from contracts.identity import new_attempt_id, new_binding_id, new_blueprint_id, new_run_id, new_task_id
 from domain.identity_graph import ExecutionBinding, TaskBinding
 from domain.models import AcgBlueprint, Attempt, AttemptStatus, Mission, SemanticTask, WorkflowRun
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 
 
-def _seed_run_chain(repositories: SQLiteV2Repositories, *, title: str = "汇总输出") -> tuple[str, str]:
+def _seed_run_chain(repositories: SQLiteIdentityRepositories, *, title: str = "汇总输出") -> tuple[str, str]:
     mission = Mission(userId="user-1", goal="审查合同", metadata={})
     repositories.missions.add(mission)
     task = SemanticTask(
@@ -41,7 +41,7 @@ def _seed_run_chain(repositories: SQLiteV2Repositories, *, title: str = "汇总�
     return run.run_id, task.task_id
 
 
-def _attempt(repositories: SQLiteV2Repositories, *, run_id: str, task_id: str, number: int, status: AttemptStatus) -> str:
+def _attempt(repositories: SQLiteIdentityRepositories, *, run_id: str, task_id: str, number: int, status: AttemptStatus) -> str:
     attempt = Attempt(
         attemptId=new_attempt_id(),
         runId=run_id,
@@ -55,7 +55,7 @@ def _attempt(repositories: SQLiteV2Repositories, *, run_id: str, task_id: str, n
     return attempt.attempt_id
 
 
-def _binding(repositories: SQLiteV2Repositories, *, attempt_id: str, resource_id: str, created_at: datetime) -> None:
+def _binding(repositories: SQLiteIdentityRepositories, *, attempt_id: str, resource_id: str, created_at: datetime) -> None:
     repositories.execution_bindings.add(ExecutionBinding(
         bindingId=new_binding_id(),
         attemptId=attempt_id,
@@ -69,8 +69,8 @@ def _binding(repositories: SQLiteV2Repositories, *, attempt_id: str, resource_id
 
 
 def test_list_for_resource_returns_latest_attempts_first() -> None:
-    storage = SQLiteV2Storage(":memory:")
-    repositories = SQLiteV2Repositories(storage)
+    storage = SQLiteIdentityStorage(":memory:")
+    repositories = SQLiteIdentityRepositories(storage)
     try:
         run_id, task_id = _seed_run_chain(repositories)
         older = _attempt(repositories, run_id=run_id, task_id=task_id, number=1, status=AttemptStatus.FAILED)
@@ -94,8 +94,8 @@ def test_list_for_resource_returns_latest_attempts_first() -> None:
 
 
 def test_list_for_resource_joins_task_title_and_mission() -> None:
-    storage = SQLiteV2Storage(":memory:")
-    repositories = SQLiteV2Repositories(storage)
+    storage = SQLiteIdentityStorage(":memory:")
+    repositories = SQLiteIdentityRepositories(storage)
     try:
         run_id, task_id = _seed_run_chain(repositories, title="汇总输出")
         attempt_id = _attempt(repositories, run_id=run_id, task_id=task_id, number=1, status=AttemptStatus.SUCCEEDED)

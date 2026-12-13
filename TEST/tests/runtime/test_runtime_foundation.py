@@ -6,13 +6,13 @@ from domain.identity_graph import ExecutionBinding, TaskBinding
 from domain.models import AttemptStatus, RunStatus, StepExecutionStatus, MissionStatus
 from domain.repository import IdentityConflictError
 from runtime import AcgIdentityLifecycleService
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 
 
 @pytest.fixture
-def runtime_v2():
-    storage = SQLiteV2Storage(":memory:")
-    runtime = AcgIdentityLifecycleService(SQLiteV2Repositories(storage))
+def identity_service():
+    storage = SQLiteIdentityStorage(":memory:")
+    runtime = AcgIdentityLifecycleService(SQLiteIdentityRepositories(storage))
     try:
         yield runtime
     finally:
@@ -61,12 +61,12 @@ def _bind_attempt(runtime: AcgIdentityLifecycleService, attempt, blueprint) -> N
     ))
 
 
-def test_semantic_task_blueprint_lifecycle_is_persisted(runtime_v2: AcgIdentityLifecycleService) -> None:
-    task, node, blueprint = _planned_task(runtime_v2)
+def test_semantic_task_blueprint_lifecycle_is_persisted(identity_service: AcgIdentityLifecycleService) -> None:
+    task, node, blueprint = _planned_task(identity_service)
 
-    persisted_task = runtime_v2.repositories.missions.get(task.mission_id)
-    persisted_nodes = runtime_v2.repositories.semantic_tasks.list_for_mission(task.mission_id)
-    persisted_blueprints = runtime_v2.repositories.blueprints.list_for_mission(task.mission_id)
+    persisted_task = identity_service.repositories.missions.get(task.mission_id)
+    persisted_nodes = identity_service.repositories.semantic_tasks.list_for_mission(task.mission_id)
+    persisted_blueprints = identity_service.repositories.blueprints.list_for_mission(task.mission_id)
 
     assert persisted_task is not None
     assert persisted_task.status is MissionStatus.READY
@@ -74,41 +74,41 @@ def test_semantic_task_blueprint_lifecycle_is_persisted(runtime_v2: AcgIdentityL
     assert [item.blueprint_id for item in persisted_blueprints] == [blueprint.blueprint_id]
 
 
-def test_one_task_can_have_failed_then_successful_runs(runtime_v2: AcgIdentityLifecycleService) -> None:
-    task, node, blueprint = _planned_task(runtime_v2)
-    failed_run = runtime_v2.create_run(
+def test_one_task_can_have_failed_then_successful_runs(identity_service: AcgIdentityLifecycleService) -> None:
+    task, node, blueprint = _planned_task(identity_service)
+    failed_run = identity_service.create_run(
         mission_id=task.mission_id,
         blueprint_id=blueprint.blueprint_id,
     )
-    runtime_v2.create_attempt(run_id=failed_run.run_id, task_id=node.task_id)
-    runtime_v2.finish_run(failed_run.run_id, RunStatus.FAILED)
+    identity_service.create_attempt(run_id=failed_run.run_id, task_id=node.task_id)
+    identity_service.finish_run(failed_run.run_id, RunStatus.FAILED)
 
-    successful_run = runtime_v2.create_run(
+    successful_run = identity_service.create_run(
         mission_id=task.mission_id,
         blueprint_id=blueprint.blueprint_id,
     )
-    runtime_v2.create_attempt(run_id=successful_run.run_id, task_id=node.task_id)
-    runtime_v2.finish_run(successful_run.run_id, RunStatus.SUCCEEDED)
+    identity_service.create_attempt(run_id=successful_run.run_id, task_id=node.task_id)
+    identity_service.finish_run(successful_run.run_id, RunStatus.SUCCEEDED)
 
-    runs = runtime_v2.repositories.runs.list_for_mission(task.mission_id)
+    runs = identity_service.repositories.runs.list_for_mission(task.mission_id)
     assert [run.status for run in runs] == [RunStatus.FAILED, RunStatus.SUCCEEDED]
     assert runs[0].run_id != runs[1].run_id
-    assert runtime_v2.repositories.missions.get(task.mission_id).status is MissionStatus.COMPLETED
+    assert identity_service.repositories.missions.get(task.mission_id).status is MissionStatus.COMPLETED
 
 
-def test_blueprint_versions_bind_runs_to_the_selected_version(runtime_v2: AcgIdentityLifecycleService) -> None:
-    task, node, blueprint_v1 = _planned_task(runtime_v2)
-    blueprint_v2 = runtime_v2.create_blueprint(
+def test_blueprint_versions_bind_runs_to_the_selected_version(identity_service: AcgIdentityLifecycleService) -> None:
+    task, node, blueprint_v1 = _planned_task(identity_service)
+    blueprint_v2 = identity_service.create_blueprint(
         mission_id=task.mission_id,
         version=2,
         graph_id="runtime_graph_v2",
         graph={"nodes": [{"nodeId": "risk-analysis-v2"}], "edges": [], "revision": 2},
     )
-    run_v1 = runtime_v2.create_run(
+    run_v1 = identity_service.create_run(
         mission_id=task.mission_id,
         blueprint_id=blueprint_v1.blueprint_id,
     )
-    run_v2 = runtime_v2.create_run(
+    run_v2 = identity_service.create_run(
         mission_id=task.mission_id,
         blueprint_id=blueprint_v2.blueprint_id,
     )
@@ -119,35 +119,35 @@ def test_blueprint_versions_bind_runs_to_the_selected_version(runtime_v2: AcgIde
     assert run_v2.graph_version == 2
 
 
-def test_attempt_retry_and_step_execution_are_persisted(runtime_v2: AcgIdentityLifecycleService) -> None:
-    task, node, blueprint = _planned_task(runtime_v2)
-    run = runtime_v2.create_run(mission_id=task.mission_id, blueprint_id=blueprint.blueprint_id)
-    attempt_one = runtime_v2.create_attempt(run_id=run.run_id, task_id=node.task_id)
-    _bind_attempt(runtime_v2, attempt_one, blueprint)
+def test_attempt_retry_and_step_execution_are_persisted(identity_service: AcgIdentityLifecycleService) -> None:
+    task, node, blueprint = _planned_task(identity_service)
+    run = identity_service.create_run(mission_id=task.mission_id, blueprint_id=blueprint.blueprint_id)
+    attempt_one = identity_service.create_attempt(run_id=run.run_id, task_id=node.task_id)
+    _bind_attempt(identity_service, attempt_one, blueprint)
 
-    first_context = runtime_v2.create_context(run.run_id)
-    first_execution = runtime_v2.start_step_execution(
+    first_context = identity_service.create_context(run.run_id)
+    first_execution = identity_service.start_step_execution(
         first_context, input={"contract": "v1"}
     )
-    runtime_v2.fail_step_execution(
+    identity_service.fail_step_execution(
         first_context,
         first_execution.step_execution_id,
         failure_reason="temporary failure",
     )
 
-    attempt_two = runtime_v2.create_attempt(run_id=run.run_id, task_id=node.task_id)
-    _bind_attempt(runtime_v2, attempt_two, blueprint)
-    second_context = runtime_v2.create_context(run.run_id)
-    running = runtime_v2.start_step_execution(
+    attempt_two = identity_service.create_attempt(run_id=run.run_id, task_id=node.task_id)
+    _bind_attempt(identity_service, attempt_two, blueprint)
+    second_context = identity_service.create_context(run.run_id)
+    running = identity_service.start_step_execution(
         second_context, input={"contract": "v1"}
     )
-    execution = runtime_v2.complete_step_execution(
+    execution = identity_service.complete_step_execution(
         second_context,
         running.step_execution_id,
         output={"reviewed": "v1"},
     )
 
-    attempts = runtime_v2.repositories.attempts.list_for_run(run.run_id)
+    attempts = identity_service.repositories.attempts.list_for_run(run.run_id)
     assert [item.attempt_number for item in attempts] == [1, 2]
     assert attempts[0].attempt_id == attempt_one.attempt_id
     assert attempts[0].status is AttemptStatus.FAILED
@@ -156,18 +156,18 @@ def test_attempt_retry_and_step_execution_are_persisted(runtime_v2: AcgIdentityL
     assert attempts[1].status is AttemptStatus.SUCCEEDED
     assert execution.status is StepExecutionStatus.SUCCEEDED
     assert execution.attempt_id == attempt_two.attempt_id
-    assert runtime_v2.repositories.step_executions.list_for_attempt(attempt_one.attempt_id)[0].status is StepExecutionStatus.FAILED
+    assert identity_service.repositories.step_executions.list_for_attempt(attempt_one.attempt_id)[0].status is StepExecutionStatus.FAILED
 
 
-def test_execution_context_tracks_the_running_step(runtime_v2: AcgIdentityLifecycleService) -> None:
-    task, node, blueprint = _planned_task(runtime_v2)
-    run = runtime_v2.create_run(mission_id=task.mission_id, blueprint_id=blueprint.blueprint_id)
-    attempt = runtime_v2.create_attempt(run_id=run.run_id, task_id=node.task_id)
-    _bind_attempt(runtime_v2, attempt, blueprint)
-    context = runtime_v2.create_context(run.run_id)
-    running = runtime_v2.start_step_execution(context, input={})
+def test_execution_context_tracks_the_running_step(identity_service: AcgIdentityLifecycleService) -> None:
+    task, node, blueprint = _planned_task(identity_service)
+    run = identity_service.create_run(mission_id=task.mission_id, blueprint_id=blueprint.blueprint_id)
+    attempt = identity_service.create_attempt(run_id=run.run_id, task_id=node.task_id)
+    _bind_attempt(identity_service, attempt, blueprint)
+    context = identity_service.create_context(run.run_id)
+    running = identity_service.start_step_execution(context, input={})
     assert context.active_executions == [running.step_execution_id]
-    execution = runtime_v2.complete_step_execution(
+    execution = identity_service.complete_step_execution(
         context, running.step_execution_id, output={"ok": True}
     )
     assert context.active_executions == []
@@ -202,20 +202,20 @@ def test_sqlite_runtime_survives_reopen(tmp_path) -> None:
         second.close()
 
 
-def test_run_cannot_use_another_tasks_blueprint(runtime_v2: AcgIdentityLifecycleService) -> None:
-    task_a, _node_a, blueprint_a = _planned_task(runtime_v2, goal="目标 A")
-    task_b = runtime_v2.create_mission(user_id="user-2", goal="目标 B")
-    runtime_v2.create_task(
+def test_run_cannot_use_another_tasks_blueprint(identity_service: AcgIdentityLifecycleService) -> None:
+    task_a, _node_a, blueprint_a = _planned_task(identity_service, goal="目标 A")
+    task_b = identity_service.create_mission(user_id="user-2", goal="目标 B")
+    identity_service.create_task(
         mission_id=task_b.mission_id,
         title="节点 B",
         objective="执行目标 B",
     )
 
     with pytest.raises(IdentityConflictError, match="another Mission"):
-        runtime_v2.create_run(
+        identity_service.create_run(
             mission_id=task_b.mission_id,
             blueprint_id=blueprint_a.blueprint_id,
         )
 
-    assert runtime_v2.repositories.runs.list_for_mission(task_a.mission_id) == []
-    assert runtime_v2.repositories.runs.list_for_mission(task_b.mission_id) == []
+    assert identity_service.repositories.runs.list_for_mission(task_a.mission_id) == []
+    assert identity_service.repositories.runs.list_for_mission(task_b.mission_id) == []

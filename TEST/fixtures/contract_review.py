@@ -33,7 +33,7 @@ from runtime import ExecutionRuntime
 from runtime import AcgIdentityLifecycleService, IdentityProjectionBridge, IdentityQueryService
 from adapters.agent import AgentRegistry
 from adapters.agent.base import AgentOutput, AgentProfile, BaseAgent
-from storage import SQLiteV2Repositories, SQLiteV2Storage
+from storage import SQLiteIdentityRepositories, SQLiteIdentityStorage
 from storage.schema import SCHEMA_SQL as IDENTITY_SCHEMA_SQL
 from storage.sqlite import CURRENT_SCHEMA_VERSION
 from support.stores.sqlite_workflow_store import SQLiteWorkflowStore
@@ -241,7 +241,7 @@ def open_runtime(folder: Path, *, initialize=False):
     if not initialize:
         store.enable_existing_mission_semantics()
     content = SQLiteContentManifestStore(folder / "content.sqlite3")
-    lifecycle = AcgIdentityLifecycleService(SQLiteV2Repositories(SQLiteV2Storage(str(folder / "identity.sqlite3"))))
+    lifecycle = AcgIdentityLifecycleService(SQLiteIdentityRepositories(SQLiteIdentityStorage(str(folder / "identity.sqlite3"))))
     rt = ExecutionRuntime(agent_registry=agents, workflow_registry=workflows, workflow_store=store,
         checkpoint_store=ACGCheckpointStore(db_path=folder / "checkpoint.sqlite3"),
         execution_value_store=SQLiteExecutionValueStore(db_path=folder / "values.sqlite3"),

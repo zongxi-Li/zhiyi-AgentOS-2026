@@ -538,7 +538,7 @@ def test_memory_and_evolution_forbid_runtime_mutation_primitives() -> None:
             assert calls.isdisjoint(forbidden_calls), path
 
 
-def test_v2_planner_core_contains_no_case_specific_domain_steps() -> None:
+def test_planner_core_contains_no_case_specific_domain_steps() -> None:
     """Golden scenarios belong in evals or Packs, never in the generic planner."""
     planner_root = SRC / "components" / "planner"
     source = "\n".join(path.read_text(encoding="utf-8") for path in _python_sources(planner_root))
