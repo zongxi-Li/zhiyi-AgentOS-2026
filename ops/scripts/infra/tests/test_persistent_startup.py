@@ -298,3 +298,24 @@ def test_redis_disconnect_does_not_retry_after_successful_shutdown():
         operation.assert_called_once()
     finally:
         client.close()
+
+
+def test_relocated_runtime_uses_existing_binaries_without_rewriting_identity(tmp_path):
+    manifest = tmp_path / 'environment.json'
+    original = json.dumps({'format': runtime.FORMAT, 'home': str(tmp_path), 'initialized': True,
+                           'postgresBin': 'missing', 'memurai': 'missing/memurai.exe'})
+    manifest.write_text(original, encoding='utf-8')
+    with pytest.raises(RuntimeError, match='postgres.exe.*memurai.exe'):
+        runtime.check_binaries(runtime.manifest(tmp_path))
+    root = tmp_path / 'runtime'
+    for name in ('pgsql/bin/postgres.exe', 'pgsql/bin/pg_ctl.exe', 'pgsql/bin/psql.exe', 'memurai/memurai.exe'):
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    location = tmp_path / 'runtime-root.txt'
+    location.write_text(str(root), encoding='utf-8-sig')
+    runtime.check_binaries(runtime.manifest(tmp_path))
+    assert manifest.read_text(encoding='utf-8') == original
+    location.write_text('relative', encoding='utf-8')
+    with pytest.raises(RuntimeError, match='absolute'):
+        runtime.manifest(tmp_path)

@@ -109,7 +109,28 @@ def manifest(home):
     value = native.read_json(home / 'environment.json')
     if value.get('format') != FORMAT or value['home'] != str(home):
         raise RuntimeError('Persistent home identity mismatch; no data was changed')
+    # LocalIdentity signs the original manifest. Resolve relocated executables
+    # only in memory, including for subsequent status and shutdown commands.
+    location = home / 'runtime-root.txt'
+    if value.get('initialized') and location.is_file():
+        root = Path(location.read_text(encoding='utf-8-sig').strip())
+        if not root.is_absolute():
+            raise RuntimeError(f'Expected an absolute runtime directory in {location}')
+        value['postgresBin'] = str(root / 'pgsql/bin')
+        value['memurai'] = str(root / 'memurai/memurai.exe')
     return value
+
+
+def check_binaries(info):
+    pg = Path(info['postgresBin'])
+    required = [pg / name for name in ('postgres.exe', 'psql.exe', 'pg_ctl.exe')]
+    if not info['initialized']:
+        required.append(pg / 'initdb.exe')
+    required.append(Path(info['memurai']))
+    missing = [str(path) for path in required if not path.is_file()]
+    if missing:
+        raise RuntimeError('Missing local runtime files: ' + ', '.join(missing)
+                           + '. Check environment.json or point runtime-root.txt at an existing runtime directory.')
 
 
 def state_for(home):
@@ -746,7 +767,7 @@ def restore(home, source):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['init','up','open','status','down','recover','watch-backend','backup','restore'])
+    parser.add_argument('action', choices=['check-desktop','init','up','open','status','down','recover','watch-backend','backup','restore'])
     parser.add_argument('--home', type=Path, required=True)
     parser.add_argument('--postgres-bin', type=Path)
     parser.add_argument('--memurai', type=Path)
@@ -762,6 +783,10 @@ def main():
     if not home.exists() and args.action in {'init','restore'}: home.mkdir(parents=True)
     if not home.is_dir(): raise RuntimeError('Initialize this persistent home first')
     print(f'[startup] {args.action}: checking environment and lifecycle lock', file=sys.stderr, flush=True)
+    if args.action in {'check-desktop', 'up', 'open', 'recover'}:
+        check_binaries(manifest(home))
+        if args.action == 'check-desktop':
+            return 0
     control = home.with_name('.'+home.name+'-control')
     control.mkdir(exist_ok=True)
     with native.control_lock(control):

@@ -27,6 +27,8 @@ try {
     }
   }
   if ($CheckOnly) {
+    & $python $runtime check-desktop --home $HomeDir
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'Local desktop launcher checks passed.'
     exit 0
   }
