@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import MissionWorkspaceView from './MissionWorkspaceView.vue'
 import EditorGroup from '@/components/workspace/EditorGroup.vue'
+import AcgCopilotPanel from '@/components/workbench/AcgCopilotPanel.vue'
 import GraphEditor from '@/components/workspace/GraphEditor.vue'
 import WorkspaceViewHost from '@/components/app/WorkspaceViewHost.vue'
 import { capabilitiesFixture } from '@/test/fixtures/runCapabilities'
@@ -129,10 +130,10 @@ it('does not turn Cancel permission into Review, tool approval or formal permiss
       canApprove: true, decisionRejected: false, expectedRunUpdatedAt: '2026-11-02T00:00:00Z' } })
   await open()
   expect(view().canCancelActiveRun).toBe(true)
-  if (!wrapper!.findComponent({ name: 'AcgCopilotPanel' }).exists()) {
+  if (!wrapper!.findComponent(AcgCopilotPanel).exists()) {
     await wrapper!.get('[aria-label="打开 ACG Copilot"]').trigger('click'); await settle()
   }
-  const copilot = wrapper!.findComponent({ name: 'AcgCopilotPanel' })
+  const copilot = wrapper!.getComponent(AcgCopilotPanel)
   const review = vi.spyOn(agentosApi, 'applyWorkflowReview')
   await (copilot.vm as any).submitReview('approved')
   expect(copilot.get('.review-actions button').attributes('disabled')).toBeDefined()
@@ -226,7 +227,7 @@ it('keeps the same Copilot mounted across formal receipts, lagging detail and ex
   })
   await open()
   expect(view().lifecycle.phase).toBe('AWAITING_CONFIRMATION')
-  const copilot = wrapper!.getComponent({ name: 'AcgCopilotPanel' })
+  const copilot = wrapper!.getComponent(AcgCopilotPanel)
   const uid = (copilot.vm as any).$.uid
   const composer = copilot.get('form textarea')
   await composer.setValue('Keep this unsent draft')
@@ -235,7 +236,7 @@ it('keeps the same Copilot mounted across formal receipts, lagging detail and ex
   expect(submit).toHaveBeenCalledOnce()
   const expectPreserved = () => {
     expect(view().activeAuxiliaryId).toBe('acg-copilot.sidebar')
-    expect((wrapper!.getComponent({ name: 'AcgCopilotPanel' }).vm as any).$.uid).toBe(uid)
+    expect((wrapper!.getComponent(AcgCopilotPanel).vm as any).$.uid).toBe(uid)
     expect(wrapper!.get('.acg-copilot form textarea').element).toBe(composer.element)
     expect((composer.element as HTMLTextAreaElement).value).toBe('Keep this unsent draft')
     expect(wrapper!.findComponent({ name: 'RuntimeInspector' }).exists()).toBe(false)
@@ -304,7 +305,7 @@ it('historical Copilot discusses evidence with read_only permission and cannot i
   const preview = vi.spyOn(agentosApi, 'previewCopilotAction')
   const apply = vi.spyOn(agentosApi, 'applyCopilotAction')
   const formal = vi.spyOn(agentosApi, 'submitFormalControl')
-  const copilot = wrapper!.findComponent({ name: 'AcgCopilotPanel' })
+  const copilot = wrapper!.getComponent(AcgCopilotPanel)
   expect(copilot.props('readonly')).toBe(true)
   await copilot.get('textarea').setValue('Explain historical failure')
   await copilot.get('form').trigger('submit'); await settle()

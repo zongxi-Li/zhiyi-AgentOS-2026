@@ -491,6 +491,7 @@ describe('MissionWorkspaceView', () => {
     const { wrapper } = await mountWorkspace()
     await activateGraphTab(wrapper)
     await wrapper.find('.graph-open').trigger('click')
+    await vi.dynamicImportSettled()
     expect(wrapper.find('.task-editor').exists()).toBe(true)
     expect(wrapper.find('.editor-group__surface--task').exists()).toBe(true)
     expect(wrapper.find('.task-editor').text()).toContain('Capacity')
@@ -499,7 +500,7 @@ describe('MissionWorkspaceView', () => {
   it('routes Task metadata into document-oriented Inspector tabs', async () => {
     const { wrapper } = await mountWorkspace()
     await wrapper.findAll('.workspace-tree__entry').find(item => item.text().includes('Capacity'))?.trigger('click')
-    await flushPromises()
+    await vi.dynamicImportSettled()
 
     expect(wrapper.find('.task-editor__heading').exists()).toBe(true)
     expect(wrapper.findAll('.runtime-inspector__tabs button').map(button => button.text())).toEqual([
@@ -519,6 +520,7 @@ describe('MissionWorkspaceView', () => {
     const { wrapper } = await mountWorkspace(multi)
     await activateGraphTab(wrapper)
     await wrapper.find('.graph-open').trigger('click')
+    await vi.dynamicImportSettled()
     expect(wrapper.find('.artifact-choice').exists()).toBe(false)
     expect(wrapper.findAll('.task-editor__artifacts button')).toHaveLength(2)
     await wrapper.findAll('.task-editor__artifacts button')[0].trigger('click')
@@ -531,6 +533,7 @@ describe('MissionWorkspaceView', () => {
     const { wrapper } = await mountWorkspace(noArtifact)
     await activateGraphTab(wrapper)
     await wrapper.find('.graph-open').trigger('click')
+    await vi.dynamicImportSettled()
     expect(wrapper.find('.artifact-choice').exists()).toBe(false)
     expect(wrapper.find('.task-editor').exists()).toBe(true)
   })
@@ -547,6 +550,7 @@ describe('MissionWorkspaceView', () => {
   it('locates a task in graph and passes its node id after graph mount', async () => {
     const { wrapper } = await mountWorkspace()
     await wrapper.findAll('.workspace-tree__entry').find(item => item.text().includes('Capacity'))?.trigger('click')
+    await vi.dynamicImportSettled()
     await wrapper.findAll('.task-editor__actions button').find(button => button.text() === '在图中定位')!.trigger('click')
     await flushPromises()
     expect(wrapper.find('.graph-editor-stub').attributes('data-focus-node-id')).toBe('node_capacity')
@@ -732,6 +736,7 @@ describe('MissionWorkspaceView', () => {
         .mockResolvedValue(second)
       const { wrapper } = await mountWorkspace()
       await wrapper.findAll('.workspace-tree__entry').find(item => item.text().includes('Capacity'))?.trigger('click')
+      await vi.dynamicImportSettled()
       expect(wrapper.find('.task-editor__status').text()).toBe('执行中')
 
       await vi.advanceTimersByTimeAsync(8000)

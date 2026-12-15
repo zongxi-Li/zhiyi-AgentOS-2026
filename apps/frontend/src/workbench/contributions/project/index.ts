@@ -1,30 +1,31 @@
+import { lazyWorkbenchComponent } from '@/workbench/lazyComponent'
 import { Files, FolderOpened, Search } from '@element-plus/icons-vue'
-import { defineAsyncComponent } from 'vue'
-import ArtifactEditor from '@/components/workspace/ArtifactEditor.vue'
-import MissionEditor from '@/components/workspace/MissionEditor.vue'
-import TaskEditor from '@/components/workspace/TaskEditor.vue'
 import WorkspaceExplorer from '@/components/workspace/WorkspaceExplorer.vue'
-import WorkspaceFileExplorer from '@/components/workbench/WorkspaceFileExplorer.vue'
-import WorkspaceSearchView from '@/components/workbench/WorkspaceSearchView.vue'
-import WorkspaceGitView from '@/components/workbench/WorkspaceGitView.vue'
 import ProblemsPanel from '@/components/workbench/ProblemsPanel.vue'
 import ProjectArtifactInspector from './ProjectArtifactInspector.vue'
-import ProjectGraphInspector from './ProjectGraphInspector.vue'
 import ProjectMissionInspector from './ProjectMissionInspector.vue'
-import ProjectNodeInspector from './ProjectNodeInspector.vue'
-import ProjectRunInspector from './ProjectRunInspector.vue'
-import ProjectTaskArtifactsInspector from './ProjectTaskArtifactsInspector.vue'
-import ProjectTaskExecutionInspector from './ProjectTaskExecutionInspector.vue'
-import ProjectTaskIdentityInspector from './ProjectTaskIdentityInspector.vue'
-import ProjectTaskResultInspector from './ProjectTaskResultInspector.vue'
 import ProjectRunSidebarView from './ProjectRunSidebarView.vue'
-import RunSelectionInspector from './RunSelectionInspector.vue'
 import LifecycleEvidence from './LifecycleEvidence.vue'
 import type { WorkbenchContribution } from '@/workbench/types'
 import { workspaceDiagnostics } from '@/workbench/core/diagnostics'
 
-const GraphEditor = Object.assign(defineAsyncComponent(() => import('@/components/workspace/GraphEditor.vue')), { name: 'GraphEditor' })
-const RunProgressEditor = Object.assign(defineAsyncComponent(() => import('@/components/workspace/RunProgressEditor.vue')), { name: 'RunProgressEditor' })
+const ArtifactEditor = lazyWorkbenchComponent('ArtifactEditor', () => import('@/components/workspace/ArtifactEditor.vue'))
+const MissionEditor = lazyWorkbenchComponent('MissionEditor', () => import('@/components/workspace/MissionEditor.vue'))
+const TaskEditor = lazyWorkbenchComponent('TaskEditor', () => import('@/components/workspace/TaskEditor.vue'))
+const WorkspaceFileExplorer = lazyWorkbenchComponent('WorkspaceFileExplorer', () => import('@/components/workbench/WorkspaceFileExplorer.vue'))
+const WorkspaceSearchView = lazyWorkbenchComponent('WorkspaceSearchView', () => import('@/components/workbench/WorkspaceSearchView.vue'))
+const WorkspaceGitView = lazyWorkbenchComponent('WorkspaceGitView', () => import('@/components/workbench/WorkspaceGitView.vue'))
+const ProjectGraphInspector = lazyWorkbenchComponent('ProjectGraphInspector', () => import('./ProjectGraphInspector.vue'))
+const ProjectNodeInspector = lazyWorkbenchComponent('ProjectNodeInspector', () => import('./ProjectNodeInspector.vue'))
+const ProjectRunInspector = lazyWorkbenchComponent('ProjectRunInspector', () => import('./ProjectRunInspector.vue'))
+const ProjectTaskArtifactsInspector = lazyWorkbenchComponent('ProjectTaskArtifactsInspector', () => import('./ProjectTaskArtifactsInspector.vue'))
+const ProjectTaskExecutionInspector = lazyWorkbenchComponent('ProjectTaskExecutionInspector', () => import('./ProjectTaskExecutionInspector.vue'))
+const ProjectTaskIdentityInspector = lazyWorkbenchComponent('ProjectTaskIdentityInspector', () => import('./ProjectTaskIdentityInspector.vue'))
+const ProjectTaskResultInspector = lazyWorkbenchComponent('ProjectTaskResultInspector', () => import('./ProjectTaskResultInspector.vue'))
+const RunSelectionInspector = lazyWorkbenchComponent('RunSelectionInspector', () => import('./RunSelectionInspector.vue'))
+
+const GraphEditor = lazyWorkbenchComponent('GraphEditor', () => import('@/components/workspace/GraphEditor.vue'))
+const RunProgressEditor = lazyWorkbenchComponent('RunProgressEditor', () => import('@/components/workspace/RunProgressEditor.vue'))
 
 export const projectContribution: WorkbenchContribution = {
   id: 'project',

@@ -1,5 +1,7 @@
-import AcgCopilotPanel from '@/components/workbench/AcgCopilotPanel.vue'
+import { lazyWorkbenchComponent } from '@/workbench/lazyComponent'
 import type { WorkbenchContribution } from '@/workbench/types'
+
+const AcgCopilotPanel = lazyWorkbenchComponent('AcgCopilotPanel', () => import('@/components/workbench/AcgCopilotPanel.vue'))
 
 export const copilotContribution: WorkbenchContribution = {
   id: 'acg-copilot',

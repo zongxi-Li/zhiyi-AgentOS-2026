@@ -262,7 +262,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { loadMissionWorkspace, preloadRoute } from '@/router/preload'
+import { loadMissionWorkspace, preloadRoute, scheduleDesktopPreload } from '@/router/preload'
 import {
   ChatDotRound, ChatLineRound, Delete, Edit, EditPen,
   Clock, Setting, SwitchButton, User,
@@ -898,17 +898,9 @@ const guardNativeFileDrop = (event: DragEvent): void => {
   if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
 }
 
-let idlePreload: number | undefined
+let cancelPreload: (() => void) | undefined
 onMounted(() => {
-  // On desktop the opposite surface is a local module, even in dev mode.
-  // Wait for the initial route before competing for transforms and parsing.
-  if (isDesktop() && window.requestIdleCallback) {
-    void router.isReady().then(() => {
-      idlePreload = window.requestIdleCallback(() => {
-        preloadRoute(router, isChatRoute.value ? '/agentos/acg' : '/chat')
-      })
-    })
-  }
+  if (isDesktop()) cancelPreload = scheduleDesktopPreload(router)
   window.addEventListener('history-refresh', handleHistoryRefresh)
   window.addEventListener('online', handleHistoryRefresh)
   window.addEventListener('acg-runs-refresh', handleHistoryRefresh)
@@ -930,7 +922,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  if (idlePreload !== undefined) window.cancelIdleCallback(idlePreload)
+  cancelPreload?.()
   conversationLoadController?.abort()
   stopChatPanelResize()
   disposeAppKeyboardShortcuts?.()

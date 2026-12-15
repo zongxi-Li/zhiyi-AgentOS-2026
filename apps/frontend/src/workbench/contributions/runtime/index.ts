@@ -1,12 +1,14 @@
-import RuntimeCommunicationPanel from './RuntimeCommunicationPanel.vue'
-import RuntimeEventsPanel from './RuntimeEventsPanel.vue'
-import RuntimeToolCallsPanel from './RuntimeToolCallsPanel.vue'
-import RuntimeTracePanel from './RuntimeTracePanel.vue'
-import RuntimeAuditSidebarView from './RuntimeAuditSidebarView.vue'
-import RuntimeCommunicationSidebarView from './RuntimeCommunicationSidebarView.vue'
-import RuntimeContextSidebarView from './RuntimeContextSidebarView.vue'
+import { lazyWorkbenchComponent } from '@/workbench/lazyComponent'
 import type { WorkbenchContribution } from '@/workbench/types'
 import { countRuntimeObservationPresentations } from '@/workbench/runtime/runtimePresentation'
+
+const RuntimeCommunicationPanel = lazyWorkbenchComponent('RuntimeCommunicationPanel', () => import('./RuntimeCommunicationPanel.vue'))
+const RuntimeEventsPanel = lazyWorkbenchComponent('RuntimeEventsPanel', () => import('./RuntimeEventsPanel.vue'))
+const RuntimeToolCallsPanel = lazyWorkbenchComponent('RuntimeToolCallsPanel', () => import('./RuntimeToolCallsPanel.vue'))
+const RuntimeTracePanel = lazyWorkbenchComponent('RuntimeTracePanel', () => import('./RuntimeTracePanel.vue'))
+const RuntimeAuditSidebarView = lazyWorkbenchComponent('RuntimeAuditSidebarView', () => import('./RuntimeAuditSidebarView.vue'))
+const RuntimeCommunicationSidebarView = lazyWorkbenchComponent('RuntimeCommunicationSidebarView', () => import('./RuntimeCommunicationSidebarView.vue'))
+const RuntimeContextSidebarView = lazyWorkbenchComponent('RuntimeContextSidebarView', () => import('./RuntimeContextSidebarView.vue'))
 
 /** Read-only runtime observation panels backed by RuntimeObservationAdapter. */
 export const runtimeContribution: WorkbenchContribution = {

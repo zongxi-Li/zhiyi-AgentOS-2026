@@ -1,7 +1,9 @@
-import NodeResourceInspector from './NodeResourceInspector.vue'
-import RunResourceInspector from './RunResourceInspector.vue'
-import ResourceSidebarView from './ResourceSidebarView.vue'
+import { lazyWorkbenchComponent } from '@/workbench/lazyComponent'
 import type { WorkbenchContribution } from '@/workbench/types'
+
+const NodeResourceInspector = lazyWorkbenchComponent('NodeResourceInspector', () => import('./NodeResourceInspector.vue'))
+const RunResourceInspector = lazyWorkbenchComponent('RunResourceInspector', () => import('./RunResourceInspector.vue'))
+const ResourceSidebarView = lazyWorkbenchComponent('ResourceSidebarView', () => import('./ResourceSidebarView.vue'))
 
 export const resourceContribution: WorkbenchContribution = {
   id: 'resource',
