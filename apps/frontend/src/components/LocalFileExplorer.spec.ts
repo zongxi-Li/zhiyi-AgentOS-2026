@@ -18,13 +18,15 @@ const listing = (path: string, entries: Entry[]) => jsonResponse({
   entries: entries.map(([name, type]) => ({ name, type, path: path === '.' ? name : `${path}/${name}` })),
 })
 const requestedPath = (input: RequestInfo | URL) => new URL(String(input), 'http://test').searchParams.get('path')
-const names = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('.local-files__file').map(file => file.text())
+const names = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('.local-files__row').map(row => row.text())
+const row = (wrapper: ReturnType<typeof mount>, name: string) =>
+  wrapper.findAll('.local-files__row').find(item => item.text() === name)!
 const crumbs = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('.local-files__crumb').map(crumb => crumb.text())
 
 describe('LocalFileExplorer', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lists the selected workspace with folders first and walks its directories', async () => {
+  it('lists the workspace root with folders first and expands directories lazily', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url.startsWith(`${BASE}/files`)) {
@@ -40,24 +42,23 @@ describe('LocalFileExplorer', () => {
 
     expect(wrapper.get('.local-files__connection').text()).toBe('已连接')
     expect(names(wrapper)).toEqual(['docs', '2-readme.md', '10-notes.md', 'zeta.md'])
-    expect(crumbs(wrapper)).toEqual(['blog'])
-    expect(wrapper.get('.local-files__crumb').attributes('title')).toBe(ROOT)
-    expect(wrapper.get('.local-files__up').attributes('disabled')).toBeDefined()
+    // 目录树模式下没有「上一层」导航，路径栏只在打开文件后出现。
+    expect(wrapper.find('.local-files__up').exists()).toBe(false)
+    expect(wrapper.find('.local-files__pathbar').exists()).toBe(false)
 
-    await wrapper.findAll('.local-files__file').find(file => file.text() === 'docs')!.trigger('click')
+    await row(wrapper, 'docs').trigger('click')
     await flushPromises()
-    expect(names(wrapper)).toEqual(['images', 'guide.md'])
-    expect(crumbs(wrapper)).toEqual(['blog', 'docs'])
-    expect(wrapper.find('.local-files__up').attributes('disabled')).toBeUndefined()
+    expect(names(wrapper)).toEqual(['docs', 'images', 'guide.md', '2-readme.md', '10-notes.md', 'zeta.md'])
+    expect(row(wrapper, 'docs').attributes('aria-expanded')).toBe('true')
 
-    await wrapper.get('.local-files__up').trigger('click')
+    await row(wrapper, 'docs').trigger('click')
     await flushPromises()
-    expect(crumbs(wrapper)).toEqual(['blog'])
-    expect(fetchMock.mock.calls.map(([input]) => requestedPath(input))).toEqual(['.', 'docs', '.'])
+    expect(names(wrapper)).toEqual(['docs', '2-readme.md', '10-notes.md', 'zeta.md'])
+    expect(fetchMock.mock.calls.map(([input]) => requestedPath(input))).toEqual(['.', 'docs'])
     wrapper.unmount()
   })
 
-  it('filters the current directory by name and clears with the filter', async () => {
+  it('filters the loaded tree by name and clears with the filter', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => listing('.', [['README.md', 'file'], ['draft.md', 'file'], ['src', 'directory']])))
     const wrapper = mount(LocalFileExplorer)
     await flushPromises()
@@ -68,12 +69,15 @@ describe('LocalFileExplorer', () => {
     wrapper.unmount()
   })
 
-  it('opens files into numbered, read-only tabs and closes them', async () => {
+  it('opens files into numbered, read-only tabs with path crumbs and closes them', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.startsWith(`${BASE}/files`)) return listing('.', [['notes.txt', 'file']])
+      if (url.startsWith(`${BASE}/files`)) return listing('.', [['notes.txt', 'file'], ['docs', 'directory']])
+      if (url.startsWith(`${BASE}/file?path=docs%2Fguide.md`)) {
+        return jsonResponse({ workspaceRoot: ROOT, path: 'docs/guide.md', content: 'first\r\nsecond\r\n', version: 'version-1' })
+      }
       if (url.startsWith(`${BASE}/file?path=notes.txt`)) {
-        return jsonResponse({ workspaceRoot: ROOT, path: 'notes.txt', content: 'first\r\nsecond\r\n', version: 'version-1' })
+        return jsonResponse({ workspaceRoot: ROOT, path: 'notes.txt', content: 'alpha', version: 'version-1' })
       }
       throw new Error(`Unexpected request: ${url}`)
     })
@@ -82,17 +86,18 @@ describe('LocalFileExplorer', () => {
     await flushPromises()
     expect(wrapper.get('.local-files__empty-preview').text()).toContain('选择文件以预览')
 
-    await wrapper.get('.local-files__file').trigger('click')
+    await row(wrapper, 'notes.txt').trigger('click')
     await flushPromises()
     expect(wrapper.findAll('[role="tab"]').map(tab => tab.text())).toEqual(['notes.txt'])
-    expect(wrapper.findAll('.local-files__line-number').map(line => line.text())).toEqual(['1', '2', '3'])
-    expect(wrapper.findAll('.local-files__line-text').map(line => line.text())).toEqual(['first', 'second', ''])
-    expect(wrapper.text()).toContain('3 行')
+    expect(wrapper.findAll('.local-files__line-number').map(line => line.text())).toEqual(['1'])
+    expect(wrapper.findAll('.local-files__line-text').map(line => line.text())).toEqual(['alpha'])
+    expect(crumbs(wrapper)).toEqual(['blog', 'notes.txt'])
     // Version tokens belong to the editable Workbench chain; the preview never shows or sends them.
     expect(wrapper.text()).not.toContain('version-1')
+    expect(wrapper.find('.local-files__open-item').exists()).toBe(true)
 
     await wrapper.get('[aria-label="关闭 notes.txt"]').trigger('click')
-    expect(wrapper.find('.local-files__tabs').exists()).toBe(false)
+    expect(wrapper.findAll('[role="tab"]')).toHaveLength(0)
     expect(wrapper.get('.local-files__empty-preview').text()).toContain('选择文件以预览')
     wrapper.unmount()
   })
@@ -105,14 +110,13 @@ describe('LocalFileExplorer', () => {
       'tool.zip': { kind: 'unsupported', content: '', format: 'zip', reason: 'ZIP 压缩包（ZIP，2048 字节）暂不支持预览', version: null },
     }
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input)
-      if (url.startsWith(`${BASE}/files`)) return listing('.', [['paper.docx', 'file'], ['logo.png', 'file'], ['legacy.txt', 'file'], ['tool.zip', 'file']])
+      if (String(input).startsWith(`${BASE}/files`)) return listing('.', [['paper.docx', 'file'], ['logo.png', 'file'], ['legacy.txt', 'file'], ['tool.zip', 'file']])
       return jsonResponse({ workspaceRoot: ROOT, path: requestedPath(input), ...files[requestedPath(input) as string] })
     }))
     const wrapper = mount(LocalFileExplorer)
     await flushPromises()
     const open = async (name: string) => {
-      await wrapper.findAll('.local-files__file').find(file => file.text() === name)!.trigger('click')
+      await row(wrapper, name).trigger('click')
       await flushPromises()
     }
 
@@ -129,8 +133,9 @@ describe('LocalFileExplorer', () => {
     expect(wrapper.get('.local-files__document-meta').text()).toBe('gb18030')
 
     await open('tool.zip')
-    expect(wrapper.get('.local-files__message').text()).toContain('ZIP 压缩包（ZIP，2048 字节）暂不支持预览')
-    expect(wrapper.find('[aria-label="复制文件内容"]').exists()).toBe(false)
+    expect(wrapper.get('.local-files__empty-preview').text()).toContain('ZIP 压缩包（ZIP，2048 字节）暂不支持预览')
+    expect(wrapper.get('[aria-label="复制文件内容"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('.local-files__line').exists()).toBe(false)
     expect(wrapper.findAll('[role="tab"]')).toHaveLength(4)
     wrapper.unmount()
   })
@@ -142,7 +147,7 @@ describe('LocalFileExplorer', () => {
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('尚未信任工作区')
     expect(wrapper.get('.local-files__connection').text()).toBe('未信任')
-    expect(wrapper.find('.local-files__file').exists()).toBe(false)
+    expect(wrapper.find('.local-files__row').exists()).toBe(false)
 
     reply = jsonResponse({ detail: 'Not Found' }, 404)
     await wrapper.get('[role="alert"] button').trigger('click')
@@ -154,7 +159,7 @@ describe('LocalFileExplorer', () => {
     await wrapper.get('[role="alert"] button').trigger('click')
     await flushPromises()
     reply = jsonResponse({ detail: 'workspace path not found' }, 404)
-    await wrapper.get('.local-files__file').trigger('click')
+    await row(wrapper, 'gone.txt').trigger('click')
     await flushPromises()
     expect(wrapper.get('.local-files__preview-error').text()).toContain('目录或文件已不存在')
     expect(wrapper.find('.local-files__line').exists()).toBe(false)
@@ -170,7 +175,7 @@ describe('LocalFileExplorer', () => {
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(LocalFileExplorer, { props: { streaming: true } })
     await flushPromises()
-    await wrapper.get('.local-files__file').trigger('click')
+    await row(wrapper, 'notes.txt').trigger('click')
     await flushPromises()
     expect(wrapper.get('.local-files__line-text').text()).toBe('before')
     const before = fetchMock.mock.calls.length
@@ -181,9 +186,33 @@ describe('LocalFileExplorer', () => {
 
     window.dispatchEvent(new Event('workspace-authorization-changed'))
     await flushPromises()
-    expect(wrapper.find('.local-files__tabs').exists()).toBe(false)
+    expect(wrapper.findAll('[role="tab"]')).toHaveLength(0)
     expect(wrapper.get('.local-files__empty-preview').text()).toContain('选择文件以预览')
     expect(requestedPath(fetchMock.mock.calls[fetchMock.mock.calls.length - 1]![0])).toBe('.')
+    wrapper.unmount()
+  })
+
+  it('walks back and forward through opened files', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).startsWith(`${BASE}/files`)
+      ? listing('.', [['a.txt', 'file'], ['b.txt', 'file']])
+      : jsonResponse({ workspaceRoot: ROOT, path: requestedPath(input), content: requestedPath(input) || '', version: 'v1' })))
+    const wrapper = mount(LocalFileExplorer)
+    await flushPromises()
+    await row(wrapper, 'a.txt').trigger('click')
+    await flushPromises()
+    await row(wrapper, 'b.txt').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.local-files__line-text').text()).toBe('b.txt')
+
+    await wrapper.get('[aria-label="后退"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.local-files__line-text').text()).toBe('a.txt')
+    expect(wrapper.get('[aria-label="后退"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[aria-label="前进"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.local-files__line-text').text()).toBe('b.txt')
+    expect(wrapper.get('[aria-label="前进"]').attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
 
@@ -194,7 +223,7 @@ describe('LocalFileExplorer', () => {
       : jsonResponse({ workspaceRoot: ROOT, path: 'big.log', content, version: 'v1' })))
     const wrapper = mount(LocalFileExplorer)
     await flushPromises()
-    await wrapper.get('.local-files__file').trigger('click')
+    await row(wrapper, 'big.log').trigger('click')
     await flushPromises()
     expect(wrapper.findAll('.local-files__line')).toHaveLength(3000)
     expect(wrapper.get('.local-files__read-more').text()).toBe('显示更多行（还有 5 行）')
