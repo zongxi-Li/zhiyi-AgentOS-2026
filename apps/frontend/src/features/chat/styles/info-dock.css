@@ -412,6 +412,18 @@
   display: flex;
   justify-content: center;
   padding-top: 14px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.chat-info-dock__rail:hover {
+  box-shadow: inset 2px 0 var(--primary-color);
+}
+
+/* 拉出过程中裁切内容，避免文字和终端跟着窄轨挤成一列。 */
+.chat-info-dock.opening > :not(.chat-info-dock__resizer) {
+  min-width: 280px;
 }
 
 .chat-info-dock__expand {

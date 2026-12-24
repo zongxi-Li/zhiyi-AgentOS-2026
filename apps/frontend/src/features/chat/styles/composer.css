@@ -271,15 +271,6 @@
 
 }
 
-@media (max-width: 1100px) {
-
-  /* 窄窗口收起对话信息栏，保证消息列可用宽度 */
-  .chat-main {
-    grid-template-columns: 1fr;
-  }
-
-  .chat-info-dock {
-    display: none;
-  }
-
-}
+/* 窄窗口不再用 CSS 硬隐藏信息栏：ChatView 的 syncChatInfoWithViewport 会在
+   chat-main 放不下「信息栏最小宽 + 对话区保底宽」时自动收成 32px 细条，
+   保留展开按钮。这里若再 display:none 会连展开入口一起干掉。 */

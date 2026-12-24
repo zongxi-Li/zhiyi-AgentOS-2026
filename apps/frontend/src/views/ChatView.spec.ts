@@ -541,6 +541,89 @@ describe('ChatView ACG progress integration', () => {
     }
   })
 
+  it('collapses when dragged past 280px and restores the previous preferred width', async () => {
+    const { wrapper } = await mountPage('?workspace=chat')
+    try {
+      const dock = wrapper.get('.chat-info-dock')
+      const handle = dock.get('.chat-info-dock__resizer')
+      const width = Number(handle.attributes('aria-valuenow'))
+      handle.element.dispatchEvent(new MouseEvent('pointerdown', { clientX: 500, button: 0 }))
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: 500 + width - 280 }))
+      await flushPromises()
+      expect(handle.attributes('aria-valuenow')).toBe('280')
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: 500 + width - 260 }))
+      window.dispatchEvent(new MouseEvent('pointerup'))
+      await flushPromises()
+      expect((dock.element as HTMLElement).style.width).toBe('32px')
+      expect(localStorage.getItem('chat.chat_info_collapsed.v2')).toBe('1')
+      await dock.get('.chat-info-dock__expand').trigger('click')
+      expect((dock.element as HTMLElement).style.width).toBe(`${width}px`)
+      expect(localStorage.getItem('chat.chat_info_width')).toBeNull()
+    } finally { wrapper.unmount() }
+  })
+
+  it('pulls the collapsed rail left, snaps short pulls open and ignores cancelled drags', async () => {
+    localStorage.setItem('chat.chat_info_collapsed.v2', '1')
+    const { wrapper } = await mountPage('?workspace=chat')
+    try {
+      const dock = wrapper.get('.chat-info-dock')
+      const width = () => (dock.element as HTMLElement).style.width
+      const pull = async (distance: number) => {
+        dock.get('.chat-info-dock__rail').element.dispatchEvent(new MouseEvent('pointerdown', { clientX: 800 }))
+        window.dispatchEvent(new MouseEvent('pointermove', { clientX: 800 - distance }))
+        await flushPromises()
+      }
+      await pull(5)
+      window.dispatchEvent(new MouseEvent('pointerup'))
+      expect(width()).toBe('32px')
+      await pull(100)
+      expect(width()).toBe('132px')
+      window.dispatchEvent(new MouseEvent('pointercancel'))
+      await flushPromises()
+      expect(width()).toBe('32px')
+      expect(localStorage.getItem('chat.chat_info_collapsed.v2')).toBe('1')
+      await pull(100)
+      window.dispatchEvent(new MouseEvent('pointerup'))
+      await flushPromises()
+      expect(width()).toBe('280px')
+      await dock.get('.chat-info-dock__collapse').trigger('click')
+      await pull(350)
+      expect(width()).toBe('382px')
+      window.dispatchEvent(new MouseEvent('pointerup'))
+      await flushPromises()
+      expect(width()).toBe('382px')
+      expect(localStorage.getItem('chat.chat_info_width')).toBe('382')
+      expect(localStorage.getItem('chat.chat_info_collapsed.v2')).toBe('0')
+    } finally { wrapper.unmount() }
+  })
+
+  it('compresses and folds after a wide-screen expand, respecting narrow overrides until 920px', async () => {
+    const { wrapper } = await mountPage('?workspace=chat')
+    try {
+      const main = wrapper.get('.chat-main').element
+      const dock = wrapper.get('.chat-info-dock')
+      const resize = async (width: number) => {
+        Object.defineProperty(main, 'clientWidth', { configurable: true, value: width })
+        window.dispatchEvent(new Event('resize'))
+        await flushPromises()
+        return (dock.element as HTMLElement).style.width
+      }
+      const original = await resize(1100)
+      expect(await resize(850)).toBe('290px')
+      await dock.get('.chat-info-dock__collapse').trigger('click')
+      await dock.get('.chat-info-dock__expand').trigger('click')
+      expect(await resize(839)).toBe('32px')
+      expect(await resize(919)).toBe('32px')
+      expect(localStorage.getItem('chat.chat_info_collapsed.v2')).toBe('0')
+      expect(await resize(920)).toBe(original)
+      expect(await resize(800)).toBe('32px')
+      await dock.get('.chat-info-dock__expand').trigger('click')
+      expect(await resize(790)).toBe('280px')
+      expect(await resize(920)).toBe(original)
+      expect(await resize(839)).toBe('32px')
+    } finally { wrapper.unmount() }
+  })
+
   it('sends messages on legacy Agent URLs through Chat without creating a Mission', async () => {
     const { wrapper } = await mountPage('?workspace=agent')
     await wrapper.get('.composer-card textarea').setValue('制定一个跨部门产品发布计划')

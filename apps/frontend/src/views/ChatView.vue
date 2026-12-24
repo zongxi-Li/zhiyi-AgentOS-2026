@@ -416,12 +416,12 @@
       <aside
 
         class="chat-info-dock"
-        :class="{ collapsed: chatInfoCollapsed, resizing: chatInfoResizing }"
-        :style="{ width: `${chatInfoCollapsed ? CHAT_INFO_COLLAPSED_WIDTH : effectiveChatInfoWidth}px` }"
+        :class="{ collapsed: chatInfoRailVisible, resizing: chatInfoResizing, opening: chatInfoOpening }"
+        :style="{ width: `${chatInfoDisplayWidth}px` }"
         aria-label="对话信息"
       >
         <div
-          v-if="!chatInfoCollapsed"
+          v-if="!chatInfoRailVisible"
           class="chat-info-dock__resizer"
           role="separator"
           aria-label="调整信息栏宽度"
@@ -430,13 +430,13 @@
           :aria-valuemax="chatInfoMaxWidth"
           :aria-valuenow="effectiveChatInfoWidth"
           tabindex="0"
-          title="拖动调整宽度，双击恢复默认"
+          title="拖动调整宽度，向右拖过最小宽度收起，双击恢复默认"
           @pointerdown="startChatInfoResize"
           @keydown="handleChatInfoResizeKeydown"
           @dblclick="resetChatInfoWidth"
         ><span aria-hidden="true"></span></div>
 
-        <template v-if="!chatInfoCollapsed">
+        <template v-if="!chatInfoRailVisible">
           <header class="chat-info-dock__header">
             <span class="chat-info-dock__eyebrow">对话信息</span>
             <button
@@ -570,10 +570,11 @@
             </div>
         </template>
 
-        <div v-else class="chat-info-dock__rail">
+        <div v-else class="chat-info-dock__rail" title="向左拖动展开对话信息栏" @pointerdown="startChatInfoResize">
           <button
             type="button"
             class="chat-info-dock__expand"
+            @pointerdown.stop
             :class="{ 'has-pending': pendingWorkApprovalCount }"
             :aria-label="pendingWorkApprovalCount ? `展开对话信息栏（${pendingWorkApprovalCount} 项待审批）` : '展开对话信息栏'"
             :title="pendingWorkApprovalCount ? `展开对话信息栏（${pendingWorkApprovalCount} 项待审批）` : '展开对话信息栏'"
@@ -763,7 +764,14 @@ const CHAT_INFO_MAX_WIDTH = 960
 // 收起态细条宽度：用户裁定从 44 收窄到 32，只保留展开按钮的通过性
 const CHAT_INFO_COLLAPSED_WIDTH = 32
 const CHAT_INFO_MIN_CONVERSATION_WIDTH = 560
+// 窄窗口自动收起：信息栏最小宽 + 对话区保底宽都放不下时整体收起；回差 80 避免临界点反复开合。
+const CHAT_INFO_COLLAPSE_MAIN_WIDTH = CHAT_INFO_MIN_WIDTH + CHAT_INFO_MIN_CONVERSATION_WIDTH
+const CHAT_INFO_RESTORE_MAIN_WIDTH = CHAT_INFO_COLLAPSE_MAIN_WIDTH + 80
 const chatInfoCollapsed = ref(localStorage.getItem(CHAT_INFO_COLLAPSED_KEY) !== '0')
+// 自动收起只改内存态、不落盘：窄窗口不该污染用户保存的「展开」偏好。
+const chatInfoAutoCollapsed = ref(false)
+let chatInfoViewportOverride = false
+const chatInfoPanelCollapsed = computed(() => chatInfoCollapsed.value || chatInfoAutoCollapsed.value)
 const dockGeometry = useDockedWorkspaceGeometry()
 const chatInfoWidth = dockGeometry.rightWidth
 const chatInfoResizing = ref(false)
@@ -947,6 +955,11 @@ const {
 // —— 信息栏停靠宽度：拖拽/键盘/双击复位，镜像 agent-panel 的交互 ——
 const chatInfoResizeStartX = ref(0)
 let chatInfoResizeStartWidth = CHAT_INFO_MIN_WIDTH
+const chatInfoDragWidth = ref<number | null>(null)
+let chatInfoDragFromRail = false
+let chatInfoPointerId: number | undefined
+const chatInfoOpening = computed(() => chatInfoResizing.value && chatInfoDragFromRail && chatInfoDragWidth.value !== null)
+const chatInfoRailVisible = computed(() => chatInfoPanelCollapsed.value && !chatInfoOpening.value)
 
 const defaultChatInfoWidth = () => {
   return clampChatInfoWidth(CHAT_INFO_DEFAULT_WIDTH)
@@ -962,7 +975,13 @@ const clampChatInfoWidth = (width: number) => {
 }
 
 const chatInfoMaxWidth = computed(() => clampChatInfoWidth(CHAT_INFO_MAX_WIDTH))
-const effectiveChatInfoWidth = computed(() => clampChatInfoWidth(chatInfoWidth.value))
+const effectiveChatInfoWidth = computed(() => clampChatInfoWidth(chatInfoDragWidth.value ?? chatInfoWidth.value))
+const chatInfoDisplayWidth = computed(() => {
+  if (chatInfoRailVisible.value) return CHAT_INFO_COLLAPSED_WIDTH
+  // 拉出时跟手显示，松手才吸附到最小可用宽度。
+  if (chatInfoOpening.value) return Math.min(chatInfoDragWidth.value!, chatInfoMaxWidth.value)
+  return effectiveChatInfoWidth.value
+})
 
 const persistChatInfoWidth = () => {
   localStorage.setItem(CHAT_INFO_WIDTH_KEY, String(chatInfoWidth.value))
@@ -970,14 +989,33 @@ const persistChatInfoWidth = () => {
 }
 
 const handleChatInfoResizeMove = (event: PointerEvent) => {
-  if (!chatInfoResizing.value) return
-  chatInfoWidth.value = clampChatInfoWidth(chatInfoResizeStartWidth + chatInfoResizeStartX.value - event.clientX)
+  if (!chatInfoResizing.value || event.pointerId !== chatInfoPointerId) return
+  const width = chatInfoResizeStartWidth + chatInfoResizeStartX.value - event.clientX
+  if (chatInfoDragFromRail) {
+    chatInfoDragWidth.value = width >= CHAT_INFO_COLLAPSED_WIDTH + 12 ? width : null
+    return
+  }
+  // 先判断原始拖动距离，折叠时保留本次拖动前的展开宽度。
+  if (width < CHAT_INFO_MIN_WIDTH) {
+    chatInfoDragWidth.value = null
+    stopChatInfoResize()
+    setChatInfoCollapsed(true)
+    return
+  }
+  chatInfoDragWidth.value = width
 }
 
-const stopChatInfoResize = () => {
-  if (!chatInfoResizing.value) return
+const stopChatInfoResize = (event?: PointerEvent) => {
+  if (!chatInfoResizing.value || (event && event.pointerId !== chatInfoPointerId)) return
   chatInfoResizing.value = false
-  persistChatInfoWidth()
+  if (chatInfoDragWidth.value !== null && event?.type === 'pointerup') {
+    if (chatInfoDragFromRail) setChatInfoCollapsed(false)
+    chatInfoWidth.value = effectiveChatInfoWidth.value
+    persistChatInfoWidth()
+  }
+  chatInfoDragFromRail = false
+  chatInfoPointerId = undefined
+  chatInfoDragWidth.value = null
   document.body.style.cursor = ''
   document.body.style.userSelect = ''
   window.removeEventListener('pointermove', handleChatInfoResizeMove)
@@ -986,10 +1024,17 @@ const stopChatInfoResize = () => {
 }
 
 const startChatInfoResize = (event: PointerEvent) => {
-  if (event.button !== 0) return
+  if (event.button !== 0 || chatInfoResizing.value) return
   event.preventDefault()
+  chatInfoPointerId = event.pointerId
+  chatInfoDragFromRail = chatInfoPanelCollapsed.value
+  // 拉出时窄轨会被内容替换，由始终存在的 aside 捕获指针。
+  const dock = (event.currentTarget as HTMLElement).parentElement
+  if (chatInfoDragFromRail && event.isTrusted && dock?.isConnected) {
+    dock.setPointerCapture?.(event.pointerId)
+  }
   chatInfoResizeStartX.value = event.clientX
-  chatInfoResizeStartWidth = effectiveChatInfoWidth.value
+  chatInfoResizeStartWidth = chatInfoDragFromRail ? CHAT_INFO_COLLAPSED_WIDTH : effectiveChatInfoWidth.value
   chatInfoResizing.value = true
   document.body.style.cursor = 'col-resize'
   document.body.style.userSelect = 'none'
@@ -1011,6 +1056,11 @@ const handleChatInfoResizeKeydown = (event: KeyboardEvent) => {
   } else if (event.key === 'ArrowLeft') {
     chatInfoWidth.value = clampChatInfoWidth(effectiveChatInfoWidth.value + 8)
   } else if (event.key === 'ArrowRight') {
+    if (effectiveChatInfoWidth.value === CHAT_INFO_MIN_WIDTH) {
+      event.preventDefault()
+      setChatInfoCollapsed(true)
+      return
+    }
     chatInfoWidth.value = clampChatInfoWidth(effectiveChatInfoWidth.value - 8)
   } else {
     return
@@ -1023,14 +1073,35 @@ const handleChatInfoResizeKeydown = (event: KeyboardEvent) => {
 // persist=false 用于程序化开合（如待审批自动展开）：不落盘，登录默认仍以用户显式选择为准。
 const setChatInfoCollapsed = (value: boolean, persist = true) => {
   chatInfoCollapsed.value = value
+  // 窄窗口里主动展开（用户点击或待审批自动展开）视为接管：本次窄窗口内不再自动收起。
+  if (!value) {
+    const mainWidth = chatInfoMainWidth.value || chatInfoViewportWidth.value
+    chatInfoViewportOverride = chatInfoAutoCollapsed.value || mainWidth < CHAT_INFO_COLLAPSE_MAIN_WIDTH
+    chatInfoAutoCollapsed.value = false
+  }
   if (persist) localStorage.setItem(CHAT_INFO_COLLAPSED_KEY, value ? '1' : '0')
+}
+
+// 窄窗口自动收起：信息栏压到最小宽后对话区仍不足保底宽度时整体收起，窗口拉回再恢复。
+const syncChatInfoWithViewport = () => {
+  const mainWidth = chatInfoMainWidth.value || chatInfoViewportWidth.value
+  if (mainWidth >= CHAT_INFO_RESTORE_MAIN_WIDTH) {
+    chatInfoViewportOverride = false
+    chatInfoAutoCollapsed.value = false
+    return
+  }
+  if (mainWidth >= CHAT_INFO_COLLAPSE_MAIN_WIDTH) return
+  if (chatInfoViewportOverride || chatInfoCollapsed.value) return
+  chatInfoAutoCollapsed.value = true
 }
 
 // 视口变化时回收超宽的信息栏，保证消息列可用宽度
 const handleChatInfoViewportResize = () => {
   chatInfoViewportWidth.value = window.innerWidth
   chatInfoMainWidth.value = chatMainRef.value?.clientWidth || 0
+  syncChatInfoWithViewport()
 }
+watch([chatInfoViewportWidth, chatInfoMainWidth], syncChatInfoWithViewport)
 
 const getWorkflowPanelHardMaxHeight = () => {
   const panelHeight = chatPanelRef.value?.clientHeight || window.innerHeight
@@ -1491,8 +1562,8 @@ watch(chatInfoTarget, target => {
 
 // 有待审批而信息栏收起时自动展开并切到「命令与执行」，避免审批被藏住卡住整轮对话
 watch(pendingWorkApprovalCount, (count, previous) => {
-  if (count > previous && (chatInfoCollapsed.value || chatInfoTab.value !== 'work')) {
-    if (chatInfoCollapsed.value) setChatInfoCollapsed(false, false)
+  if (count > previous && (chatInfoPanelCollapsed.value || chatInfoTab.value !== 'work')) {
+    if (chatInfoPanelCollapsed.value) setChatInfoCollapsed(false, false)
     chatInfoTab.value = 'work'
   }
 })
@@ -2281,6 +2352,7 @@ onActivated(async () => {
   viewSuspended = false
   viewActive = true
   attachViewEvents()
+  handleChatInfoViewportResize()
   if (chatMainRef.value) chatInfoResizeObserver?.observe(chatMainRef.value)
   if (composerRef.value) composerResizeObserver?.observe(composerRef.value)
   if (chatPanelRef.value) heroScaleObserver?.observe(chatPanelRef.value)
