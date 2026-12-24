@@ -12,9 +12,10 @@
             v-if="showNavigation"
             :width="sidebarAsideWidth"
             class="app-sidebar collapsed"
-            :class="{ 'chat-panel-open': secondaryNavOpen, resizing: chatPanelResizing }"
+            :class="{ 'chat-panel-open': secondaryNavOpen, resizing: chatPanelResizing, opening: secondaryNavOpen && !chatNavOpen }"
           >
-          <div class="primary-sidebar">
+          <div class="primary-sidebar" :class="{ 'can-pull': isChatRoute && !chatNavOpen }"
+            @pointerdown="startChatPanelPull">
           <!-- Main Navigation -->
           <div class="sidebar-nav" ref="sidebarNav">
             <el-menu
@@ -93,10 +94,10 @@
           </div>
 
             <section
-              v-if="chatNavOpen"
+              v-if="secondaryNavOpen"
               id="chat-side-panel"
               class="chat-side-panel"
-              :style="{ width: `${chatPanelWidth}px` }"
+              :style="{ width: `${chatPanelDisplayWidth}px` }"
               aria-label="聊天项目"
             >
               <div class="chat-panel-content">
@@ -168,21 +169,24 @@
                   </span>
                 </button>
               </div>
-              <div
-                class="chat-panel-resizer"
-                role="separator"
-                aria-label="调整聊天子栏宽度"
-                aria-orientation="vertical"
-                :aria-valuemin="CHAT_PANEL_MIN_WIDTH"
-                :aria-valuemax="CHAT_PANEL_MAX_WIDTH"
-                :aria-valuenow="chatPanelWidth"
-                tabindex="0"
-                title="拖动调整宽度，双击恢复默认"
-                @pointerdown="startChatPanelResize"
-                @keydown="handleChatPanelResizeKeydown"
-                @dblclick="resetChatPanelWidth"
-              ></div>
             </section>
+
+            <!-- 拖拽手柄挂在 aside 右缘：收起后仍然在，可从边缘向右拖出（VS Code 式） -->
+            <div
+              class="chat-panel-resizer"
+              :class="{ 'is-collapsed': !secondaryNavOpen }"
+              role="separator"
+              aria-label="调整聊天子栏宽度"
+              aria-orientation="vertical"
+              :aria-valuemin="chatNavOpen ? CHAT_PANEL_MIN_WIDTH : 0"
+              :aria-valuemax="CHAT_PANEL_MAX_WIDTH"
+              :aria-valuenow="chatPanelDisplayWidth"
+              tabindex="0"
+              :title="chatNavOpen ? '拖动调整宽度，向左拖过最小宽度收起，双击恢复默认' : '向右拖动展开对话子栏'"
+              @pointerdown="startChatPanelResize"
+              @keydown="handleChatPanelResizeKeydown"
+              @dblclick="resetChatPanelWidth"
+            ></div>
           </el-aside>
 
           <!-- Main Content Area -->
@@ -335,6 +339,10 @@ const CHAT_PANEL_MAX_WIDTH = 520
 const dockGeometry = useDockedWorkspaceGeometry()
 const chatPanelWidth = dockGeometry.leftWidth
 const chatPanelResizing = ref(false)
+const CHAT_PANEL_REOPEN_DRAG = 12
+const chatPanelDragWidth = ref<number | null>(null)
+let chatPanelDragFromCollapsed = false
+let chatPanelPointerId: number | undefined
 const recentConversations = ref<Conversation[]>([])
 type SidebarActionTarget = { conversation: Conversation }
 const sidebarActionMenu = reactive<{ target: SidebarActionTarget | null; x: number; y: number }>({ target: null, x: 0, y: 0 })
@@ -363,10 +371,51 @@ const workspaceHistoryCount = computed(() => visibleRecentConversations.value.le
 const conversationListLoading = ref(false)
 const conversationListError = ref(false)
 const isAcgRoute = computed(() => isAcgPath(route.path))
-const secondaryNavOpen = computed(() => chatNavOpen.value)
+const secondaryNavOpen = computed(() => chatNavOpen.value || chatPanelDragWidth.value !== null)
 // 侧边栏固定为图标窄栏：展开宽栏与移动端抽屉已退役，唯一可变宽度是对话子栏。
 const COLLAPSED_SIDEBAR_WIDTH = 48
-const sidebarAsideWidth = computed(() => `${secondaryNavOpen.value ? COLLAPSED_SIDEBAR_WIDTH + chatPanelWidth.value : COLLAPSED_SIDEBAR_WIDTH}px`)
+// 窄窗口下的两段式退让：① 主区至少保留 MAIN_MIN_WIDTH，子栏先按可用空间收窄（不小于最小宽）；
+// ② 可用空间不足子栏最小宽时整体收起，而不是把主区挤成一条缝。窗口回到宽档再自动恢复。
+const MAIN_MIN_WIDTH = 560
+const PANEL_MIN_VIEWPORT = COLLAPSED_SIDEBAR_WIDTH + CHAT_PANEL_MIN_WIDTH + MAIN_MIN_WIDTH
+const PANEL_RESTORE_VIEWPORT = PANEL_MIN_VIEWPORT + 80 // 回差：避免在临界点反复开合
+const viewportWidth = ref(typeof window === 'undefined' ? PANEL_RESTORE_VIEWPORT : window.innerWidth)
+// 展示宽度 = 用户偏好宽度与「主区留足后的可用空间」取小；偏好值本身不改动、不落盘。
+const chatPanelMaxWidth = computed(() => {
+  const room = viewportWidth.value - COLLAPSED_SIDEBAR_WIDTH - MAIN_MIN_WIDTH
+  return Math.max(CHAT_PANEL_MIN_WIDTH, Math.min(CHAT_PANEL_MAX_WIDTH, room))
+})
+const effectiveChatPanelWidth = computed(() => Math.min(chatPanelWidth.value, chatPanelMaxWidth.value))
+// 自动收起只改内存态（不写偏好）；窄窗口内用户手动打开则本次窄窗口不再自动收起。
+let autoCollapsedByViewport = false
+let viewportManualOverride = false
+const markManualChatPanelToggle = (open: boolean) => {
+  autoCollapsedByViewport = false
+  if (open && viewportWidth.value < PANEL_MIN_VIEWPORT) viewportManualOverride = true
+}
+const syncChatPanelWithViewport = () => {
+  if (viewportWidth.value >= PANEL_RESTORE_VIEWPORT) {
+    viewportManualOverride = false
+    if (autoCollapsedByViewport && isChatRoute.value && !chatNavOpen.value) {
+      autoCollapsedByViewport = false
+      chatNavOpen.value = true
+      void loadRecentConversations()
+    }
+    return
+  }
+  if (viewportWidth.value >= PANEL_MIN_VIEWPORT) return
+  if (viewportManualOverride || !chatNavOpen.value) return
+  chatNavOpen.value = false
+  autoCollapsedByViewport = true
+}
+const handleViewportResize = () => { viewportWidth.value = window.innerWidth || document.documentElement.clientWidth }
+let viewportObserver: ResizeObserver | null = null
+watch(viewportWidth, syncChatPanelWithViewport)
+const chatPanelDisplayWidth = computed(() => {
+  if (chatPanelDragWidth.value === null) return chatNavOpen.value ? effectiveChatPanelWidth.value : 0
+  return Math.min(chatPanelDragWidth.value, chatPanelMaxWidth.value)
+})
+const sidebarAsideWidth = computed(() => `${COLLAPSED_SIDEBAR_WIDTH + chatPanelDisplayWidth.value}px`)
 let chatPanelResizeStartX = 0
 let chatPanelResizeStartWidth = CHAT_PANEL_DEFAULT_WIDTH
 const sidebarUserName = computed(() => {
@@ -447,6 +496,7 @@ const handleChatNavToggle = async () => {
   if (route.path.startsWith('/chat')) {
     chatNavOpen.value = !chatNavOpen.value
     localStorage.setItem(CHAT_NAV_OPEN_KEY, chatNavOpen.value ? '1' : '0')
+    markManualChatPanelToggle(chatNavOpen.value)
     if (chatNavOpen.value) void loadRecentConversations()
   } else {
     // Open with the destination route, after asynchronous target validation.
@@ -516,6 +566,7 @@ const toggleChatPanelShortcut = () => {
   if (!isChatRoute.value) return
   chatNavOpen.value = !chatNavOpen.value
   localStorage.setItem(CHAT_NAV_OPEN_KEY, chatNavOpen.value ? '1' : '0')
+  markManualChatPanelToggle(chatNavOpen.value)
   if (chatNavOpen.value) void loadRecentConversations()
 }
 
@@ -706,6 +757,7 @@ watch(
         chatNavOpen.value = localStorage.getItem(CHAT_NAV_OPEN_KEY) !== '0'
         if (chatNavOpen.value) void loadRecentConversations()
       }
+      syncChatPanelWithViewport()
     }
     else if (chatNavOpen.value) closeChatPanel()
     if (isAcgPath(route.path)) {
@@ -822,14 +874,33 @@ const persistChatPanelWidth = () => {
 }
 
 const handleChatPanelResizeMove = (event: PointerEvent) => {
-  if (!chatPanelResizing.value) return
-  chatPanelWidth.value = clampChatPanelWidth(chatPanelResizeStartWidth + event.clientX - chatPanelResizeStartX)
+  if (!chatPanelResizing.value || event.pointerId !== chatPanelPointerId) return
+  const raw = chatPanelResizeStartWidth + event.clientX - chatPanelResizeStartX
+  if (chatPanelDragFromCollapsed) {
+    chatPanelDragWidth.value = raw >= CHAT_PANEL_REOPEN_DRAG ? raw : null
+    return
+  }
+  if (raw < CHAT_PANEL_MIN_WIDTH) {
+    stopChatPanelResize()
+    chatNavOpen.value = false
+    localStorage.setItem(CHAT_NAV_OPEN_KEY, '0')
+    markManualChatPanelToggle(false)
+    return
+  }
+  chatPanelDragWidth.value = raw
 }
 
-const stopChatPanelResize = () => {
-  if (!chatPanelResizing.value) return
+const stopChatPanelResize = (event?: PointerEvent) => {
+  if (!chatPanelResizing.value || (event && event.pointerId !== chatPanelPointerId)) return
   chatPanelResizing.value = false
-  persistChatPanelWidth()
+  if (event?.type === 'pointerup' && chatPanelDragWidth.value !== null) {
+    chatPanelWidth.value = clampChatPanelWidth(chatPanelDisplayWidth.value)
+    if (chatPanelDragFromCollapsed) openChatPanelByHandle()
+    persistChatPanelWidth()
+  }
+  chatPanelDragWidth.value = null
+  chatPanelPointerId = undefined
+  chatPanelDragFromCollapsed = false
   document.body.style.cursor = ''
   document.body.style.userSelect = ''
   window.removeEventListener('pointermove', handleChatPanelResizeMove)
@@ -837,11 +908,21 @@ const stopChatPanelResize = () => {
   window.removeEventListener('pointercancel', stopChatPanelResize)
 }
 
+const startChatPanelPull = (event: PointerEvent) => {
+  if (!isChatRoute.value || chatNavOpen.value || (event.target as Element).closest('button, a, [role="menuitem"]')) return
+  startChatPanelResize(event)
+}
+
 const startChatPanelResize = (event: PointerEvent) => {
-  if (event.button !== 0) return
+  if (event.button !== 0 || chatPanelResizing.value) return
   event.preventDefault()
+  chatPanelPointerId = event.pointerId
+  const handle = event.currentTarget as HTMLElement
+  if (event.isTrusted && handle.isConnected) handle.setPointerCapture?.(event.pointerId)
   chatPanelResizeStartX = event.clientX
-  chatPanelResizeStartWidth = chatPanelWidth.value
+  chatPanelDragFromCollapsed = !chatNavOpen.value
+  // 以当前实际展示宽度为起点：窗口较窄时子栏已被压缩，从偏好宽度起算会跳变。
+  chatPanelResizeStartWidth = chatPanelDragFromCollapsed ? 0 : effectiveChatPanelWidth.value
   chatPanelResizing.value = true
   document.body.style.cursor = 'col-resize'
   document.body.style.userSelect = 'none'
@@ -850,20 +931,43 @@ const startChatPanelResize = (event: PointerEvent) => {
   window.addEventListener('pointercancel', stopChatPanelResize)
 }
 
+const openChatPanelByHandle = () => {
+  chatNavOpen.value = true
+  localStorage.setItem(CHAT_NAV_OPEN_KEY, '1')
+  markManualChatPanelToggle(true)
+  void loadRecentConversations()
+}
+
 const resetChatPanelWidth = () => {
   chatPanelWidth.value = CHAT_PANEL_DEFAULT_WIDTH
   persistChatPanelWidth()
+  if (!chatNavOpen.value) openChatPanelByHandle()
 }
 
 const handleChatPanelResizeKeydown = (event: KeyboardEvent) => {
   const step = event.shiftKey ? 24 : 8
+
+  if (!chatNavOpen.value) {
+    if (event.key !== 'ArrowRight' && event.key !== 'End' && event.key !== 'Enter') return
+    event.preventDefault()
+    openChatPanelByHandle()
+    return
+  }
 
   if (event.key === 'Home') {
     chatPanelWidth.value = CHAT_PANEL_MIN_WIDTH
   } else if (event.key === 'End') {
     chatPanelWidth.value = CHAT_PANEL_MAX_WIDTH
   } else if (event.key === 'ArrowLeft') {
-    chatPanelWidth.value = clampChatPanelWidth(chatPanelWidth.value - step)
+    // 已在最小宽再往左：与拖拽一致，整体收起。
+    if (effectiveChatPanelWidth.value <= CHAT_PANEL_MIN_WIDTH) {
+      event.preventDefault()
+      chatNavOpen.value = false
+      localStorage.setItem(CHAT_NAV_OPEN_KEY, '0')
+      markManualChatPanelToggle(false)
+      return
+    }
+    chatPanelWidth.value = clampChatPanelWidth(effectiveChatPanelWidth.value - step)
   } else if (event.key === 'ArrowRight') {
     chatPanelWidth.value = clampChatPanelWidth(chatPanelWidth.value + step)
   } else {
@@ -901,6 +1005,13 @@ const guardNativeFileDrop = (event: DragEvent): void => {
 let cancelPreload: (() => void) | undefined
 onMounted(() => {
   if (isDesktop()) cancelPreload = scheduleDesktopPreload(router)
+  window.addEventListener('resize', handleViewportResize)
+  // 兜底：窗口 resize 事件在个别宿主（无边框窗口、缩放切换）不触发时，仍能跟随视口宽度。
+  if (typeof ResizeObserver === 'function') {
+    viewportObserver = new ResizeObserver(handleViewportResize)
+    viewportObserver.observe(document.documentElement)
+  }
+  syncChatPanelWithViewport()
   window.addEventListener('history-refresh', handleHistoryRefresh)
   window.addEventListener('online', handleHistoryRefresh)
   window.addEventListener('acg-runs-refresh', handleHistoryRefresh)
@@ -925,6 +1036,9 @@ onUnmounted(() => {
   cancelPreload?.()
   conversationLoadController?.abort()
   stopChatPanelResize()
+  window.removeEventListener('resize', handleViewportResize)
+  viewportObserver?.disconnect()
+  viewportObserver = null
   disposeAppKeyboardShortcuts?.()
   disposeAppKeyboardShortcuts = null
   window.removeEventListener('history-refresh', handleHistoryRefresh)
@@ -965,6 +1079,12 @@ onUnmounted(() => {
   display: flex;
   flex-direction: row;
   overflow: hidden;
+  /* 窄窗口越过临界点时子栏自动收起：宽度带过渡，拖拽手柄期间不做动画 */
+  transition: width 180ms var(--ease-out, ease);
+}
+
+.app-sidebar.resizing {
+  transition: none;
 }
 
 .primary-sidebar {
@@ -1024,7 +1144,7 @@ onUnmounted(() => {
   position: absolute;
   z-index: 4;
   top: 0;
-  right: -3px;
+  right: 0;
   bottom: 0;
   width: 7px;
   cursor: col-resize;
@@ -1032,11 +1152,16 @@ onUnmounted(() => {
   outline: none;
 }
 
+/* 收起态：手柄仍贴在图标栏右缘，悬停时给一条细线提示可以向右拖出 */
+.chat-panel-resizer.is-collapsed::after {
+  background: color-mix(in srgb, var(--text-muted) 22%, transparent);
+}
+
 .chat-panel-resizer::after {
   content: '';
   position: absolute;
   top: 0;
-  right: 3px;
+  right: 0;
   bottom: 0;
   width: 1px;
   background: transparent;
@@ -1048,6 +1173,20 @@ onUnmounted(() => {
 .app-sidebar.resizing .chat-panel-resizer::after {
   background: var(--primary-color);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary-color) 18%, transparent);
+}
+
+.primary-sidebar.can-pull {
+  cursor: col-resize;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.primary-sidebar.can-pull:hover ~ .chat-panel-resizer::after {
+  background: var(--primary-color);
+}
+
+.app-sidebar.opening .chat-panel-content {
+  min-width: 240px;
 }
 
 .chat-panel-content {

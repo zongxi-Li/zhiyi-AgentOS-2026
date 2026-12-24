@@ -505,6 +505,55 @@ describe('PR-UI-02B actual Shell / Chat / Workbench continuity', () => {
     expect(clear).not.toHaveBeenCalled()
   })
 
+  it('pulls out the chat list from the icon rail and remembers the released width', async () => {
+    await mountShell()
+    const handle = wrapper!.get('.chat-panel-resizer')
+    const width = () => Number(handle.attributes('aria-valuenow'))
+    const down = (selector: string) => wrapper!.get(selector).element.dispatchEvent(
+      new MouseEvent('pointerdown', { clientX: 400, bubbles: true }))
+    const move = async (delta: number) => {
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: 400 + delta }))
+      await flushPromises()
+    }
+    const release = async (type = 'pointerup') => {
+      window.dispatchEvent(new MouseEvent(type))
+      await flushPromises()
+    }
+    down('.chat-panel-resizer')
+    await move(239 - width())
+    await release()
+    expect(width()).toBe(0)
+    expect(wrapper!.find('#chat-side-panel').exists()).toBe(false)
+    expect(localStorage.getItem('layout.chat_panel_width')).toBeNull()
+
+    down('.chat-nav-trigger')
+    await move(120)
+    await release()
+    expect(width()).toBe(0)
+    down('.sidebar-nav')
+    await move(5)
+    expect(width()).toBe(0)
+    await move(120)
+    expect(width()).toBe(120)
+    expect((wrapper!.get('#chat-side-panel').element as HTMLElement).style.width).toBe('120px')
+    await release('pointercancel')
+    expect(width()).toBe(0)
+    expect(localStorage.getItem('layout.chat_nav_open.v2')).toBe('0')
+    down('.sidebar-nav')
+    await move(120)
+    await release()
+    expect(width()).toBe(240)
+    down('.chat-panel-resizer')
+    await move(-10)
+    await release()
+    down('.sidebar-nav')
+    await move(350)
+    await release()
+    expect(width()).toBe(350)
+    expect(localStorage.getItem('layout.chat_panel_width')).toBe('350')
+    expect(localStorage.getItem('layout.chat_nav_open.v2')).toBe('1')
+  })
+
   it('keeps the chat sidebar mounted until the Workbench navigation succeeds', async () => {
     const { router } = await mountShell()
     const panel = wrapper!.get('#chat-side-panel').element
