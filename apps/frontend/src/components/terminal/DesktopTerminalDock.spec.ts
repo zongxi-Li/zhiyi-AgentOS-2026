@@ -7,9 +7,10 @@ import { installCommandKeybindings } from '@/workbench/core/commands'
 import type { TerminalSession } from '@/platform/electron/bridge'
 
 const emulator = vi.hoisted(() => ({ input: null as ((data: string) => void) | null,
-  write: vi.fn(), dispose: vi.fn(), focus: vi.fn() }))
+  write: vi.fn((_data: string, done?: () => void) => done?.()), dispose: vi.fn(), focus: vi.fn() }))
 vi.mock('@xterm/xterm', () => ({ Terminal: class {
   cols = 100; rows = 20
+  resize(cols: number, rows: number) { this.cols = cols; this.rows = rows }
   loadAddon() {} open() {} clear() {} attachCustomKeyEventHandler() {}
   focus = emulator.focus; write = emulator.write; dispose = emulator.dispose
   onData(callback: (data: string) => void) { emulator.input = callback }
@@ -55,7 +56,7 @@ describe('DesktopTerminalDock', () => {
   it('starts a real transport session in the selected workspace and forwards keyboard input', async () => {
     await open()
     expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ profileId: 'pwsh', cwd: 'C:/chosen-project' }))
-    expect(emulator.write).toHaveBeenCalledWith('PS C:\\chosen-project> ')
+    expect(emulator.write).toHaveBeenCalledWith('PS C:\\chosen-project> ', expect.any(Function))
     emulator.input?.('node\r'); emulator.input?.('\x03')
     await flushPromises()
     expect(api.write.mock.calls).toEqual([['session-1', 'node\r'], ['session-1', '\x03']])

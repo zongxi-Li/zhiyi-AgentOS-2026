@@ -6,9 +6,10 @@ import { terminalActiveId, terminalVisible } from '@/composables/useDesktopTermi
 import type { TerminalSession } from '@/platform/electron/bridge'
 
 const emulator = vi.hoisted(() => ({ input: null as ((data: string) => void) | null,
-  open: vi.fn(), write: vi.fn(), dispose: vi.fn(), focus: vi.fn() }))
+  open: vi.fn(), write: vi.fn((_data: string, done?: () => void) => done?.()), dispose: vi.fn(), focus: vi.fn() }))
 vi.mock('@xterm/xterm', () => ({ Terminal: class {
   cols = 100; rows = 20
+  resize(cols: number, rows: number) { this.cols = cols; this.rows = rows }
   loadAddon() {} open = emulator.open; clear() {} attachCustomKeyEventHandler() {}
   focus = emulator.focus; write = emulator.write; dispose = emulator.dispose
   onData(callback: (data: string) => void) { emulator.input = callback }
@@ -53,12 +54,24 @@ describe('LocalTerminal', () => {
     // One PTY has one size, so the bottom dock yields while this surface renders.
     expect(terminalVisible.value).toBe(false)
     expect(api.create).toHaveBeenCalledWith({ profileId: 'pwsh', cwd: 'C:/chosen-project', cols: 100, rows: 24 })
-    expect(emulator.write).toHaveBeenCalledWith('PS C:\\chosen-project> ')
+    expect(emulator.write).toHaveBeenCalledWith('PS C:\\chosen-project> ', expect.any(Function))
     expect(wrapper!.get('[role="status"]').text()).toBe('本机终端')
     expect(wrapper!.get('.local-terminal__cwd').text()).toBe('C:\\chosen-project')
     emulator.input?.('npm test\r'); emulator.input?.('\x03')
     await flushPromises()
     expect(api.write.mock.calls).toEqual([['session-1', 'npm test\r'], ['session-1', '\x03']])
+  })
+
+  it('starts the shell at the measured grid instead of resizing after the first prompt', async () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+    try {
+      await open()
+      expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ cols: 100, rows: 20 }))
+    } finally {
+      width.mockRestore()
+      height.mockRestore()
+    }
   })
 
   it('keeps the Shell session when the conversation view is deactivated and resumed', async () => {
