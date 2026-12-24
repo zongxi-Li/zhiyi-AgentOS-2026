@@ -307,5 +307,8 @@
   background: transparent !important;
   box-shadow: none !important;
   font-size: 14px;
-  line-height: 1.6;
+  /* 行高必须用 normal:Windows Chromium 对空 textarea 的光标按主字体自然行高定位,
+     指定行高(1.6)产生的半行距会把占位文字下推,光标就浮在文字上方。normal 让
+     光标与文字共用同一行盒;未来 Chromium 统一空态基线后行为也一致。 */
+  line-height: normal;
 }

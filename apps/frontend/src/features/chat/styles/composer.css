@@ -15,7 +15,8 @@
 
 .chat-panel:not(.hero-mode) .composer :deep(.el-textarea__inner) {
   min-height: 28px !important;
-  line-height: 1.45;
+  /* 同 base 规则:行高用 normal,避免空态光标与占位文字错位 */
+  line-height: normal;
 }
 
 .chat-panel:not(.hero-mode) .composer-footer {
