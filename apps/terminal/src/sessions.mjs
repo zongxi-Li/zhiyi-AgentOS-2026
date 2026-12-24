@@ -78,7 +78,7 @@ export class TerminalSessions {
     this.sessions.set(session.id, session)
     session.dataListener = process.onData(data => {
       if (Buffer.byteLength(data) > this.maxBufferBytes) data = data.slice(-Math.max(1, Math.floor(this.maxBufferBytes / 4)))
-      const chunk = { sequence: ++session.sequence, data }
+      const chunk = { sequence: ++session.sequence, data, cols: session.cols, rows: session.rows }
       session.chunks.push(chunk)
       session.bytes += Buffer.byteLength(data)
       while (session.bytes > this.maxBufferBytes && session.chunks.length > 1) {
