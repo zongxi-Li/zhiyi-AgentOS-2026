@@ -631,14 +631,14 @@ onBeforeUnmount(() => {
   border-bottom: 0;
 }
 
-/* 角落细化：紧凑图标栏那一列上方不画下缘线，线从图标栏右缘（COLLAPSED_SIDEBAR_WIDTH=48，App.vue）开始，对齐 VS Code 标题栏。 */
+/* 角落细化：紧凑图标栏那一列上方不画下缘线，线从图标栏右缘（COLLAPSED_SIDEBAR_WIDTH=40，AppShell.vue）开始，对齐 VS Code 标题栏。 */
 .app-topbar.is-rail-collapsed {
   border-bottom-color: transparent;
 }
 .app-topbar.is-rail-collapsed::after {
   content: '';
   position: absolute;
-  left: 48px;
+  left: 40px;
   right: 0;
   bottom: 0;
   height: 1px;

@@ -373,7 +373,7 @@ const conversationListError = ref(false)
 const isAcgRoute = computed(() => isAcgPath(route.path))
 const secondaryNavOpen = computed(() => chatNavOpen.value || chatPanelDragWidth.value !== null)
 // 侧边栏固定为图标窄栏：展开宽栏与移动端抽屉已退役，唯一可变宽度是对话子栏。
-const COLLAPSED_SIDEBAR_WIDTH = 48
+const COLLAPSED_SIDEBAR_WIDTH = 40
 // 窄窗口下的两段式退让：① 主区至少保留 MAIN_MIN_WIDTH，子栏先按可用空间收窄（不小于最小宽）；
 // ② 可用空间不足子栏最小宽时整体收起，而不是把主区挤成一条缝。窗口回到宽档再自动恢复。
 const MAIN_MIN_WIDTH = 560
@@ -1088,8 +1088,8 @@ onUnmounted(() => {
 }
 
 .primary-sidebar {
-  /* 图标窄栏固定宽度（与 AppTopBar 的 is-rail-collapsed::after left:48px 同口径）。 */
-  width: 48px;
+  /* 图标窄栏固定宽度（与 AppTopBar 的 is-rail-collapsed::after left:40px 同口径）。 */
+  width: 40px;
   --sidebar-icon-axis: 30px;
   --sidebar-item-icon-inset: 13px;
   --sidebar-collapsed-menu-icon-offset: 6px;
@@ -1854,12 +1854,18 @@ onUnmounted(() => {
 }
 
 .app-sidebar.collapsed .sidebar-footer {
-  padding: 8px 6px;
+  padding: 8px 4px;
 }
 
 .app-sidebar.collapsed .user-profile {
   justify-content: center;
   padding: 4px 0;
+}
+
+.app-sidebar.collapsed .user-identity {
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
