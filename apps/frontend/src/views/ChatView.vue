@@ -520,6 +520,14 @@
               </dl>
               </div>
 
+              <!-- 上下文构成：后端协议项分类 + 逐次实测水位；点击条目或柱子跳到对应工具输出或消息 -->
+              <ChatContextPanel
+                :messages="chatStore.messages"
+                :composition="chatStore.contextCompositionState"
+                @select-message="handleContextSelectMessage"
+                @select-tool="handleContextSelectTool"
+              />
+
               <template v-if="conversationInfo.sources.length">
                 <div class="chat-info-card__rule" role="separator"></div>
                 <p class="chat-info-card__section">来源 <span>{{ conversationInfo.sources.length }}</span></p>
@@ -618,6 +626,7 @@ import type { FileInfo } from '@/services/api/file'
 import MessageBubble from '@/components/MessageBubble.vue'
 import ChatMinimap from '@/components/ChatMinimap.vue'
 import ChatHistoryPanel from '@/components/ChatHistoryPanel.vue'
+import ChatContextPanel from '@/components/ChatContextPanel.vue'
 import ConversationWorkFeed from '@/components/ConversationWorkFeed.vue'
 const KernelTracePanel = defineAsyncComponent(() => import('@/components/KernelTracePanel.vue'))
 const GuestFileExplorer = defineAsyncComponent(() => import('@/components/GuestFileExplorer.vue'))
@@ -2000,7 +2009,8 @@ let pendingScrollFrame: number | null = null
 
 const {
   nodes: minimapNodes, activeIndex: minimapActiveIndex, visible: minimapRailVisible,
-  flashMessageId: minimapFlashMessageId, previewLocked: minimapPreviewLocked,
+  flashMessageId: minimapFlashMessageId, flashMessage: flashMinimapMessage,
+  previewLocked: minimapPreviewLocked,
   togglePreviewLock: toggleMinimapPreviewLock,
   measureNow: measureMinimap, scrollToTurn, scrollToAssistant, scrollToHeading
 } = useChatMinimap(() => chatStore.messages, messagesRef)
@@ -2012,6 +2022,51 @@ const handleMinimapSelectTurn = (index: number, behavior: ScrollBehavior = 'smoo
 const handleMinimapSelectAssistant = (turnIndex: number, assistantIndex: number) => scrollToAssistant(turnIndex, assistantIndex)
 const handleMinimapSelectHeading = (turnIndex: number, assistantIndex: number, headingIndex: number) =>
   scrollToHeading(turnIndex, assistantIndex, headingIndex)
+
+// 上下文构成面板的联动：色块与时间条指向具体消息或工具调用，滚动并高亮落点。
+const scrollToMessageElement = (messageId: Message['id'], target?: HTMLElement | null) => {
+  const container = messagesRef.value
+  if (!container) return
+  const row = [...container.querySelectorAll<HTMLElement>('.message-row[data-message-id]')]
+    .find(element => element.dataset.messageId === String(messageId))
+  if (!row) return
+  const anchor = target && row.contains(target) ? target : row
+  const top = anchor.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop
+  container.scrollTo({ top: Math.max(0, top - container.clientHeight * 0.3), behavior: 'smooth' })
+  flashMinimapMessage(messageId)
+  return anchor
+}
+
+const handleContextSelectMessage = (messageId: Message['id']) => {
+  scrollToMessageElement(messageId)
+}
+
+const handleContextSelectTool = (ref: { callId: string; toolName?: string }) => {
+  const container = messagesRef.value
+  if (!container || !ref.callId) return
+  const message = chatStore.messages.find(item =>
+    item.transcript?.some(block => block.kind === 'tool' && block.callId === ref.callId)
+    || item.executionSummary?.some(entry => entry.stage.startsWith('tool:') && entry.stage.endsWith(`:${ref.callId}`)))
+  if (!message) return
+  const row = [...container.querySelectorAll<HTMLElement>('.message-row[data-message-id]')]
+    .find(element => element.dataset.messageId === String(message.id))
+  const block = row
+    ? [...row.querySelectorAll<HTMLElement>('[data-call-id]')].find(element => element.dataset.callId === ref.callId) ?? null
+    : null
+  if (block) {
+    // 展开折叠的工具块（含外层重复组），让落点可见。
+    for (let node: HTMLElement | null = block; node && node !== row; node = node.parentElement) {
+      if (node.tagName === 'DETAILS') (node as HTMLDetailsElement).open = true
+    }
+  }
+  const anchor = scrollToMessageElement(message.id, block)
+  if (anchor && block) {
+    block.classList.remove('ctx-target-flash')
+    void block.offsetWidth
+    block.classList.add('ctx-target-flash')
+    window.setTimeout(() => block.classList.remove('ctx-target-flash'), 1600)
+  }
+}
 
 const scrollToBottom = (behavior: ScrollBehavior = 'auto') => {
   if (!viewActive || !messagesRef.value) return

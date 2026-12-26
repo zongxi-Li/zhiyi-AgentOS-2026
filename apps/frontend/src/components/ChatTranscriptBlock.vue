@@ -11,7 +11,8 @@
       @keydown="markScrollIntent" @scroll="handleReasoningScroll">{{ block.text }}</pre>
     <small v-if="block.truncated">展示记录已达到长度上限，后续片段已截断</small>
   </details>
-  <details v-else-if="block.kind === 'tool'" class="chat-step" :open="item?.approval?.status === 'pending'">
+  <details v-else-if="block.kind === 'tool'" class="chat-step" :data-call-id="block.callId || undefined"
+    :open="item?.approval?.status === 'pending'">
     <summary><span v-if="running" class="chat-step__signal active" />{{ label }}<span v-if="item?.durationMs" class="chat-step__duration">{{ Math.max(0.1, item.durationMs / 1000).toFixed(1) }} 秒</span></summary>
     <ConversationWorkFeed v-if="item" :items="[item]" />
     <p v-else>正在准备操作</p>
@@ -60,5 +61,10 @@ const label = computed(() => transcriptBlockLabel(props.block, item.value))
 .chat-step__duration { color: var(--text-disabled); font-size: 11px; }
 .chat-step__signal { width: 6px; height: 6px; border-radius: 50%; background: var(--text-disabled); }
 .chat-step__signal.active { background: var(--primary-color); animation: breathe 1.2s ease-in-out infinite; }
+.chat-step.ctx-target-flash { border-radius: 6px; animation: ctx-target-flash 1.6s var(--ease-out, ease-out); }
+@keyframes ctx-target-flash {
+  0% { background: var(--accent-fade); box-shadow: inset 2px 0 0 var(--accent-color); }
+  100% { background: transparent; box-shadow: inset 2px 0 0 transparent; }
+}
 @keyframes breathe { 50% { opacity: .35; } }
 </style>

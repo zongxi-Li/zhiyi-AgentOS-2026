@@ -18,7 +18,7 @@ import { useWorkflowRunsStore } from '@/stores/workflowRuns'
 import { conversationApi } from '@/services/api/conversation'
 import { getConversationWorkspace, setConversationWorkspace, type ConversationWorkspaceMode } from '@/utils/conversationWorkspace'
 import { conversationBindings, mergeDraftBindings, isActiveRunStatus } from '@/features/workspace/session'
-import { toolDescription, applyTranscript, createStreamBatcher, mergeResponseTimings, workingContext, contextUsage, type ContextUsage } from '@zhiyi/shared/chat-stream'
+import { toolDescription, applyTranscript, appendContextStep, createStreamBatcher, mergeResponseTimings, workingContext, contextUsage, contextComposition, type ContextComposition, type ContextUsage } from '@zhiyi/shared/chat-stream'
 
 import {
   restoreMessageMetadata, type ChatApproval, type CompactionStatus, type ExecutionSummaryItem,
@@ -116,6 +116,7 @@ export const useChatStore = defineStore('chat', () => {
   const contextWindowTokens = ref<number | null>(null)
   const contextMeasurement = ref('usage')
   const contextUsageState = ref<ContextUsage | null>(null)
+  const contextCompositionState = ref<ContextComposition | null>(null)
   const contextModel = ref<string | null>(null)
   const contextModels = ref<Record<string, number>>({})
   const contextEstimateBasis = ref<{
@@ -143,6 +144,13 @@ export const useChatStore = defineStore('chat', () => {
     contextUsageState.value = state
     applyContextUsage(state.usedTokens, undefined, state.maxTokens, state.measurement)
     invalidateContextEstimate()
+    return true
+  }
+
+  const applyContextComposition = (value: unknown) => {
+    const composition = contextComposition(value)
+    if (!composition) return false
+    contextCompositionState.value = composition
     return true
   }
 
@@ -512,6 +520,7 @@ export const useChatStore = defineStore('chat', () => {
       message.transcript ||= []
       applyTranscript(message.transcript, event)
       const data = event.data || {}
+      if (data.contextComposition) applyContextComposition(data.contextComposition)
       if (data.responseTimings) message.responseTimings = mergeResponseTimings({...message.responseTimings}, data.responseTimings)
       const budget = workingContext(data.workingContext)
       if (budget) message.workingContext = budget
@@ -641,6 +650,7 @@ export const useChatStore = defineStore('chat', () => {
             message.contextMeasurement = data.contextMeasurement
             message.lastInputTokens = data.last_input_tokens
             message.lastOutputTokens = data.last_output_tokens ?? 0
+            message.contextSteps = appendContextStep(message.contextSteps, data)
             if (typeof data.protocolSession === 'boolean') message.protocolSession = data.protocolSession
             if (message.workingContext) message.workingContext = {...message.workingContext, actualInputTokens: data.last_input_tokens}
             if (!watermark) applyContextUsage(message.lastInputTokens! + message.lastOutputTokens!, data.effectiveModel, data.contextWindowTokens)
@@ -1032,6 +1042,7 @@ export const useChatStore = defineStore('chat', () => {
     messages.value = []
     currentRoleId.value = null
     contextUsageState.value = null
+    contextCompositionState.value = null
     historyError.value = null
     conversationWorkspaceMode.value = getConversationWorkspace(targetContextId,
       new Set(conversationBindings(workflowBindings.value, targetContextId).filter(item => item.source === 'agent').map(() => targetContextId)))
@@ -1120,10 +1131,15 @@ export const useChatStore = defineStore('chat', () => {
         const selected = modelSettings.selectedModel === '系统默认' ? '' : modelSettings.selectedModel
         try {
           const beforeSnapshot = contextUsageState.value
+          const beforeComposition = contextCompositionState.value
           const snapshot = await chatApi.getContextUsage(targetContextId, selected,
             modelSettings.provider === 'system' ? undefined : modelSettings.baseUrl, currentRoleId.value)
           if (generation === historyGeneration && contextId.value === targetContextId && contextUsageState.value === beforeSnapshot) {
             applyContextSnapshot(snapshot.contextUsage)
+          }
+          if (generation === historyGeneration && contextId.value === targetContextId
+            && contextCompositionState.value === beforeComposition) {
+            applyContextComposition(snapshot.contextComposition)
           }
         } catch { /* Preserve the last confirmed delivery if the snapshot read is unavailable. */ }
       }
@@ -1157,6 +1173,7 @@ export const useChatStore = defineStore('chat', () => {
       contextUsedTokens.value = null
       contextWindowTokens.value = null
       contextUsageState.value = null
+      contextCompositionState.value = null
     }
   }
 
@@ -1191,6 +1208,7 @@ export const useChatStore = defineStore('chat', () => {
     contextUsedTokens.value = null
     contextWindowTokens.value = null
     contextUsageState.value = null
+    contextCompositionState.value = null
   }
 
   return {
@@ -1214,6 +1232,7 @@ export const useChatStore = defineStore('chat', () => {
     contextWindowTokens,
     contextMeasurement,
     contextUsageState,
+    contextCompositionState,
     contextModel,
     contextModels,
     fetchContextWindows,

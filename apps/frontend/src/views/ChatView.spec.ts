@@ -71,6 +71,7 @@ function createChatStoreMock() {
     migrateDraftBindings: vi.fn(),
     contextUsedTokens: null as number | null,
     contextUsageState: null as any,
+    contextCompositionState: null as any,
     contextMeasurement: 'usage',
     nextContextTokens: null as number | null,
     contextWindowTokens: null as number | null,
@@ -850,6 +851,55 @@ describe('ChatView ACG progress integration', () => {
     expect(budget).toContain('收缩目标'); expect(budget).toContain('41k')
     expect(wrapper.get('[aria-label="上下文用量"]').text()).toContain('20%')
     expect(wrapper.get('.chat-info-usage__timings').text()).toContain('HTTP 客户端构建1 ms')
+    wrapper.unmount()
+  })
+
+  it('wires the context composition panel to the conversation and jumps on selection', async () => {
+    chatStoreMock.messages = [
+      { id: 31, role: 'user', content: '问题' },
+      { id: 32, role: 'assistant', content: '回答', lastInputTokens: 120000, lastOutputTokens: 3000 }
+    ] as Array<Record<string, unknown>>
+    const { wrapper } = await mountPage('?workspace=chat')
+
+    const panel = wrapper.findComponent({ name: 'ChatContextPanel' })
+    expect(panel.exists()).toBe(true)
+    expect(panel.props('messages')).toHaveLength(2)
+
+    panel.vm.$emit('select-message', 32)
+    await flushPromises()
+    expect(HTMLElement.prototype.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'smooth' }))
+    expect(wrapper.get('.message-row[data-message-id="32"]').classes()).toContain('rail-flash')
+    wrapper.unmount()
+  })
+
+  it('forwards the backend composition and jumps to the tool call behind an entry', async () => {
+    chatStoreMock.contextCompositionState = {
+      version: 1, unit: 'bytes-upper-bound',
+      session: { units: 3000, buckets: [{ id: 'terminal', units: 3000, items: 1, entries: [
+        { label: 'npm test', units: 3000, ref: { kind: 'tool', callId: 'call_tool', toolName: 'run_command' } }
+      ] }] },
+      rules: { units: 800, sections: [{ id: 'system', units: 800 }] }
+    }
+    chatStoreMock.messages = [
+      { id: 41, role: 'user', content: '跑一下测试' },
+      { id: 42, role: 'assistant', content: '完成', transcript: [
+        { id: 'tool:call_tool', kind: 'tool', callId: 'call_tool', toolName: 'run_command', state: 'completed' }
+      ] }
+    ] as Array<Record<string, unknown>>
+    const { wrapper } = await mountPage('?workspace=chat')
+
+    const panel = wrapper.findComponent({ name: 'ChatContextPanel' })
+    expect(panel.props('composition')).toMatchObject({ version: 1 })
+    panel.vm.$emit('select-tool', { callId: 'call_tool', toolName: 'run_command' })
+    await flushPromises()
+    expect(HTMLElement.prototype.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'smooth' }))
+    expect(wrapper.get('.message-row[data-message-id="42"]').classes()).toContain('rail-flash')
+
+    // An unknown call id is ignored rather than scrolling to an unrelated place.
+    vi.mocked(HTMLElement.prototype.scrollTo).mockClear()
+    panel.vm.$emit('select-tool', { callId: 'missing' })
+    await flushPromises()
+    expect(HTMLElement.prototype.scrollTo).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 

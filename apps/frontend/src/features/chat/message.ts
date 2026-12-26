@@ -1,7 +1,7 @@
 import type { ChatWorkspaceTarget } from '@/services/api/chat'
 import {
-  mergeResponseTimings, restoreTranscript, workingContext,
-  type ContextUsage, type ResponseTimings, type TranscriptBlock, type WorkingContext
+  mergeResponseTimings, restoreContextSteps, restoreTranscript, workingContext,
+  type ContextStep, type ContextUsage, type ResponseTimings, type TranscriptBlock, type WorkingContext
 } from '@zhiyi/shared/chat-stream'
 
 export interface TerminalExecution {
@@ -94,6 +94,8 @@ export interface CompactionStatus {
 export interface Message {
   workingContext?: WorkingContext
   contextUsage?: ContextUsage
+  /** One entry per measured Provider call in this reply (prompt + completion + cache read). */
+  contextSteps?: ContextStep[]
   projectionVersion?: number
   archivedItems?: number
   providerRequest?: number
@@ -169,6 +171,7 @@ export function restoreMessageMetadata(metadata: Record<string, any> = {}): Part
     cachedTokens: metadata.cached_tokens,
     lastInputTokens: metadata.last_input_tokens,
     lastOutputTokens: metadata.last_output_tokens,
+    contextSteps: restoreContextSteps(metadata.contextSteps),
     requestBodyBytes: metadata.requestBodyBytes ?? (metadata.contextMeasurement === 'protocol-utf8-upper-bound' ? metadata.contextInputTokens : undefined),
     responseTimings: mergeResponseTimings({}, metadata.responseTimings),
     workingContext: workingContext(metadata.workingContext),

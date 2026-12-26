@@ -316,6 +316,63 @@ describe('Chat stream termination', () => {
     }
   })
 
+  it('records one context step per measured model call and applies the backend composition', async () => {
+    const composition = {
+      version: 1, unit: 'bytes-upper-bound',
+      session: { units: 3000, buckets: [{ id: 'terminal', units: 3000, items: 1, entries: [
+        { label: 'npm test', units: 3000, ref: { kind: 'tool', callId: 'call_1', toolName: 'run_command' } }] }] },
+      rules: { units: 800, sections: [{ id: 'system', units: 800 }] }
+    }
+    respond([
+      frame('model_phase', { phase: 'context_ready', contextComposition: composition }),
+      frame('model_context', { contextMeasurement: 'provider-usage', contextInputTokens: 1000, last_input_tokens: 1000,
+        last_output_tokens: 20, attemptId: 'attempt_a', turn: 1, cacheReadTokens: 600 }),
+      // Some providers repeat usage on a later chunk of the same response: replace that step, do not add one.
+      frame('model_context', { contextMeasurement: 'provider-usage', contextInputTokens: 1000, last_input_tokens: 1000,
+        last_output_tokens: 25, attemptId: 'attempt_a', turn: 1, cacheReadTokens: 600 }),
+      frame('model_context', { contextMeasurement: 'provider-usage', contextInputTokens: 2400, last_input_tokens: 2400,
+        last_output_tokens: 40, attemptId: 'attempt_b', turn: 2 }),
+      frame('model_context', { contextMeasurement: 'request-bytes', requestBodyBytes: 850000 }),
+      frame('content_delta', { delta: 'ok' }), frame('done', { status: 'completed' })
+    ])
+    const store = useChatStore()
+    await store.sendMessageStream('task', 'default', settings)
+    expect(store.contextCompositionState).toMatchObject({ version: 1, unit: 'bytes-upper-bound' })
+    expect(store.contextCompositionState?.session.buckets[0].entries[0].ref)
+      .toEqual({ kind: 'tool', callId: 'call_1', toolName: 'run_command' })
+    expect(store.messages.at(-1)?.contextSteps).toEqual([
+      { prompt: 1000, completion: 25, turn: 1, attemptId: 'attempt_a', cacheRead: 600 },
+      { prompt: 2400, completion: 40, turn: 2, attemptId: 'attempt_b' }
+    ])
+  })
+
+  it('restores validated context steps and the published composition from history', async () => {
+    const composition = {
+      version: 1, unit: 'bytes-upper-bound',
+      session: { units: 4000, buckets: [{ id: 'files', units: 4000, items: 1, entries: [
+        { label: 'src/main.ts', units: 4000, ref: { kind: 'tool', callId: 'call_read', toolName: 'read_file' } }] }] },
+      rules: { units: 900, sections: [{ id: 'system', units: 900 }] }
+    }
+    vi.spyOn(conversationApi, 'getConversation').mockResolvedValue({ contextId: 'ctx-steps' } as any)
+    vi.spyOn(chatApi, 'getHistory').mockResolvedValue([{ id: 'saved', role: 'ASSISTANT', content: 'answer',
+      metadata: { contextSteps: [
+        { prompt: 1000, completion: 25, turn: 1, attemptId: 'attempt_a', cacheRead: 600 },
+        { prompt: 'bad' }, { prompt: 2000 }
+      ] } }])
+    vi.spyOn(chatApi, 'getContextUsage').mockResolvedValue({ contextUsage: null, contextComposition: composition } as any)
+    const store = useChatStore()
+    await store.loadHistory('ctx-steps')
+    expect(store.messages[0]?.contextSteps).toEqual([
+      { prompt: 1000, completion: 25, turn: 1, attemptId: 'attempt_a', cacheRead: 600 },
+      { prompt: 2000, completion: 0 }
+    ])
+    expect(store.contextCompositionState).toMatchObject({ version: 1, unit: 'bytes-upper-bound' })
+    expect(store.contextCompositionState?.session.buckets[0].entries[0].ref)
+      .toEqual({ kind: 'tool', callId: 'call_read', toolName: 'read_file' })
+    store.clearMessages()
+    expect(store.contextCompositionState).toBeNull()
+  })
+
   it('remembers a stop clicked before acknowledgement and cancels the accepted execution', async () => {
     let acknowledge!: (response: Response) => void
     const fetch = vi.fn().mockImplementationOnce(() => new Promise<Response>(resolve => {acknowledge = resolve}))

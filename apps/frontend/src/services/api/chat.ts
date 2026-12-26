@@ -72,7 +72,10 @@ export const chatApi = {
     const response = await request.get('/ai/chat/context/usage', {
       params: {context_id:contextId, model:model || undefined, base_url:baseUrl || undefined, role_id:roleId || undefined}, timeout:10000
     })
-    return response.data as {contextUsage: import('@zhiyi/shared/chat-stream').ContextUsage | null}
+    return response.data as {
+      contextUsage: import('@zhiyi/shared/chat-stream').ContextUsage | null
+      contextComposition?: import('@zhiyi/shared/chat-stream').ContextComposition | null
+    }
   },
   async compactContext(payload: {
     context_id: string; context: ContextMessage[]; role_id?: string

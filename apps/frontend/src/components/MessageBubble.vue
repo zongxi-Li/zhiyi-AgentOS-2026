@@ -206,6 +206,7 @@
                     :key="`${item.stage}-${item.status}`"
                     class="execution-summary__item"
                     :class="`is-${executionStatusTone(item.status)}`"
+                    :data-call-id="executionCallId(item.stage)"
                   >
                     <span class="execution-summary__dot" aria-hidden="true"></span>
                     <div class="execution-summary__content">
@@ -673,6 +674,8 @@ const executionToolName = (stage: string) => {
   if (stage.startsWith('tool:')) return stage.split(':')[1] || 'tool'
   return stage
 }
+
+const executionCallId = (stage: string) => /^tool:[^:]+:(.+)$/.exec(stage)?.[1]
 
 const executionStatusTone = (status: string) => {
   const value = status.toLowerCase()
