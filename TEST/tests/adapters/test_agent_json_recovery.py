@@ -146,6 +146,7 @@ async def test_large_workspace_receipt_is_paged_by_the_node_and_its_next_attempt
 
     def read_page_after_tool(payload):
         response = json.loads(next(message["content"] for message in payload["messages"] if message["role"] == "tool"))
+        assert response["status"] == "completed", response.get("error")
         output = response["output"]
         assert output["scope"] == "evidence_reference" and "content" not in output
         observed_refs.append(output["receiptRef"])

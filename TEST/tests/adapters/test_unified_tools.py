@@ -179,7 +179,9 @@ class HandsService:
 
 
 @pytest_asyncio.fixture
-async def stack(monkeypatch, tmp_path):
+async def stack(monkeypatch, tmp_path_factory):
+    # Large receipts add two 64-character path components. Leave room on Windows.
+    tmp_path = tmp_path_factory.mktemp("hands")
     service = HandsService()
     plane = ResourcePlane()
     registered = ensure_local_runtime_resource(plane, LocalRuntimeResourceConfig(resource_id='hands',
