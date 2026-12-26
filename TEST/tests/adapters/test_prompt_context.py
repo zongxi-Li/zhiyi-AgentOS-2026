@@ -22,6 +22,37 @@ def envelope(context=None, sources=None, **overrides):
     return NativeCapabilityPromptBuilder().build_envelope(**args)
 
 
+def test_frozen_mission_keeps_runtime_evidence_scope_without_replacing_objective():
+    from contracts.mission_semantic import MissionIntentBasis, intent_basis_fingerprint
+
+    raw = dict(missionId="mission_000000000001", sourceType="SEMANTIC", sourceRevision=1,
+               commitId="sem-1", objective="Compare evidence", constraints=[],
+               sourceReferences=[], sourceStatus="NOT_APPLICABLE",
+               basisSchemaVersion=1, fingerprintVersion=1)
+    basis = MissionIntentBasis(**raw, fingerprint=intent_basis_fingerprint(raw))
+    for scope in ("task_input_only", "authorized_sources"):
+        item = envelope(task_input={"evidenceScope": scope, "userIntent": "stale objective"},
+                        mission_intent_basis=basis)
+        mission = json.loads(item.user_prompt)["mission"]["content"]
+        assert mission["objective"] == basis.objective
+        assert mission["basis"] == basis.reference()
+        assert mission["evidenceScope"] == scope
+
+
+def test_reference_instructions_follow_runtime_projection_only():
+    plain = envelope(task_input={"materialText": "inlineContentRefs upstreamOutputRefs"})
+    assert "inline-content.v2" not in plain.system_prompt
+    assert "upstreamOutputRefs" not in plain.system_prompt
+    text = "verified by nobody " * 100
+    both = envelope({"analysis": text}, {"producer": {"analysis": text}},
+                    task_input={"materialText": text})
+    pack = json.loads(both.user_prompt)["contextPack"]
+    assert "inlineContentRefs" in pack and "upstreamOutputRefs" in pack
+    assert both.system_prompt.index("inline-content.v2") < both.system_prompt.index("upstreamOutputRefs")
+    assert text not in both.system_prompt
+    assert both.audit_metadata()["promptTemplateHash"] != plain.audit_metadata()["promptTemplateHash"]
+
+
 def restore(pack):
     result = deepcopy(pack["upstreamOutputs"]["content"])
     for field, ref in pack.get("upstreamOutputRefs", {}).get("content", {}).items():
@@ -127,7 +158,6 @@ def test_static_material_prefix_precedes_changing_tasks_and_trust_is_never_promo
     assert second.user_prompt.startswith(prefix)
     assert text not in first.system_prompt
     assert '"sourceData":{"content":{"taskSources":' in first.user_prompt
-    assert first.system_prompt.index("ExecutionRequest is runtime data") < first.system_prompt.index("CAPABILITY POLICY")
 
 
 def test_serializer_retains_unrecognized_runtime_fields_for_forward_compatibility():

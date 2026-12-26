@@ -62,6 +62,8 @@ def test_shared_material_prefix_stays_identical_when_node_repeats_material_and_a
                                   provider="deepseek", prompt_metadata=item.audit_metadata())[0]
     first, second = wire(a), wire(b)
     assert first[:2] == second[:2]
+    assert "inline-content.v1" in first[2]["content"]
+    assert "inline-content.v1" not in second[2]["content"]
     node = json.loads(first[3]["content"])
     node["contextPack"]["sourceData"]["content"]["taskSources"] = json.loads(first[1]["content"])["taskSources"]["content"]
     restored = restore_inline(node["contextPack"])

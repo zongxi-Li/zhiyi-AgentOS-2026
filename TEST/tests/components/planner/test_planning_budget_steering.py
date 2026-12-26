@@ -1,13 +1,14 @@
 """Planning parsimony and backward-compatible budget audit metadata.
 
-轻量化修复的红绿测试锚点：
-1. 分解提示词必须携带复杂度档位的任务数预算区间（替代裸定性放权）；
+1. 任务数预算用于审计，不向模型指定任务数区间；
 2. 计划 metadata 必须记录预算三元组（budgetRange/actualTaskCount/withinBudget），
    只观测不拦截；
 3. 确定性降级路径不得为凑预算而注水任务数。
 """
 
 from __future__ import annotations
+
+import re
 
 from components.planner.complexity import PLANNING_BUDGETS
 from components.planner.task_decomposer import TASK_DECOMPOSITION_PROMPT_VERSION, TaskDecomposer
@@ -56,13 +57,16 @@ def _budget(level: ComplexityLevel) -> tuple[int, int]:
 
 
 def test_prompt_does_not_target_task_count() -> None:
+    system = planner_system_prompt()
+    assert "Do not optimize solely for task count." in system
+    target = re.compile(r"\b\d+\s*(?:(?:[-–]|to)\s*\d+\s*)?(?:semantic\s+)?tasks?\b", re.I)
+    assert not target.search(system)
     for level in (ComplexityLevel.COMPLEX, ComplexityLevel.EXTREME):
         prompt = TaskDecomposer(build_default_capability_catalog(), None).build_prompt(
             profile=_profile(level),
             task_input={},
         )
-        assert "approximately" not in prompt
-        assert "Do not optimize solely for task count." in planner_system_prompt()
+        assert not target.search(prompt)
         assert TASK_DECOMPOSITION_PROMPT_VERSION in prompt
 
 

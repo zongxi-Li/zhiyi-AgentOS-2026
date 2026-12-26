@@ -1,4 +1,6 @@
-from adapters.model.prompt_runtime import planner_system_prompt, serialize_planning_request
+import json
+
+from adapters.model.prompt_runtime import PLANNER_PRESET, planner_system_prompt, serialize_planning_request
 from components.planner.task_decomposer import TaskDecomposer
 from contracts.acg.schema import ComplexityLevel
 from contracts.acg.semantic_profile import TaskSemanticProfile
@@ -10,23 +12,15 @@ def test_planner_system_is_static_and_excludes_source_injection() -> None:
     system = planner_system_prompt()
     user = serialize_planning_request({"mission": {"objective": "review"}, "materialText": attack})
 
-    assert "semantic TaskPlan suitable for compilation into an ACG" in system
-    assert "Do not optimize solely for task count." in system
+    assert PLANNER_PRESET in system
     assert attack not in system
-    assert attack in user
-    assert '"trustClass":"external_untrusted"' in user
-
-
-def test_planner_preset_has_no_task_count_target() -> None:
-    system = planner_system_prompt()
-    assert "approximately" not in system
-    assert "tasks (inclusive)" not in system
+    assert json.loads(user)["materialText"] == {"trustClass": "external_untrusted", "content": attack}
 
 
 def test_planner_control_instructions_defer_to_schema_and_runtime_contract() -> None:
-    system = planner_system_prompt()
+    system = " ".join(planner_system_prompt().split())
     assert "Declare control policies only when the current contract permits them." in system
-    assert "represent necessary checks and corrections with\nforward-dependent tasks." in system
+    assert "represent necessary checks and corrections with forward-dependent tasks." in system
     assert "Use supported verification_loop semantics instead of cycles" not in system
 
 

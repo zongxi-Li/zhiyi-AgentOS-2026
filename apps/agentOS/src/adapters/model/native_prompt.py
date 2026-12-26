@@ -104,6 +104,7 @@ class NativeCapabilityPromptBuilder:
                 ({"objective": mission_intent_basis.objective,
                   "constraints": [c.model_dump(by_alias=True, mode="json") for c in mission_intent_basis.constraints],
                   "basis": mission_intent_basis.reference(),
+                  **({"evidenceScope": task_input["evidenceScope"]} if task_input.get("evidenceScope") else {}),
                   "sourceReferences": list(mission_intent_basis.source_references),
                   "sourceStatus": mission_intent_basis.source_status}
                  if mission_intent_basis is not None else self._canonical_task_scope(task_title, task_input)),
