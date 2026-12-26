@@ -14,7 +14,7 @@
       <section
         ref="chatPanelRef"
         class="chat-panel"
-        :class="{ 'hero-mode': showHeroMode }"
+        :class="{ 'hero-mode': showHeroMode, 'has-minimap': minimapGutterVisible }"
         :style="{ '--hero-scale': heroScale }"
         :aria-busy="isLoadingConversation || isStreamingChat"
       >
@@ -108,7 +108,7 @@
               v-for="msg in chatStore.messages"
               :key="msg.id"
               class="message-row"
-              :class="[msg.role, { 'rail-flash': railFlashId === msg.id }]"
+              :class="[msg.role, { 'rail-flash': minimapFlashMessageId === msg.id }]"
               :data-message-id="String(msg.id)"
               :data-role="msg.role"
             >
@@ -145,37 +145,6 @@
             </div>
           </TransitionGroup>
           </div>
-
-          <nav
-            v-if="conversationRailVisible"
-            ref="conversationRailRef"
-            class="conversation-rail"
-            aria-label="对话导航"
-            @pointerleave="handleRailLeave"
-          >
-            <div class="conversation-rail__ticks">
-              <button
-                v-for="item in conversationRailItems"
-                :key="item.id"
-                type="button"
-                class="conversation-rail__tick"
-                :class="{ 'is-active': item.id === activeRailTickId }"
-                :aria-label="`跳转到第 ${item.round} 轮对话`"
-                @click="jumpToRailInteraction(item.id)"
-                @pointerenter="handleRailHover(item, $event)"
-              ></button>
-            </div>
-            <Transition name="rail-preview">
-              <div
-                v-if="railHoverItem"
-                class="conversation-rail__preview"
-                :style="{ top: `${railPreviewTop}px` }"
-              >
-                <span class="conversation-rail__preview-round">第 {{ railHoverItem.round }} 轮 · 提问预览</span>
-                <p>{{ railHoverItem.preview }}</p>
-              </div>
-            </Transition>
-          </nav>
         </div>
 
         <div ref="composerRef" class="composer" :style="{ bottom: composerDockOffset }">
@@ -410,6 +379,17 @@
           </div>
         </div>
 
+        <!-- 对话历史导航轨：复刻 pi-web ChatMinimap，位于聊天区右缘（信息栏左侧） -->
+        <ChatMinimap
+          :nodes="minimapNodes"
+          :active-index="minimapActiveIndex"
+          :visible="minimapGutterVisible && minimapRailVisible"
+          :locked="minimapPreviewLocked"
+          @toggle-lock="toggleMinimapPreviewLock"
+          @select-turn="handleMinimapSelectTurn"
+          @select-assistant="handleMinimapSelectAssistant"
+          @select-heading="handleMinimapSelectHeading"
+        />
       </section>
 
       <!-- Chat 模式右侧停靠信息栏：ZCode/DSH 式可拖宽、可收起、宽度持久化 -->
@@ -552,6 +532,19 @@
               </template>
             </div>
 
+            <!-- 历史：pi-web ChatMinimap 的轮次列表，常驻于对话信息栏，便于窄窗口与键盘访问 -->
+            <div v-show="chatInfoTab === 'history'" class="chat-info-dock__files" role="tabpanel" aria-label="对话历史">
+              <ChatHistoryPanel
+                :nodes="minimapNodes"
+                :active-index="minimapActiveIndex"
+                :loading="isLoadingConversation"
+                :visible="chatInfoTab === 'history'"
+                @select-turn="handleMinimapSelectTurn"
+                @select-assistant="handleMinimapSelectAssistant"
+                @select-heading="handleMinimapSelectHeading"
+              />
+            </div>
+
             <!-- 命令/文件执行与审批（自主对话区迁入）：有待审批时切到此页签处理 -->
             <div v-show="chatInfoTab === 'work'" class="chat-info-dock__work" role="tabpanel" aria-label="命令与执行">
               <ConversationWorkFeed :items="conversationWorkItems" />
@@ -597,7 +590,7 @@
 
 <script setup lang="ts">
 import { useHeroLogoMotion } from '@/features/chat/useHeroLogoMotion'
-import { useConversationRail } from '@/features/chat/useConversationRail'
+import { useChatMinimap } from '@/features/chat/useChatMinimap'
 import { extractAttachment } from '@/features/chat/attachmentDraft'
 import { computed, defineAsyncComponent, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { DOCK_RIGHT_DEFAULT, useDockedWorkspaceGeometry } from '@/composables/useDockedWorkspaceGeometry'
@@ -623,6 +616,8 @@ import {
 import { ElMessage } from 'element-plus'
 import type { FileInfo } from '@/services/api/file'
 import MessageBubble from '@/components/MessageBubble.vue'
+import ChatMinimap from '@/components/ChatMinimap.vue'
+import ChatHistoryPanel from '@/components/ChatHistoryPanel.vue'
 import ConversationWorkFeed from '@/components/ConversationWorkFeed.vue'
 const KernelTracePanel = defineAsyncComponent(() => import('@/components/KernelTracePanel.vue'))
 const GuestFileExplorer = defineAsyncComponent(() => import('@/components/GuestFileExplorer.vue'))
@@ -1542,12 +1537,13 @@ const conversationWorkItems = computed(() => normalizeExecutionSummary(chatStore
 const pendingWorkApprovalCount = computed(() => conversationWorkItems.value
   .filter(item => item.approval?.status === 'pending').length)
 
-// 信息栏顶部选择栏（RuntimeInspector 同款页签）：信息 / 命令与执行 / 文件 / 轨迹 / 终端
-type ChatInfoTab = 'info' | 'work' | 'files' | 'kernel' | 'terminal'
+// 信息栏顶部选择栏（RuntimeInspector 同款页签）：信息 / 历史 / 命令与执行 / 文件 / 轨迹 / 终端
+type ChatInfoTab = 'info' | 'history' | 'work' | 'files' | 'kernel' | 'terminal'
 const chatInfoTarget = computed(() => chatStore.workspaceTarget)
 const guestTarget = computed(() => chatInfoTarget.value === 'rcore')
 const chatInfoTabs = computed<Array<{ id: ChatInfoTab; label: string }>>(() => [
   { id: 'info', label: '信息' },
+  { id: 'history', label: '历史' },
   { id: 'work', label: '命令与执行' },
   { id: 'files', label: '文件' },
   { id: 'kernel', label: guestTarget.value ? '内核轨迹' : '执行轨迹' },
@@ -2003,10 +1999,19 @@ const handleFileSelected = async (file: FileInfo) => {
 let pendingScrollFrame: number | null = null
 
 const {
-  conversationRailVisible, conversationRailRef, conversationRailItems, activeRailTickId,
-  railFlashId, railHoverItem, railPreviewTop, jumpToRailInteraction, handleRailHover, handleRailLeave,
-  updateRailOverflow, updateRailActiveTick
-} = useConversationRail(() => chatStore.messages, messagesRef)
+  nodes: minimapNodes, activeIndex: minimapActiveIndex, visible: minimapRailVisible,
+  flashMessageId: minimapFlashMessageId, previewLocked: minimapPreviewLocked,
+  togglePreviewLock: toggleMinimapPreviewLock,
+  measureNow: measureMinimap, scrollToTurn, scrollToAssistant, scrollToHeading
+} = useChatMinimap(() => chatStore.messages, messagesRef)
+
+// 对话态始终为右侧历史导航轨留出 36px，滚动条与 composer 随之内收（同 pi-web）
+const minimapGutterVisible = computed(() =>
+  !showHeroMode.value && !showWorkflowHistoryDetail.value && chatStore.messages.length > 0)
+const handleMinimapSelectTurn = (index: number, behavior: ScrollBehavior = 'smooth') => scrollToTurn(index, behavior)
+const handleMinimapSelectAssistant = (turnIndex: number, assistantIndex: number) => scrollToAssistant(turnIndex, assistantIndex)
+const handleMinimapSelectHeading = (turnIndex: number, assistantIndex: number, headingIndex: number) =>
+  scrollToHeading(turnIndex, assistantIndex, headingIndex)
 
 const scrollToBottom = (behavior: ScrollBehavior = 'auto') => {
   if (!viewActive || !messagesRef.value) return
@@ -2080,8 +2085,6 @@ const checkScrollState = () => {
     scrollHeight - clientHeight - scrollTop)
   lastMessagesScrollTop = scrollTop
   if (isNearBottom.value) pendingMessageCount.value = 0
-  updateRailOverflow()
-  updateRailActiveTick()
 }
 
 const bindMessagesScroll = () => {
@@ -2364,6 +2367,7 @@ onActivated(async () => {
   void loadConversationMeta()
   await nextTick()
   if (messagesRef.value) messagesRef.value.scrollTop = savedScrollTop
+  measureMinimap()
   if (showHeroMode.value) startHeroSettleCheck()
 })
 onUnmounted(() => {

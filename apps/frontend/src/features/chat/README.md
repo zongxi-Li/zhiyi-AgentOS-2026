@@ -6,7 +6,7 @@
 
 | 行为 | 文件 |
 | --- | --- |
-| 侧栏导航与首页动画 | [会话侧栏](useConversationRail.ts) · [Logo 动画](useHeroLogoMotion.ts) |
+| 对话历史导航与首页动画 | [轮次与提纲](turns.ts) · [历史导航轨测量与跳转](useChatMinimap.ts) · [目录轨道](../components/ChatMinimap.vue) · [历史列表](../components/ChatHistoryPanel.vue) · [Logo 动画](useHeroLogoMotion.ts) |
 | 输入与历史消息 | [附件草稿](attachmentDraft.ts) · [消息类型和元数据恢复](message.ts) |
 | 流式处理 | [执行流](executionStream.ts) · [前后端共享协议](../../../../../packages/shared/README.md) |
 | 执行详情 | [执行摘要](executionSummary.ts) · [缓存指标](cacheMetrics.ts) · [内核记录](kernelTrace.ts) |

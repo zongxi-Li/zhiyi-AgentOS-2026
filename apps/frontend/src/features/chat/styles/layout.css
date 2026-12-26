@@ -614,114 +614,24 @@
   flex-direction: column;
 }
 
-.conversation-rail {
-  position: absolute;
-  top: 50%;
-  left: 6px;
-  z-index: 6;
-  display: flex;
-  max-height: 76%;
-  flex-direction: column;
-  transform: translateY(-50%);
+/* pi-web 式历史导航轨：聊天区右缘固定留出 30px，滚动条回到轨道左侧，
+   composer 与回底按钮同步内收（窄窗口轨道隐藏时收回）。 */
+.chat-panel.has-minimap .messages-shell {
+  padding-right: 30px;
 }
 
-.conversation-rail__ticks {
-  display: flex;
-  flex: 0 1 auto;
-  min-height: 0;
-  flex-direction: column;
-  gap: 2px;
-  padding: 4px 7px;
-  overflow-y: auto;
-  border-radius: 12px;
-  scrollbar-width: none;
+.chat-panel.has-minimap .composer {
+  padding-right: 44px;
 }
 
-.conversation-rail__ticks::-webkit-scrollbar {
-  display: none;
+.chat-panel.has-minimap .scroll-to-bottom {
+  right: 56px;
 }
 
-.conversation-rail__tick {
-  flex: none;
-  /* 统一宽度：18px 横杠 + 左右各 6px 命中区，静止时全部刻度左右边缘对齐 */
-  width: 30px;
-  height: 10px;
-  padding: 0 6px;
-  display: flex;
-  align-items: center;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  box-sizing: border-box;
-}
-
-.conversation-rail__tick::after {
-  content: '';
-  width: 100%;
-  height: 2px;
-  border-radius: 0;
-  background: color-mix(in srgb, var(--text-secondary) 36%, transparent);
-  transition: background-color 0.16s var(--ease-out), height 0.16s var(--ease-out);
-}
-
-.conversation-rail__tick:hover::after {
-  height: 3px;
-  background: color-mix(in srgb, var(--text-primary) 64%, transparent);
-}
-
-.conversation-rail__tick.is-active::after {
-  background: var(--accent-color);
-}
-
-.conversation-rail__tick.is-active:hover::after {
-  background: var(--accent-color);
-}
-
-.conversation-rail__preview {
-  position: absolute;
-  top: 0;
-  left: calc(100% + 2px);
-  z-index: 8;
-  width: min(320px, 56vw);
-  padding: 10px 12px 11px;
-  border: 1px solid var(--border-light);
-  border-radius: 12px;
-  background: var(--bg-panel);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
-  transform: translateY(-50%);
-  text-align: left;
-  pointer-events: none;
-}
-
-.conversation-rail__preview-round {
-  display: block;
-  margin-bottom: 4px;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--text-secondary);
-}
-
-.conversation-rail__preview p {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: var(--text-primary);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
-.rail-preview-enter-active,
-.rail-preview-leave-active {
-  transition: opacity 0.14s ease, transform 0.14s ease;
-}
-
-.rail-preview-enter-from,
-.rail-preview-leave-to {
-  opacity: 0;
-  transform: translateY(-50%) translateX(-4px);
+@media (max-width: 720px) {
+  .chat-panel.has-minimap .messages-shell { padding-right: 0; }
+  .chat-panel.has-minimap .composer { padding-right: 14px; }
+  .chat-panel.has-minimap .scroll-to-bottom { right: 26px; }
 }
 
 .message-row.rail-flash {

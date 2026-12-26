@@ -541,6 +541,61 @@ describe('ChatView ACG progress integration', () => {
     }
   })
 
+  it('shows the pi-web style conversation history in the dock and on the minimap rail', async () => {
+    chatStoreMock.contextId = 'conversation_1'
+    chatStoreMock.messages = [
+      { id: 11, role: 'user', content: '第一轮的问题', createdAt: new Date('2026-12-26T10:00:00Z') },
+      { id: 12, role: 'assistant', content: '## 第一轮要点\n\n说明文字', createdAt: new Date('2026-12-26T10:00:05Z') },
+      { id: 13, role: 'user', content: '第二轮的问题', createdAt: new Date('2026-12-26T10:01:00Z') },
+      {
+        id: 14, role: 'assistant', content: '', createdAt: new Date('2026-12-26T10:01:05Z'),
+        transcript: [
+          { id: 'tool-1', kind: 'tool', state: 'completed', toolName: 'read' },
+          { id: 'text-1', kind: 'text', state: 'complete', text: '第二轮的回答' }
+        ]
+      }
+    ] as Array<Record<string, unknown>>
+    const { wrapper } = await mountPage('?workspace=chat&contextId=conversation_1')
+    await flushPromises()
+
+    const historyTab = wrapper.findAll('.chat-info-dock__tabs button').find(button => button.text() === '历史')!
+    expect(historyTab).toBeTruthy()
+    await historyTab.trigger('click')
+    expect(historyTab.attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('.chat-panel').classes()).toContain('has-minimap')
+
+    const historyPanel = wrapper.findComponent({ name: 'ChatHistoryPanel' })
+    expect(historyPanel.exists()).toBe(true)
+    expect(historyPanel.props('nodes')).toHaveLength(2)
+    expect(historyPanel.props('activeIndex')).toBe(0)
+    const nodes = historyPanel.props('nodes') as any[]
+    expect(nodes[0].userText).toBe('第一轮的问题')
+    expect(nodes[0].assistants[0].outline).toEqual([
+      { kind: 'heading', level: 2, text: '第一轮要点', headingIndex: 0 }
+    ])
+    expect(nodes[1].toolCount).toBe(1)
+    expect(nodes[1].assistants[0].outline).toEqual([{ kind: 'paragraph', text: '第二轮的回答' }])
+
+    const minimap = wrapper.findComponent({ name: 'ChatMinimap' })
+    expect(minimap.exists()).toBe(true)
+    expect(minimap.props('nodes')).toHaveLength(2)
+    expect(minimap.props('locked')).toBe(false)
+
+    // 从历史列表点击第二轮：滚动对话并高亮该轮用户消息
+    historyPanel.vm.$emit('select-turn', 1)
+    await flushPromises()
+    expect(HTMLElement.prototype.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'smooth' }))
+    expect(historyPanel.props('activeIndex')).toBe(1)
+    expect(wrapper.findAll('.message-row.rail-flash').map(row => row.attributes('data-message-id'))).toEqual(['13'])
+
+    // 悬停预览锁定持久化，并传给轨道
+    minimap.vm.$emit('toggle-lock')
+    await flushPromises()
+    expect(minimap.props('locked')).toBe(true)
+    expect(localStorage.getItem('chat.minimap_preview_locked')).toBe('1')
+    wrapper.unmount()
+  })
+
   it('collapses when dragged past 280px and restores the previous preferred width', async () => {
     const { wrapper } = await mountPage('?workspace=chat')
     try {
@@ -848,7 +903,7 @@ describe('ChatView ACG progress integration', () => {
     const active = () => wrapper.get('.chat-info-dock__tabs button[aria-selected="true"]').text()
     const mounted = (name: string) => wrapper.findComponent({ name })
 
-    expect(labels()).toEqual(['信息', '命令与执行', '文件', '执行轨迹', '终端'])
+    expect(labels()).toEqual(['信息', '历史', '命令与执行', '文件', '执行轨迹', '终端'])
     expect(active()).toContain('信息')
     expect(mounted('LocalFileExplorer').exists()).toBe(true)
     expect(mounted('GuestFileExplorer').exists()).toBe(false)
@@ -861,7 +916,7 @@ describe('ChatView ACG progress integration', () => {
 
     chatStoreMock.workspaceTarget = 'rcore'
     await flushPromises()
-    expect(labels()).toEqual(['信息', '命令与执行', '文件', '内核轨迹', 'rCore 终端'])
+    expect(labels()).toEqual(['信息', '历史', '命令与执行', '文件', '内核轨迹', 'rCore 终端'])
     // 切到 rCore 落在文件页签，Guest 面板接管。
     expect(active()).toContain('文件')
     expect(mounted('GuestFileExplorer').exists()).toBe(true)
@@ -875,7 +930,7 @@ describe('ChatView ACG progress integration', () => {
     chatStoreMock.workspaceTarget = 'local'
     await flushPromises()
     // 切回本机保留当前页签，只把面板换成本机视图。
-    expect(labels()).toEqual(['信息', '命令与执行', '文件', '执行轨迹', '终端'])
+    expect(labels()).toEqual(['信息', '历史', '命令与执行', '文件', '执行轨迹', '终端'])
     expect(active()).toContain('执行轨迹')
     expect(wrapper.get('[aria-label="执行轨迹"]').isVisible()).toBe(true)
     expect(mounted('KernelTracePanel').attributes('target')).toBe('local')

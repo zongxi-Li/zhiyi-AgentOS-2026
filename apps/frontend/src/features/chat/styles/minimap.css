@@ -1,0 +1,153 @@
+/* pi-web ChatMinimap rail (slimmed to 30px): full chat height beside the composer.
+   Nodes sit on the rail; the preview panel slides out to its left. */
+
+.chat-minimap {
+  position: absolute;
+  top: var(--wb-tab-height, 36px);
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  width: 30px;
+  display: flex;
+}
+
+.chat-minimap__rail {
+  position: relative;
+  width: 30px;
+  height: 100%;
+  flex-shrink: 0;
+  border-left: 1px solid var(--wb-border-soft, var(--border-light));
+  background: var(--wb-surface-pane);
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+
+.chat-minimap__guide {
+  position: absolute;
+  left: 50%;
+  z-index: 0;
+  width: 1px;
+  background: var(--border-light);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.chat-minimap__node {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.chat-minimap__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-secondary) 16%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--text-secondary) 58%, transparent);
+  box-sizing: content-box;
+  transition: transform 100ms ease, background-color 100ms ease, border-color 100ms ease;
+}
+
+.chat-minimap__node.is-active .chat-minimap__dot {
+  background: color-mix(in srgb, var(--text-secondary) 42%, transparent);
+  border-color: color-mix(in srgb, var(--text-secondary) 95%, transparent);
+  box-shadow: 0 0 0 2px var(--wb-surface-pane);
+}
+
+.chat-minimap__node.is-nearest .chat-minimap__dot {
+  transform: scale(1.25);
+}
+
+.chat-minimap__lock {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transform: translateX(-50%);
+  transition: color 100ms ease, background-color 100ms ease;
+}
+
+.chat-minimap__lock:hover {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+
+/* A locked padlock (hover preview suppressed) is gold, as in pi-web. */
+.chat-minimap__lock[aria-pressed='true'] {
+  color: #d4af37;
+}
+
+.chat-minimap__lock[aria-pressed='true']:hover {
+  color: #e6c65a;
+}
+
+.chat-minimap__lock:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--text-secondary) 65%, transparent);
+  outline-offset: 1px;
+}
+
+.chat-minimap__preview {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  z-index: 100;
+  width: min(288px, calc(100vw - 64px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-light) transparent;
+  background: var(--wb-surface-shell, var(--bg-app));
+  border-left: 1px solid color-mix(in srgb, var(--border-light) 82%, transparent);
+  box-shadow: -10px 0 26px rgba(0, 0, 0, 0.24);
+  cursor: default;
+  user-select: text;
+}
+
+.chat-minimap-preview-enter-active,
+.chat-minimap-preview-leave-active {
+  transition: opacity 120ms ease;
+}
+
+.chat-minimap-preview-enter-from,
+.chat-minimap-preview-leave-to {
+  opacity: 0;
+}
+
+.chat-minimap-preview-leave-active {
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .chat-minimap {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-minimap-preview-enter-active,
+  .chat-minimap-preview-leave-active,
+  .chat-minimap__dot,
+  .chat-minimap__lock {
+    transition: none;
+  }
+}

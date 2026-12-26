@@ -1,0 +1,251 @@
+/* History turns list shared by the minimap's hover preview and the dock's 历史 tab.
+   Layout and metrics follow pi-web's ChatMinimap.module.css (34px rail column,
+   40px text inset, 4-line prompt clamp, h1/h2/h3 outline rows). The palette
+   layers the content: accent turn markers and answer chips, amber tool counts,
+   and a colour ramp from h1 to h3 so each outline depth reads at a glance. */
+
+.chat-minimap-list {
+  position: relative;
+}
+
+.chat-minimap-list__empty {
+  padding: 24px 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.chat-minimap-list__turn {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  padding: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-light) 68%, transparent);
+  background: transparent;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.chat-minimap-list__turn.is-located {
+  background: color-mix(in srgb, var(--accent-color) 8%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent-color);
+}
+
+.chat-minimap-list__number {
+  position: relative;
+  z-index: 1;
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  color: var(--text-disabled);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  line-height: 13px;
+  text-align: center;
+  transition: color 120ms ease;
+}
+
+.chat-minimap-list__turn.is-located .chat-minimap-list__number {
+  color: var(--accent-color);
+  font-weight: 600;
+}
+
+/* Tool-call count for the whole turn, in the warning tone so it reads apart
+   from the round number above it. */
+.chat-minimap-list__tool-badge {
+  display: block;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warning) 18%, transparent);
+  color: var(--warning);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 12px;
+}
+
+.chat-minimap-list__turn.is-located .chat-minimap-list__tool-badge {
+  background: color-mix(in srgb, var(--warning) 28%, transparent);
+  color: color-mix(in srgb, var(--warning) 80%, var(--text-primary));
+}
+
+.chat-minimap-list__content {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.chat-minimap-list__user {
+  display: block;
+  width: calc(100% + 34px);
+  min-height: 32px;
+  max-height: 86px;
+  margin: 0 0 0 -34px;
+  padding: 7px 10px 7px 40px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background-color 100ms ease;
+}
+
+.chat-minimap-list__user-text {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+.chat-minimap-list__user:hover {
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+
+/* Each answer sits on a slightly raised band, so a turn reads as
+   prompt (plain) → answer (tinted) → outline (colour ramp). */
+.chat-minimap-list__assistant {
+  position: relative;
+  display: block;
+  padding: 0;
+  border-top: 1px solid color-mix(in srgb, var(--accent-color) 18%, var(--border-light));
+  background: color-mix(in srgb, var(--bg-panel) 34%, transparent);
+}
+
+.chat-minimap-list__assistant-jump {
+  position: absolute;
+  top: 2px;
+  left: -28px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--accent-color) 28%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent-color) 12%, transparent);
+  color: var(--accent-color);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: color 100ms ease, background-color 100ms ease, border-color 100ms ease;
+}
+
+.chat-minimap-list__assistant-jump:hover {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent-color) 26%, transparent);
+  border-color: color-mix(in srgb, var(--accent-color) 52%, transparent);
+}
+
+.chat-minimap-list__outline {
+  display: grid;
+  min-width: 0;
+  gap: 0;
+}
+
+.chat-minimap-list__outline-item {
+  display: block;
+  width: calc(100% + 34px);
+  min-height: 26px;
+  min-width: 0;
+  margin-left: -34px;
+  padding: 4px 10px 4px 40px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 18px;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+.chat-minimap-list__outline-item:hover {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  color: var(--text-primary);
+  box-shadow: inset 2px 0 0 var(--accent-color);
+}
+
+/* Heading depth colour ramp: h1 carries the accent, each deeper level mixes
+   more of the muted text colour in, and the inline tick gets thinner in tone. */
+.chat-minimap-list__outline-item[data-level='1'] {
+  min-height: 32px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  color: color-mix(in srgb, var(--accent-color) 48%, var(--text-primary));
+  font-size: 14px;
+  font-weight: 650;
+  box-shadow: inset 2px 0 0 var(--accent-color);
+}
+
+.chat-minimap-list__outline-item[data-level='2'] {
+  min-height: 28px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  padding-left: 50px;
+  color: color-mix(in srgb, var(--accent-color) 30%, var(--text-primary));
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent-color) 62%, transparent);
+}
+
+.chat-minimap-list__outline-item[data-level='3'] {
+  padding-left: 60px;
+  color: color-mix(in srgb, var(--accent-color) 18%, var(--text-secondary));
+  font-size: 11.5px;
+  font-weight: 500;
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent-color) 34%, transparent);
+}
+
+.chat-minimap-list__outline-item.is-paragraph {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.chat-minimap-list__assistant:has(.chat-minimap-list__outline-item[data-level='1']:first-child) .chat-minimap-list__assistant-jump {
+  top: 5px;
+}
+
+.chat-minimap-list__assistant:has(.chat-minimap-list__outline-item[data-level='2']:first-child) .chat-minimap-list__assistant-jump {
+  top: 3px;
+}
+
+.chat-minimap-list__assistant-jump:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--accent-color) 65%, transparent);
+  outline-offset: 1px;
+}
+
+.chat-minimap-list__user:focus-visible,
+.chat-minimap-list__outline-item:focus-visible {
+  outline: 0;
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent-color);
+}

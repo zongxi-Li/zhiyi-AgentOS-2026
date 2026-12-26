@@ -227,11 +227,12 @@
 
         <!-- 最终回答始终常驻；思考与工具过程归入上方可折叠区域 -->
         <template v-if="hasTranscript">
-          <ChatTranscriptBlock v-for="block in answerBlocks" :key="block.id" :block="block" :item="transcriptItem(block)" />
+          <ChatTranscriptBlock v-for="block in answerBlocks" :key="block.id" :block="block" :item="transcriptItem(block)" data-answer-body />
         </template>
         <div
           v-else-if="message.content"
           class="message-text markdown-body"
+          data-answer-body
           :class="{ 'is-streaming': isStreamingText }"
           v-html="renderedMessageHtml"
         />
