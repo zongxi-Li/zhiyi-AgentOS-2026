@@ -21,6 +21,14 @@
   cursor: pointer;
   user-select: none;
   touch-action: none;
+  /* 默认淡出：鼠标进入槽位、键盘聚焦或拖拽时浮现，离开后自动褪色。
+     槽位宽度不变，因此只有透明度变化，不会引起消息区布局抖动。 */
+  opacity: 0;
+  transition: opacity 180ms var(--ease-out, ease-out);
+}
+
+.chat-minimap.is-revealed .chat-minimap__rail {
+  opacity: 1;
 }
 
 .chat-minimap__guide {
@@ -146,6 +154,7 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-minimap-preview-enter-active,
   .chat-minimap-preview-leave-active,
+  .chat-minimap__rail,
   .chat-minimap__dot,
   .chat-minimap__lock {
     transition: none;

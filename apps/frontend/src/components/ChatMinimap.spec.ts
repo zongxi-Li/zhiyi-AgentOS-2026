@@ -144,6 +144,42 @@ describe('ChatMinimap', () => {
     expect(mounted.emitted('select-turn')).toHaveLength(2)
   })
 
+  it('keeps the rail faded until the pointer or keyboard focus reaches it', async () => {
+    const mounted = mountMinimap()
+    const root = mounted.get('.chat-minimap')
+    expect(root.classes()).not.toContain('is-revealed')
+
+    dispatch(root.element, 'pointerenter')
+    await nextTick()
+    expect(root.classes()).toContain('is-revealed')
+
+    dispatch(root.element, 'pointerleave')
+    await nextTick()
+    expect(root.classes()).not.toContain('is-revealed')
+
+    await mounted.get('.chat-minimap__lock').trigger('focusin')
+    expect(root.classes()).toContain('is-revealed')
+    root.element.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+    await nextTick()
+    expect(root.classes()).not.toContain('is-revealed')
+  })
+
+  it('stays revealed while dragging through turns after the pointer leaves the rail', async () => {
+    const mounted = mountMinimap({ activeIndex: 0 })
+    const root = mounted.get('.chat-minimap').element
+    const rail = mounted.get('.chat-minimap__rail').element
+    vi.spyOn(rail, 'getBoundingClientRect').mockReturnValue(RAIL_RECT)
+
+    dispatch(rail, 'pointerdown', { button: 0, clientY: 62 })
+    dispatch(root, 'pointerleave')
+    await nextTick()
+    expect(mounted.get('.chat-minimap').classes()).toContain('is-revealed')
+
+    dispatch(window, 'pointerup')
+    await nextTick()
+    expect(mounted.get('.chat-minimap').classes()).not.toContain('is-revealed')
+  })
+
   it('lets the lock suppress and restore the hover preview', async () => {
     const mounted = mountMinimap()
     const root = mounted.get('.chat-minimap').element

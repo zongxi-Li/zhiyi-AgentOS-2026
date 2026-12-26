@@ -1,12 +1,15 @@
-<!-- 对话历史导航轨：右侧 36px 竖轨 + 悬停向左展开的轮次预览。复刻 pi-web ChatMinimap -->
+<!-- 对话历史导航轨：右侧竖轨默认淡出，鼠标进入槽位或键盘聚焦时浮现，离开后自动褪色；悬停向左展开轮次预览。复刻 pi-web ChatMinimap -->
 <template>
   <nav
     v-if="visible"
     ref="rootRef"
     class="chat-minimap"
+    :class="{ 'is-revealed': revealed }"
     aria-label="对话历史导航"
     @pointerenter="handlePointerEnter"
     @pointerleave="handlePointerLeave"
+    @focusin="focusWithin = true"
+    @focusout="handleFocusOut"
   >
     <div
       ref="railRef"
@@ -115,7 +118,12 @@ const previewRef = ref<HTMLElement | null>(null)
 const height = ref(600)
 const hovered = ref(false)
 const pointerInside = ref(false)
+const focusWithin = ref(false)
+const dragging = ref(false)
 const pointerRatio = ref<number | null>(null)
+
+// 轨道默认淡出；指针进入、键盘聚焦或拖拽期间浮现，离开后褪色。
+const revealed = computed(() => pointerInside.value || focusWithin.value || dragging.value)
 
 const layout = computed(() => layoutMinimapNodes(props.nodes, height.value))
 const nearestIndex = computed(() => {
@@ -133,7 +141,6 @@ const guideHeight = computed(() => {
 
 let resizeObserver: ResizeObserver | null = null
 let hideTimer: number | null = null
-let dragging = false
 
 const measureHeight = (el: HTMLElement) => {
   const next = el.clientHeight
@@ -184,6 +191,12 @@ const handlePointerLeave = () => {
   scheduleHide()
 }
 
+const handleFocusOut = (event: FocusEvent) => {
+  const next = event.relatedTarget as Node | null
+  if (next && rootRef.value?.contains(next)) return
+  focusWithin.value = false
+}
+
 watch(() => props.locked, locked => {
   if (locked) {
     cancelHide()
@@ -200,6 +213,7 @@ watch(() => props.visible, visible => {
   stopDrag()
   hovered.value = false
   pointerInside.value = false
+  focusWithin.value = false
   pointerRatio.value = null
 })
 
@@ -241,7 +255,7 @@ const handleRailPointerMove = (event: PointerEvent) => {
 }
 
 const onDragMove = (event: PointerEvent) => {
-  if (!dragging) return
+  if (!dragging.value) return
   const ratio = ratioFromPointer(event.clientY)
   if (ratio === null) return
   pointerRatio.value = ratio
@@ -249,8 +263,8 @@ const onDragMove = (event: PointerEvent) => {
 }
 
 const stopDrag = () => {
-  if (!dragging) return
-  dragging = false
+  if (!dragging.value) return
+  dragging.value = false
   window.removeEventListener('pointermove', onDragMove)
   window.removeEventListener('pointerup', stopDrag)
   window.removeEventListener('pointercancel', stopDrag)
@@ -264,7 +278,7 @@ const handleRailPointerDown = (event: PointerEvent) => {
   showPreview()
   const ratio = ratioFromPointer(event.clientY)
   if (ratio === null) return
-  dragging = true
+  dragging.value = true
   pointerRatio.value = ratio
   jumpToRatio(ratio, 'smooth')
   window.addEventListener('pointermove', onDragMove)
