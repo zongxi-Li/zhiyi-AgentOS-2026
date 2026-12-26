@@ -59,7 +59,45 @@ export interface ContextUsage {
   confirmedTokens?: number;
   projectionVersion?: number;
 }
+export interface ContextStep {
+  turn?: number;
+  attemptId?: string;
+  prompt: number;
+  completion?: number;
+  cacheRead?: number;
+}
+export interface ContextCompositionRef {
+  kind: 'tool';
+  callId: string;
+  toolName?: string;
+}
+export interface ContextCompositionEntry {
+  label: string;
+  units: number;
+  count?: number;
+  ref?: ContextCompositionRef;
+}
+export interface ContextCompositionBucket {
+  id: string;
+  units: number;
+  items: number;
+  entries: ContextCompositionEntry[];
+}
+export interface ContextCompositionSection {
+  id: string;
+  units: number;
+  count?: number;
+}
+export interface ContextComposition {
+  version: number;
+  unit: 'bytes-upper-bound';
+  session: { units: number; buckets: ContextCompositionBucket[] };
+  rules: { units: number; sections: ContextCompositionSection[] };
+}
 export function contextUsage(value: unknown): ContextUsage | undefined;
+export function contextComposition(value: unknown): ContextComposition | undefined;
+export function appendContextStep(steps: readonly ContextStep[] | undefined, payload: unknown): ContextStep[];
+export function restoreContextSteps(value: unknown): ContextStep[] | undefined;
 export function workingContext(value: unknown): WorkingContext | undefined;
 export function mergeResponseTimings(target: ResponseTimings, source: unknown): ResponseTimings;
 export function applyTranscript(blocks: TranscriptBlock[], event: StreamEvent): TranscriptBlock[];

@@ -41,6 +41,79 @@ export function contextUsage(value) {
   return result;
 }
 
+const MAX_CONTEXT_STEPS = 128;
+const nonNegative = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/** One measured Provider call (prompt + completion), never the accumulated turn usage. */
+export function appendContextStep(steps, payload) {
+  const current = Array.isArray(steps) ? steps : [];
+  if (!payload || typeof payload !== 'object' || payload.contextMeasurement !== 'provider-usage'
+      || !nonNegative(payload.last_input_tokens)) return current;
+  const step = { prompt: payload.last_input_tokens,
+    completion: nonNegative(payload.last_output_tokens) ? payload.last_output_tokens : 0 };
+  if (nonNegative(payload.turn)) step.turn = payload.turn;
+  if (typeof payload.attemptId === 'string' && payload.attemptId) step.attemptId = payload.attemptId.slice(0, 120);
+  if (nonNegative(payload.cacheReadTokens)) step.cacheRead = payload.cacheReadTokens;
+  const next = current.slice();
+  const last = next[next.length - 1];
+  // Some providers attach usage to more than one chunk of the same response.
+  if (last && step.attemptId && last.attemptId === step.attemptId) next[next.length - 1] = step;
+  else next.push(step);
+  return next.length > MAX_CONTEXT_STEPS ? next.slice(next.length - MAX_CONTEXT_STEPS) : next;
+}
+
+export function restoreContextSteps(value) {
+  if (!Array.isArray(value)) return undefined;
+  const steps = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object' || !nonNegative(item.prompt)) continue;
+    const step = { prompt: item.prompt, completion: nonNegative(item.completion) ? item.completion : 0 };
+    if (nonNegative(item.turn)) step.turn = item.turn;
+    if (typeof item.attemptId === 'string' && item.attemptId) step.attemptId = item.attemptId.slice(0, 120);
+    if (nonNegative(item.cacheRead)) step.cacheRead = item.cacheRead;
+    steps.push(step);
+  }
+  return steps.slice(-MAX_CONTEXT_STEPS);
+}
+
+/**
+ * Whitelist the server's context composition snapshot: UTF-8 byte upper bounds,
+ * never Provider tokens. Keeps item references used to jump to tool output.
+ */
+export function contextComposition(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  if (value.version !== 1 || value.unit !== 'bytes-upper-bound') return undefined;
+  const session = value.session, rules = value.rules;
+  if (!session || typeof session !== 'object' || !nonNegative(session.units) || !Array.isArray(session.buckets)) return undefined;
+  if (!rules || typeof rules !== 'object' || !nonNegative(rules.units) || !Array.isArray(rules.sections)) return undefined;
+  const buckets = [];
+  for (const bucket of session.buckets.slice(0, 16)) {
+    if (!bucket || typeof bucket !== 'object' || typeof bucket.id !== 'string' || !bucket.id || !nonNegative(bucket.units)) continue;
+    const entries = [];
+    if (Array.isArray(bucket.entries)) for (const entry of bucket.entries.slice(0, 24)) {
+      if (!entry || typeof entry !== 'object' || typeof entry.label !== 'string' || !nonNegative(entry.units)) continue;
+      const clean = { label: entry.label.slice(0, 120), units: entry.units };
+      if (nonNegative(entry.count) && entry.count > 0) clean.count = entry.count;
+      const ref = entry.ref;
+      if (ref && typeof ref === 'object' && ref.kind === 'tool' && typeof ref.callId === 'string' && ref.callId) {
+        clean.ref = { kind: 'tool', callId: ref.callId.slice(0, 200),
+          ...(typeof ref.toolName === 'string' && ref.toolName ? { toolName: ref.toolName.slice(0, 100) } : {}) };
+      }
+      entries.push(clean);
+    }
+    buckets.push({ id: bucket.id.slice(0, 32), units: bucket.units,
+      items: nonNegative(bucket.items) ? bucket.items : entries.length, entries });
+  }
+  const sections = [];
+  for (const section of rules.sections.slice(0, 16)) {
+    if (!section || typeof section !== 'object' || typeof section.id !== 'string' || !section.id || !nonNegative(section.units)) continue;
+    const clean = { id: section.id.slice(0, 32), units: section.units };
+    if (nonNegative(section.count)) clean.count = section.count;
+    sections.push(clean);
+  }
+  return { version: 1, unit: 'bytes-upper-bound', session: { units: session.units, buckets }, rules: { units: rules.units, sections } };
+}
+
 export function applyTranscript(blocks, event) {
   const data = event.data || {};
   const close = (state = 'completed') => {
