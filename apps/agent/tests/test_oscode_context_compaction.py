@@ -266,6 +266,18 @@ async def test_http_chat_stream_uses_real_sdk_filter_and_preserves_sse_contract(
                  if line.startswith('data: ') and json.loads(line[6:]).get('event') == 'usage')
     assert usage['contextFixedTokens'] > 0
     assert usage['contextTokenMethod'] == 'utf8-upper-bound'
+    # The composition partitions the same upper bound and rides the existing SSE events.
+    composition = usage['contextComposition']
+    assert composition['version'] == 1 and composition['unit'] == 'bytes-upper-bound'
+    assert composition['rules']['units'] == usage['contextFixedTokens'] - 64
+    sections = [section['id'] for section in composition['rules']['sections']]
+    assert sections[0] == 'system' and 'toolCatalog' in sections
+    assert 'tools' not in sections  # this runtime exposes no tools
+    assert composition['session']['units'] > 0
+    ready = [json.loads(line[6:])['data'] for line in response.text.splitlines()
+             if line.startswith('data: ') and json.loads(line[6:]).get('event') == 'model_phase'
+             and json.loads(line[6:])['data'].get('phase') == 'context_ready']
+    assert ready and ready[-1]['contextComposition'] == composition
 
 
 @pytest.mark.skipif(os.environ.get('OSCODE_COMPACTION_LIVE_TEST') != '1', reason='explicit opt-in for limited real Provider calls')

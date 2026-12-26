@@ -209,16 +209,22 @@ def has_protocol_history(context_id, model, base_url, role_id):
         return db.execute("SELECT 1 FROM agent_messages WHERE session_id=? LIMIT 1", (identity,)).fetchone() is not None
 
 
-async def read_context_usage(context_id, model, base_url, role_id):
-    """Read the existing scoped projection without acquiring or cancelling a live Runner."""
+def _readonly_projection_store(context_id, model, base_url, role_id):
     scope = conversation_scope(context_id)
     path = APP_DATA_DIR / 'oscode_sessions.sqlite3'
     if not scope or not path.exists():
         return None
     from app.config import settings
-    store = ProjectionStore(path, session_identity(scope, model, base_url, role_id),
+    return ProjectionStore(path, session_identity(scope, model, base_url, role_id),
         policy_key(model, base_url, role_id, settings.OSCODE_CONTEXT_COMPACTION_MODELS),
         [base_url.rstrip('/'), model, role_id])
+
+
+async def read_context_usage(context_id, model, base_url, role_id):
+    """Read the existing scoped projection without acquiring or cancelling a live Runner."""
+    store = _readonly_projection_store(context_id, model, base_url, role_id)
+    if store is None:
+        return None
     try:
         view = await asyncio.to_thread(store.read, balanced_view)
     except sqlite3.OperationalError as error:
@@ -229,11 +235,25 @@ async def read_context_usage(context_id, model, base_url, role_id):
         if str(error) != 'CHAT_PROJECTION_MISSING':
             raise
         return None
+    from app.config import settings
     from app.llm.capabilities import provider_model_capabilities
     policy = settings.OSCODE_CONTEXT_COMPACTION_MODELS.get(f"{base_url.rstrip('/')}::{model}", {})
     window = policy.get('context_window', provider_model_capabilities(model, base_url).context_window_tokens)
     state = view.metadata.get('contextUsage') or {'usedTokens':None,'measurement':'unknown','source':'prepared'}
     return {**state, 'maxTokens':window}
+
+
+async def read_context_composition(context_id, model, base_url, role_id):
+    """Read only the last published composition; never decodes the journal."""
+    store = _readonly_projection_store(context_id, model, base_url, role_id)
+    if store is None:
+        return None
+    try:
+        return await asyncio.to_thread(store.read_composition)
+    except sqlite3.OperationalError as error:
+        if 'no such table' in str(error):
+            return None
+        raise
 
 
 def forget_chat_sessions(context_id):

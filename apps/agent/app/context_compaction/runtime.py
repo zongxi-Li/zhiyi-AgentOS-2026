@@ -60,7 +60,7 @@ def context_budget_metadata(agent):
 
 
 class TypeScriptInputFilter:
-    def __init__(self, *, context_id, model, base_url, api_key, budget, config, tools, tokenizer=None, node="", invoke=None, session=None, notify=None, measure_only=False):
+    def __init__(self, *, context_id, model, base_url, api_key, budget, config, tools, tokenizer=None, node="", invoke=None, session=None, notify=None, measure_only=False, instruction_sections=None, tool_names=None):
         self.context_id, self.model, self.base_url, self.api_key = context_id, model, base_url, api_key
         self.budget, self.config, self.tools, self.tokenizer = budget, config, tools, tokenizer
         self.node, self.invoke = node, invoke
@@ -73,6 +73,9 @@ class TypeScriptInputFilter:
         self.sent_basis = None
         self.summary_calls = 0
         self.context_usage = None
+        self.context_composition = None
+        self.instruction_sections = instruction_sections or []
+        self.tool_names = tool_names or {}
         self._response_measured = False
         self.measure_only = measure_only
 
@@ -152,6 +155,20 @@ class TypeScriptInputFilter:
             except Exception as error:
                 logger.warning('oscode_usage_anchor_not_saved type=%s', type(error).__name__)
 
+    def compose(self, items, instructions):
+        """Bounded composition of exactly the model input about to be sent."""
+        from app.context_compaction.composition import build_context_composition
+        sections = self.instruction_sections or [('system', instructions or '')]
+        return build_context_composition(items, sections, self.tools, tool_names=self.tool_names)
+
+    async def save_composition(self):
+        if self.context_composition and self.session and self.session.last_view:
+            try:
+                await asyncio.to_thread(self.session.projection_store.save_composition,
+                                        self.context_composition, self.session.last_view.epoch)
+            except Exception as error:
+                logger.warning('oscode_context_composition_not_saved type=%s', type(error).__name__)
+
     def report(self, phase, **data):
         if self.notify:
             self.notify('model_phase', {'phase': phase, **data})
@@ -201,7 +218,10 @@ class TypeScriptInputFilter:
                 'workingSetTargetTokens': min(int(limit * self.config.get('targetRatio', .65)), self.budget.get('workingSetTargetTokens', limit)),
                 'softOverBudget': measured >= threshold, 'summaryCalls': 0}
             self.last_metrics['contextUsage'] = self.context_usage
+            self.context_composition = self.compose(data.input, data.instructions or '')
+            await self.save_composition()
             self.report('context_ready', workingContext=self.last_metrics,
+                        contextComposition=self.context_composition,
                         responseTimings={'contextMeasureMs': round((time.perf_counter() - started) * 1000)})
             return data
         self.report('context_pruning')
@@ -264,8 +284,11 @@ class TypeScriptInputFilter:
                                 'upper-bound' if known else 'unknown',
                                 'compaction' if result['status'] in {'pruned', 'summarized'} else 'prepared')
                             self.last_metrics['contextUsage'] = self.context_usage
+                            self.context_composition = self.compose(result["messages"], data.instructions or '')
+                            await self.save_composition()
                             self.report('context_ready', workingContext=self.last_metrics,
                                 contextUsage=self.context_usage,
+                                contextComposition=self.context_composition,
                                 responseTimings={'contextProjectionMs': round((time.perf_counter() - started) * 1000),
                                                  'contextSummaryMs': result['metrics'].get('summaryLatencyMs', 0)})
                             log = logger.warning if result["metrics"].get("failed") else logger.info
@@ -289,7 +312,7 @@ class TypeScriptInputFilter:
                 await process.wait()
 
 
-def build_input_filter(*, agent, context_id: str, model: str, base_url: str, api_key: str, model_policies=None, session=None, notify=None, measure_only=False):
+def build_input_filter(*, agent, context_id: str, model: str, base_url: str, api_key: str, model_policies=None, session=None, notify=None, measure_only=False, instruction_sections=None, tool_names=None):
     from app.config import settings
     from app.llm.capabilities import provider_model_capabilities
     policy = dict((model_policies or {}).get(f"{base_url.rstrip('/')}::{model}", {}))
@@ -335,4 +358,5 @@ def build_input_filter(*, agent, context_id: str, model: str, base_url: str, api
     return TypeScriptInputFilter(context_id=context_id, model=model, base_url=base_url, api_key=api_key,
                                  budget=budget,
                                  config=config, tools=tools, tokenizer=tokenizer,
-                                 node=getattr(settings, "OSCODE_CONTEXT_COMPACTION_NODE", ""), session=session, notify=notify, measure_only=measure_only)
+                                 node=getattr(settings, "OSCODE_CONTEXT_COMPACTION_NODE", ""), session=session, notify=notify, measure_only=measure_only,
+                                 instruction_sections=instruction_sections, tool_names=tool_names)

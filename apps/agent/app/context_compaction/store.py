@@ -10,12 +10,28 @@ import json
 import sqlite3
 import time
 
+from app.context_compaction.composition import COMPOSITION_VERSION
+
 
 POLICY_VERSION = 'oscode-working-context.v2'
 
 
 def wire(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
+
+
+def _stored_composition(value, epoch):
+    """Unwrap a composition published for this journal epoch, never a stale branch."""
+    try:
+        stored = json.loads(value)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(stored, dict) or stored.get('epoch') != epoch:
+        return None
+    composition = stored.get('composition')
+    if not isinstance(composition, dict) or composition.get('version') != COMPOSITION_VERSION:
+        return None
+    return composition
 
 
 def policy_key(model, base_url, role_id, policies):
@@ -66,6 +82,7 @@ class ProjectionStore:
                     projection_json TEXT NOT NULL DEFAULT '[]',
                     metadata_json TEXT NOT NULL DEFAULT '{}',
                     usage_anchor_json TEXT NOT NULL DEFAULT '{}',
+                    context_composition_json TEXT NOT NULL DEFAULT '{}',
                     updated_at REAL NOT NULL DEFAULT 0
                 );
                 CREATE TRIGGER IF NOT EXISTS oscode_projection_journal_delete
@@ -85,8 +102,11 @@ class ProjectionStore:
                 END;
             ''')
             # Idempotent migration from the first projection-store revision.
-            if 'usage_anchor_json' not in {row[1] for row in db.execute('PRAGMA table_info(oscode_context_projections)')}:
+            columns = {row[1] for row in db.execute('PRAGMA table_info(oscode_context_projections)')}
+            if 'usage_anchor_json' not in columns:
                 db.execute("ALTER TABLE oscode_context_projections ADD COLUMN usage_anchor_json TEXT NOT NULL DEFAULT '{}'")
+            if 'context_composition_json' not in columns:
+                db.execute("ALTER TABLE oscode_context_projections ADD COLUMN context_composition_json TEXT NOT NULL DEFAULT '{}'")
             db.execute('''INSERT OR IGNORE INTO oscode_context_projections
                 (session_id,owner_scope,route,policy_version) VALUES (?,?,?,?)''',
                 (self.identity, self.identity.split(':')[0], wire(self.route), self.policy))
@@ -131,17 +151,36 @@ class ProjectionStore:
             context_usage = anchor.get('watermark') or metadata.get('contextUsage')
             if isinstance(context_usage, dict):
                 metadata['contextUsage'] = {**context_usage, 'projectionVersion': state['projection_version'] if valid else 0}
+            published = {**metadata, 'projectionVersion': state['projection_version'] if valid else 0,
+                         'archivedItems': state['covered_count'] if valid else 0,
+                         'journalReadItems': len(rows), '_usageAnchor': anchor}
+            composition = _stored_composition(state['context_composition_json'], state['history_epoch'])
+            if composition is not None:
+                published['contextComposition'] = composition
             return JournalView(messages, origins, state['projection_version'], state['history_epoch'],
-                               cursor, prefix_hash, rows,
-                               {**metadata, 'projectionVersion': state['projection_version'] if valid else 0,
-                                'archivedItems': state['covered_count'] if valid else 0,
-                                'journalReadItems': len(rows), '_usageAnchor': anchor})
+                               cursor, prefix_hash, rows, published)
 
     def save_anchor(self, anchor, epoch):
         with self.connect() as db:
             db.execute('''UPDATE oscode_context_projections SET usage_anchor_json=?
                 WHERE session_id=? AND history_epoch=? AND policy_version=? AND route=?''',
                 (wire({**anchor, 'epoch': epoch}), self.identity, epoch, self.policy, wire(self.route)))
+
+    def save_composition(self, composition, epoch):
+        """Publish the last model input's composition for this journal epoch."""
+        with self.connect() as db:
+            db.execute('''UPDATE oscode_context_projections SET context_composition_json=?
+                WHERE session_id=? AND history_epoch=? AND policy_version=? AND route=?''',
+                (wire({'epoch': epoch, 'composition': composition}), self.identity, epoch, self.policy, wire(self.route)))
+
+    def read_composition(self):
+        """Read only the stored composition; never decodes the projection or journal."""
+        with self.connect() as db:
+            row = db.execute('''SELECT history_epoch, policy_version, route, context_composition_json
+                FROM oscode_context_projections WHERE session_id=?''', (self.identity,)).fetchone()
+        if row is None or row['policy_version'] != self.policy or row['route'] != wire(self.route):
+            return None
+        return _stored_composition(row['context_composition_json'], row['history_epoch'])
 
     def commit(self, view, source, projected, metrics):
         """CAS a positional, hashed prefix. A later journal append is permitted."""

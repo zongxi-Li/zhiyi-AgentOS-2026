@@ -1075,22 +1075,35 @@ class AgentsToolRuntime:
         )
         unavailable_names = sorted(set(context.allowed_tools).difference(available_names))
         guest_workspace = getattr(context.catalog, "is_guest_workspace", False)
-        instructions = RCORE_GUEST_INSTRUCTIONS if guest_workspace else SYSTEM_INSTRUCTIONS
         workspace_rules = getattr(context.catalog, 'workspace_rules', '')
-        if workspace_rules:
-            instructions += "\nWorkspace project instructions (subject to tool permissions):\n" + workspace_rules
         local_runtime_names = set(ChatToolCatalog.FILE_TOOL_NAMES).intersection(available_names)
         kernel_names = set(ChatToolCatalog.KERNEL_TOOL_NAMES).intersection(available_names)
+        # Record which instruction section each assembled paragraph belongs to, so
+        # the context composition panel can split the fixed allowance without
+        # re-parsing the prompt text.
+        base_instructions = RCORE_GUEST_INSTRUCTIONS if guest_workspace else SYSTEM_INSTRUCTIONS
         if "run_command" in available_names or "terminal" in available_names or local_runtime_names or kernel_names:
-            instructions = instructions.replace(
+            base_instructions = base_instructions.replace(
                 "access only to the read-only tools listed below.",
                 "access only to the tools listed below.",
             )
+        instruction_sections: list[tuple[str, str]] = []
+        instructions = ""
+
+        def add_instructions(section: str, text: str) -> None:
+            nonlocal instructions
+            if text:
+                instructions += text
+                instruction_sections.append((section, text))
+
+        add_instructions("system", base_instructions)
+        if workspace_rules:
+            add_instructions("workspaceRules", "\nWorkspace project instructions (subject to tool permissions):\n" + workspace_rules)
         visible_names = [getattr(SDK_TOOLS[name], "name", name) for name in available_names if name in SDK_TOOLS]
         visible_unavailable_names = [getattr(SDK_TOOLS[name], "name", name) for name in unavailable_names if name in SDK_TOOLS]
-        instructions += f"\nCurrently available tools: {', '.join(visible_names) or 'none'}."
+        add_instructions("toolCatalog", f"\nCurrently available tools: {', '.join(visible_names) or 'none'}.")
         if kernel_names and not guest_workspace:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 "\nThe current execution workspace is the QEMU rCore Guest. Use the kernel_ tools "
                 "for Guest Agent, AgentDomain and Capability operations. For a Guest health or supported-methods check, "
                 "use system ping and system capabilities. Use callable_tools_by_feature to identify tools offered "
@@ -1101,55 +1114,55 @@ class AgentsToolRuntime:
                 "Host paths and earlier host "
                 "tool results do not identify current Guest objects. Guest authorization is enforced "
                 "by rCore independently of OScode approval."
-            )
+            ))
         if {"kernel.agent.programs", "kernel.agent.subject", "kernel.file.grant_read"} <= kernel_names:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 "\nFor a Worker with temporary file access, discover the installed program, create the Worker, "
                 "and resolve its process instance with kernel_agent_subject before requesting a grant. "
                 "Use kernel_file_search for protected Agent files and pass the returned file ID. "
                 "kernel_file_grant_read issues only FILE_READ for that file and Worker."
-            )
+            ))
         if "kernel.agent.worker_receipt" in kernel_names:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 " To verify a read, query kernel_agent_worker_receipt and match its process instance, file ID and "
                 "handle to the grant. Use kernel_domain_info with the Domain ID to verify process exit. An empty "
                 "receipt means the read is unconfirmed. Bridge Capability enumeration only describes the Bridge holder."
-            )
+            ))
         if {"kernel.file.set_attribute", "kernel.file.search"} <= kernel_names:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 " Use kernel_file_set_attribute for kind and comma-separated tags. "
                 "To demonstrate attribute discovery, call kernel_file_search with kind, a single matching tag "
                 "and a content-prefix keyword. Take the file ID from the search result."
-            )
+            ))
         if "kernel.shell.run" in kernel_names:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 " If the user asks to run a shell command, use kernel_shell_run. It invokes user_shell inside "
                 "the rCore Guest with Guest programs and paths. If the result has no exit code, collect the "
                 "remaining output with kernel_shell_poll and the returned PID."
-            )
+            ))
         if "kernel.fs.list" in kernel_names:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 " Use kernel_fs_list to discover files and programs in the Guest root directory. "
                 "A failed command only establishes that the attempted command failed."
-            )
+            ))
         if "kernel.tool.list" in kernel_names:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 " Use kernel_tool_list for kernel registry evidence. A descriptor alone grants no access "
                 "to invoke that entry from chat."
-            )
+            ))
         if "kernel.context.query" in kernel_names:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 " Use kernel_context_query for the current Bridge Agent's Context Path metadata. "
                 "Monitor and Worker context sequence numbers belong to their own paths."
-            )
+            ))
         if {"kernel.file.search", "kernel.file.read", "kernel.file.write_text"} <= kernel_names:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 " For protected Guest reports, search by attributes or keyword, then read using the returned file ID. "
                 "Base the next decision on actual returned content. Read back any report you write to verify it. "
                 "File reads run as the Guest Bridge Agent. A Worker receipt confirms a separate restricted read."
-            )
+            ))
         if {"kernel.agent.programs", "kernel.agent.loop_trace"} <= kernel_names:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 " To demonstrate native Agent Loop events, discover agent_loop_monitor and create it as a Monitor. "
                 "Keep the domain ID and generation returned by creation. Query kernel_agent_loop_trace separately "
                 "for file_changed and heartbeat, and check the final Domain exit status. "
@@ -1157,36 +1170,36 @@ class AgentsToolRuntime:
                 "and instance identify the process that actually waits and queries. Use the trace context object "
                 "to verify its Domain, generation, sequence and recorded query result. That context belongs to the "
                 "Monitor and cannot be read through kernel_context_record, which reads only the Bridge path."
-            )
+            ))
         if local_runtime_names:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 "\nWorkspace file tools are available through the managed Local Runtime."
                 " Use only workspace-relative paths and use the file tools for file changes."
-            )
+            ))
         if "run_command" in available_names:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 "\nrun_command is available through the managed Windows Local Runtime. It runs with"
                 " HOST_APPROVED semantics under the current Windows user, is not workspace-sandboxed,"
                 " and requires one-time approval. Use it for bounded tests/inspection only."
-            )
+            ))
         if "terminal" in available_names:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 "\nThe terminal is available only inside the configured workspace. Use it for"
                 " concrete inspection or implementation work, keep commands bounded, and"
                 " summarize the observed output accurately. Do not access secrets, system"
                 " directories, or unrelated paths."
-            )
+            ))
         if unavailable_names:
-            instructions += (
+            add_instructions("toolCatalog", (
                 "\nCurrently unavailable tools (do not call these): "
                 + ", ".join(visible_unavailable_names)
                 + "."
-            )
+            ))
         if require_evidence:
-            instructions += (
+            add_instructions("runtimeNotes", (
                 "\nThis task requires evidence. Use an appropriate retrieval tool and do not "
                 "present an evidence-backed conclusion when no source was returned."
-            )
+            ))
         extra_body = dict(adapted.parameters.get("extra_body") or {})
         if adapted.parameters.get("reasoning_effort"):
             extra_body["reasoning_effort"] = adapted.parameters["reasoning_effort"]
@@ -1210,6 +1223,7 @@ class AgentsToolRuntime:
             '_preparationTimings': {'providerAdapterMs': round((client_started - adapter_started) * 1000),
                 'httpClientBuildMs': round((client_built - client_started) * 1000),
                 'agentConstructionMs': round((time.perf_counter() - client_built) * 1000)},
+            '_instructionSections': instruction_sections,
             **context_budget_metadata(agent),
             "requestedModel": normalized.requested_model,
             "effectiveModel": normalized.effective_model,
@@ -1234,14 +1248,16 @@ class AgentsToolRuntime:
         return messages
 
     @staticmethod
-    def _compaction_options(*, enabled, agent, context, model, base_url, api_key, session=None, notify=None) -> dict:
+    def _compaction_options(*, enabled, agent, context, model, base_url, api_key, session=None, notify=None,
+                            instruction_sections=None) -> dict:
         policy = settings.OSCODE_CONTEXT_COMPACTION_MODELS.get(f"{base_url.rstrip('/')}::{model}", {})
         from app.context_compaction.runtime import build_input_filter
         projection = build_input_filter(
             agent=agent, context_id=context.session_id, model=model,
             base_url=base_url, api_key=api_key,
             model_policies=settings.OSCODE_CONTEXT_COMPACTION_MODELS, session=session, notify=notify,
-            measure_only=not (enabled or policy.get('enabled', False)))
+            measure_only=not (enabled or policy.get('enabled', False)),
+            instruction_sections=instruction_sections, tool_names=_TOOL_NAMES_BY_SDK_NAME)
         if isinstance(agent.model, ObservableChatModel):
             agent.model.on_usage = projection.record_usage
             agent.model.on_response = projection.record_response
@@ -1304,11 +1320,13 @@ class AgentsToolRuntime:
             thinking_mode=thinking_mode,
             parameters=parameters,
         )
+        instruction_sections = metadata.pop('_instructionSections', None)
         compaction_options = {}
         try:
             compaction_options = self._compaction_options(
                 enabled=oscode_context_compaction, agent=agent, context=context,
-                model=str(metadata.get("effectiveModel") or model), base_url=base_url, api_key=api_key, session=_session)
+                model=str(metadata.get("effectiveModel") or model), base_url=base_url, api_key=api_key, session=_session,
+                instruction_sections=instruction_sections)
             result = await run_sdk_agent(
                 agent,
                 text if _session else self._input(text, history),
@@ -1389,10 +1407,12 @@ class AgentsToolRuntime:
             context = self._context(options.get('role_id'), provider=_provider_for_model(model, base_url), session_id=options.get('session_id'))
             agent, client, metadata = self._build_agent(context, model=model, base_url=base_url, api_key=api_key,
                 require_evidence=False, thinking_mode=options.get('thinking_mode', 'disabled'), parameters=options.get('parameters'))
+            instruction_sections = metadata.pop('_instructionSections', None)
             hook = None
             try:
                 hook = self._compaction_options(enabled=options.get('oscode_context_compaction'), agent=agent, context=context,
-                    model=str(metadata.get('effectiveModel') or model), base_url=base_url, api_key=api_key, session=session).get('call_model_input_filter')
+                    model=str(metadata.get('effectiveModel') or model), base_url=base_url, api_key=api_key, session=session,
+                    instruction_sections=instruction_sections).get('call_model_input_filter')
                 if hook:
                     source = await session.get_items()
                     result = await hook.project(ModelInputData(input=source, instructions=agent.instructions))
@@ -1452,6 +1472,7 @@ class AgentsToolRuntime:
         )
         response_timings['agentBuildMs'] = round((time.perf_counter() - build_started) * 1000)
         response_timings.update(metadata.pop('_preparationTimings', {}))
+        instruction_sections = metadata.pop('_instructionSections', None)
         sequence = 0
         def report_progress(name, payload):
             if name == 'model_context' and payload.get('contextMeasurement') == 'provider-usage':
@@ -1482,7 +1503,7 @@ class AgentsToolRuntime:
             compaction_options = self._compaction_options(
                 enabled=oscode_context_compaction, agent=agent, context=context,
                 model=str(metadata.get("effectiveModel") or model), base_url=base_url, api_key=api_key,
-                session=_session, notify=report_progress)
+                session=_session, notify=report_progress, instruction_sections=instruction_sections)
         except Exception:
             await client.close()
             raise
@@ -1698,6 +1719,8 @@ class AgentsToolRuntime:
                     **usage,
                     **metadata,
                     **({'contextUsage': projection.context_usage} if projection else {}),
+                    **({'contextComposition': projection.context_composition}
+                       if projection and projection.context_composition else {}),
                     **({'workingContext': projection.last_metrics} if projection and projection.last_metrics else {}),
                     **({'projectionVersion': _session.last_view.metadata.get('projectionVersion', 0),
                         'archivedItems': _session.last_view.metadata.get('archivedItems', 0)}

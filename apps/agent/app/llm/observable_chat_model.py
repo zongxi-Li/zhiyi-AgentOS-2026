@@ -1,6 +1,7 @@
 """Emit phase evidence before the SDK buffers complete tool arguments."""
 from agents import OpenAIChatCompletionsModel
 from support.cache_usage import cache_usage
+from types import SimpleNamespace
 from uuid import uuid4
 import asyncio
 import httpx
@@ -64,9 +65,14 @@ class ObservableChatModel(OpenAIChatCompletionsModel):
         return response, _ObservedChunks(stream, progress, self.record_usage)
 
     def record_usage(self, usage):
-        context_usage = self.on_usage(usage) if self.on_usage else None
+        cached, reported = cache_usage(usage)
         prompt = getattr(usage, 'prompt_tokens', None)
         completion = getattr(usage, 'completion_tokens', None)
+        normalized = SimpleNamespace(
+            prompt_tokens=prompt, completion_tokens=completion,
+            cache_read_tokens=cached if reported else None, cache_read_reported=reported,
+            turn=self.request_number, attempt_id=getattr(self, 'attempt_id', None))
+        context_usage = self.on_usage(normalized) if self.on_usage else None
         if self.on_progress and type(prompt) is int and prompt > 0:
             # Capacity is a single model call, not the Runner's accumulated usage.
             # Publish before tools execute; a user turn can contain many calls.
@@ -74,10 +80,10 @@ class ObservableChatModel(OpenAIChatCompletionsModel):
                 'contextMeasurement': 'provider-usage', 'contextInputTokens': prompt,
                 'last_input_tokens': prompt,
                 'last_output_tokens': completion if type(completion) is int and completion >= 0 else 0,
-                'attemptId': self.attempt_id, 'turn': self.request_number,
+                'attemptId': getattr(self, 'attempt_id', None), 'turn': self.request_number,
+                **({'cacheReadTokens': cached} if reported else {}),
                 **({'contextUsage': context_usage} if context_usage else {}),
             })
-        cached, reported = cache_usage(usage)
         if reported and self.cache_tokens:
             self.cache_tokens[-1] = cached
 

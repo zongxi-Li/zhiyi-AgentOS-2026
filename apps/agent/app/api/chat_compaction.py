@@ -9,18 +9,19 @@ from app.ai_engine.model_runtime import resolve_system_runtime_config
 from app.config import settings
 from app.context_compaction.runtime import CompactionBridgeError, build_input_filter, context_budget_metadata
 from app.tools import get_chat_tool_runtime
-from app.tools.runtime import _provider_for_model
+from app.tools.runtime import _TOOL_NAMES_BY_SDK_NAME, _provider_for_model
 
 router = APIRouter()
 
 
 @router.get('/chat/context/usage')
 async def get_context_usage(context_id: str, model: str = '', base_url: str = '', role_id: str | None = None):
-    from app.llm.chat_session import read_context_usage
+    from app.llm.chat_session import read_context_composition, read_context_usage
     if not base_url:
         model, base_url, _ = resolve_system_runtime_config(model)
     state = await read_context_usage(context_id, model, base_url, role_id)
-    return {'contextId': context_id, 'contextUsage': state}
+    composition = await read_context_composition(context_id, model, base_url, role_id)
+    return {'contextId': context_id, 'contextUsage': state, 'contextComposition': composition}
 
 
 class CompactMessage(BaseModel):
@@ -54,7 +55,9 @@ async def compact_chat(request: CompactRequest):
         projection = build_input_filter(
             agent=agent, context_id=request.context_id,
             model=str(metadata.get("effectiveModel") or model), base_url=base_url, api_key=api_key,
-            model_policies=settings.OSCODE_CONTEXT_COMPACTION_MODELS)
+            model_policies=settings.OSCODE_CONTEXT_COMPACTION_MODELS,
+            instruction_sections=metadata.pop("_instructionSections", None),
+            tool_names=_TOOL_NAMES_BY_SDK_NAME)
         # Match the normal Runtime's history normalization, without appending a command turn.
         history = [{"role": item.role, "content": item.content.strip()}
                    for item in request.context if item.content.strip()]
