@@ -598,9 +598,11 @@ def test_artifact_output_exhaustion_uses_sections_and_deterministic_assembly(jso
     agent = NativeGeneralAgent()
     model = _ArtifactRecoveryModel()
     descriptor = build_default_capability_catalog().get("artifact_generation")
+    material = "Repeated source for section verification. " * 60
     task = RuntimeMissionRecord(
         missionId="task-artifact", title="生成完整报告",
-        input={"constraints": ["全部覆盖"], "expectedArtifacts": ["完整报告"]},
+        input={"constraints": ["全部覆盖"], "expectedArtifacts": ["完整报告"],
+               "materialText": material, "contractText": material},
     )
     run = RuntimeRunRecord(
         missionId=task.mission_id, workflowId="native", domain="general", runtimeEngine="acg"
@@ -643,6 +645,9 @@ def test_artifact_output_exhaustion_uses_sections_and_deterministic_assembly(jso
     result = asyncio.run(agent.run(context))
 
     assert len(model.calls) == 5
+    assert "inlineContentRefs" in model.calls[-1]["prompt"]
+    assert "inline-content.v1" in model.calls[-1]["system_prompt"]
+    assert material not in model.calls[-1]["system_prompt"]
     # 输出预算不再人为设上限：节点调用不携带 max_output_tokens，输出能力由模型端点决定。
     assert all("max_output_tokens" not in call for call in model.calls)
     assert len(result.output["deliverable"]["sections"]) == 2

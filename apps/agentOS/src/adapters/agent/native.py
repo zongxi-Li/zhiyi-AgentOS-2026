@@ -1092,7 +1092,7 @@ class NativeGeneralAgent(BaseAgent):
         }
         verification_envelope = compose_execution_prompt(
             descriptor=self.capability_catalog.get("verification"),
-            execution_request={},
+            execution_request=json.loads(original_prompt),
         )
         verification = await runtime.generate_json(
             prompt=self.prompt_builder.build_runtime_operation(
