@@ -33,6 +33,29 @@ describe('shared chat projection', () => {
     expect(capture.metadata()).toMatchObject({contextInputTokens:40000,last_input_tokens:40000,last_output_tokens:100});
     expect(capture.metadata().totalTokens).toBeUndefined();
   });
+  it('keeps one context step per measured model call and ignores request-byte events', () => {
+    const capture = new StreamCapture();
+    capture.apply({event:'model_context', data:{contextMeasurement:'provider-usage', last_input_tokens:1000,
+      last_output_tokens:20, attemptId:'attempt_a', turn:1, cacheReadTokens:800}});
+    // A provider repeating usage on a later chunk of the same response replaces that step.
+    capture.apply({event:'model_context', data:{contextMeasurement:'provider-usage', last_input_tokens:1000,
+      last_output_tokens:25, attemptId:'attempt_a', turn:1, cacheReadTokens:800}});
+    capture.apply({event:'model_context', data:{contextMeasurement:'request-bytes', requestBodyBytes:850000}});
+    capture.apply({event:'model_context', data:{contextMeasurement:'provider-usage', contextInputTokens:2400,
+      last_input_tokens:2400, last_output_tokens:40, attemptId:'attempt_b', turn:2}});
+    expect(capture.metadata().contextSteps).toEqual([
+      {prompt:1000, completion:25, turn:1, attemptId:'attempt_a', cacheRead:800},
+      {prompt:2400, completion:40, turn:2, attemptId:'attempt_b'},
+    ]);
+    // The single watermark still describes the latest call only.
+    expect(capture.metadata()).toMatchObject({last_input_tokens:2400, last_output_tokens:40, contextInputTokens:2400});
+  });
+  it('persists context steps through the message metadata whitelist', async () => {
+    const { messageWire } = await import('../src/db.js');
+    const contextSteps = [{prompt:1000, completion:25, turn:1, attemptId:'attempt_a', cacheRead:800}];
+    expect(messageWire({content:'x', metadata:{contextSteps, unknownField:'drop'}} as any).metadata)
+      .toEqual({contextSteps});
+  });
   it('publishes the same bounded reasoning delta that is retained in history', () => {
     const capture = new StreamCapture();
     const forwarded = capture.apply({event:'reasoning_delta', data:{delta:'x'.repeat(200005)}});

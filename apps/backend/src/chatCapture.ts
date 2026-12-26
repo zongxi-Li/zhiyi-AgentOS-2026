@@ -1,4 +1,4 @@
-import { toolDescription, applyTranscript, mergeResponseTimings, workingContext, contextUsage, type TranscriptBlock, type StreamEvent, type ResponseTimings } from '@zhiyi/shared/chat-stream';
+import { toolDescription, applyTranscript, mergeResponseTimings, workingContext, contextUsage, appendContextStep, type ContextStep, type TranscriptBlock, type StreamEvent, type ResponseTimings } from '@zhiyi/shared/chat-stream';
 
 export class StreamCapture {
   content = ''; reasoning = ''; completed = false; cancelled = false;
@@ -7,6 +7,7 @@ export class StreamCapture {
   private buffer = ''; private readonly decoder = new TextDecoder();
   private reasoningStarted = false; private reasoningCompleted = false; private reasoningTruncated = false;
   private readonly usage: Record<string, unknown> = {};
+  private contextSteps: ContextStep[] = [];
   private readonly responseTimings: ResponseTimings = {};
   private readonly tools = new Map<string, Record<string, unknown>>();
   private readonly sources = new Map<string, Record<string, unknown>>();
@@ -75,6 +76,8 @@ export class StreamCapture {
         copy('requestBodyBytes', 'contextWindowTokens', 'effectiveModel');
         if (payload.contextMeasurement === 'provider-usage') {
           copy('contextInputTokens', 'contextMeasurement', 'last_input_tokens', 'last_output_tokens', 'protocolSession');
+          // Every measured model call is one step; the last one never overwrites the sequence.
+          this.contextSteps = appendContextStep(this.contextSteps, payload);
           const context = workingContext(this.usage.workingContext);
           if (context && typeof payload.last_input_tokens === 'number') {
             this.usage.workingContext = {...context, actualInputTokens: payload.last_input_tokens};
@@ -175,6 +178,7 @@ export class StreamCapture {
       description: this.completed ? '模型完成最终回答生成' : '最终回答生成未完整结束' });
     return { ...data, responseTimings: {...this.responseTimings}, thinkingEnabled: this.reasoningStarted, fallbackUsed: false, executionSummary: summary,
       transcript: this.transcript,
+      ...(this.contextSteps.length ? { contextSteps: this.contextSteps } : {}),
       ...(data.effectiveModel === undefined ? { model_info: typeof model === 'string' ? model : '' } : {}),
       ...(this.reasoning ? { reasoningContent: this.reasoning } : {}), ...(this.reasoningTruncated ? { reasoningTruncated: true } : {}),
       ...(tools.length ? { toolExecutions: tools, toolsUsed: [...new Set(tools.map(item => item.toolName))] } : {}),

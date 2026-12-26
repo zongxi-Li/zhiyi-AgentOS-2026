@@ -83,7 +83,8 @@ const metadataKeys = new Set(['confidence', 'tokens_used', 'totalTokens', 'effec
   'reasoningTruncated', 'workspaceTarget', 'executionSummary', 'sources', 'transcript', 'chatExecutionId', 'chatExecutionState', 'chatExecutionCursor', 'streamPhase',
   'cached_tokens', 'cacheUsageAvailable', 'protocolSession', 'last_input_tokens', 'last_output_tokens',
   'contextWindowTokens', 'contextInputTokens', 'contextMeasurement', 'requestBodyBytes', 'responseTimings', 'contextFixedTokens', 'contextTokenMethod',
-  'workingContext', 'contextUsage', 'projectionVersion', 'archivedItems', 'providerRequest', 'attemptId', 'turn', 'retryAttempt']);
+  'workingContext', 'contextUsage', 'projectionVersion', 'archivedItems', 'providerRequest', 'attemptId', 'turn', 'retryAttempt',
+  'contextSteps']);
 // Text and reasoning already live in message columns/metadata. Only store positions
 // for verified matches. Older snapshots with inline text remain readable.
 export function compactMessageMetadata(content: string, metadata: Record<string, unknown>) {
