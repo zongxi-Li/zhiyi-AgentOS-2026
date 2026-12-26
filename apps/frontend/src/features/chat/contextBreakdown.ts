@@ -35,6 +35,129 @@ export const CONTEXT_RULE_LABELS: Record<string, string> = {
   tools: '工具定义'
 }
 
+/** 分类桶 / 配置段对应的线性小图标（见 `ChatContextIcon.vue`）。 */
+export const CONTEXT_BUCKET_ICONS: Record<string, string> = {
+  terminal: 'terminal',
+  files: 'file',
+  otherTools: 'code',
+  reasoning: 'brain',
+  images: 'image',
+  messages: 'chat',
+  compaction: 'archive',
+  other: 'dots',
+  rules: 'sliders'
+}
+
+export const CONTEXT_RULE_ICONS: Record<string, string> = {
+  system: 'sliders',
+  workspaceRules: 'folder',
+  toolCatalog: 'list',
+  runtimeNotes: 'info',
+  tools: 'braces',
+  fixed: 'sliders'
+}
+
+export function contextIconName(id: string): string {
+  return CONTEXT_BUCKET_ICONS[id] ?? CONTEXT_RULE_ICONS[id] ?? 'dots'
+}
+
+/** 比例色块图的典型尺寸；实际渲染按容器宽度重算，高度固定。 */
+export const CONTEXT_MAP_WIDTH = 320
+export const CONTEXT_MAP_HEIGHT = 96
+
+export interface ContextMapTile {
+  id: string
+  /** 归一化坐标与宽高（0..1），相对整块色块区。 */
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+function worstAspect(
+  row: readonly { value: number }[], rowSum: number, side: number, restSum: number, restArea: number
+): number {
+  if (rowSum <= 0 || side <= 0 || restSum <= 0 || restArea <= 0) return Infinity
+  const thickness = ((rowSum / restSum) * restArea) / side
+  if (thickness <= 0) return Infinity
+  let worst = 0
+  for (const item of row) {
+    const length = ((item.value / restSum) * restArea) / thickness
+    const ratio = length > thickness ? length / thickness : thickness / Math.max(0.0001, length)
+    if (ratio > worst) worst = ratio
+  }
+  return worst
+}
+
+/**
+ * 把分类总量拆成面积成比例的矩形（Bruls squarified treemap），
+ * 复刻 OpenCode 上下文面板的「已用上下文」比例图。
+ */
+export function layoutContextMap(
+  categories: readonly { id: string; units: number }[],
+  width = CONTEXT_MAP_WIDTH,
+  height = CONTEXT_MAP_HEIGHT
+): ContextMapTile[] {
+  const list = categories
+    .filter(category => category.units > 0)
+    .map(category => ({ id: category.id, value: category.units }))
+    .sort((a, b) => b.value - a.value)
+  const total = list.reduce((sum, item) => sum + item.value, 0)
+  if (!list.length || total <= 0 || width <= 0 || height <= 0) return []
+
+  const tiles: ContextMapTile[] = []
+  let x = 0
+  let y = 0
+  let w = width
+  let h = height
+  let remaining = total
+  let index = 0
+  while (index < list.length) {
+    const horizontal = w >= h
+    const side = horizontal ? h : w
+    const area = w * h
+    const row: { id: string; value: number }[] = [list[index++]!]
+    let rowSum = row[0]!.value
+    while (index < list.length) {
+      const candidate = list[index]!
+      const current = worstAspect(row, rowSum, side, remaining, area)
+      row.push(candidate)
+      if (worstAspect(row, rowSum + candidate.value, side, remaining, area) <= current) {
+        rowSum += candidate.value
+        index += 1
+      } else {
+        row.pop()
+        break
+      }
+    }
+    if (remaining < rowSum) remaining = rowSum
+    const fraction = Math.min(1, rowSum / remaining)
+    if (horizontal) {
+      const stripWidth = w * fraction
+      let cursor = y
+      for (const item of row) {
+        const tileHeight = h * (item.value / rowSum)
+        tiles.push({ id: item.id, x: x / width, y: cursor / height, width: stripWidth / width, height: tileHeight / height })
+        cursor += tileHeight
+      }
+      x += stripWidth
+      w = Math.max(0, w - stripWidth)
+    } else {
+      const stripHeight = h * fraction
+      let cursor = x
+      for (const item of row) {
+        const tileWidth = w * (item.value / rowSum)
+        tiles.push({ id: item.id, x: cursor / width, y: y / height, width: tileWidth / width, height: stripHeight / height })
+        cursor += tileWidth
+      }
+      y += stripHeight
+      h = Math.max(0, h - stripHeight)
+    }
+    remaining -= rowSum
+  }
+  return tiles
+}
+
 const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp']
 const FILE_ACTIVITY_KINDS = new Set(['file_read', 'file_list', 'file_write', 'file_patch'])
 const encoder = new TextEncoder()

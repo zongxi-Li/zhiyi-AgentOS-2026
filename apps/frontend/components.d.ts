@@ -30,6 +30,7 @@ declare module 'vue' {
     ArtifactVerification: typeof import('./src/components/workspace/ArtifactVerification.vue')['default']
     BrandEmpty: typeof import('./src/components/common/BrandEmpty.vue')['default']
     BrandLoader: typeof import('./src/components/common/BrandLoader.vue')['default']
+    ChatContextIcon: typeof import('./src/components/ChatContextIcon.vue')['default']
     ChatContextPanel: typeof import('./src/components/ChatContextPanel.vue')['default']
     ChatHistoryPanel: typeof import('./src/components/ChatHistoryPanel.vue')['default']
     ChatMinimap: typeof import('./src/components/ChatMinimap.vue')['default']

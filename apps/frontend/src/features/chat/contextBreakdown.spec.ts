@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { ContextComposition } from '@zhiyi/shared/chat-stream'
 import type { Message } from './message'
 import {
-  contextComposition, contextPanelModel, contextRules, contextTimeline, formatContextUnits, shareLabel
+  contextComposition, contextIconName, contextPanelModel, contextRules, contextTimeline,
+  formatContextUnits, layoutContextMap, shareLabel
 } from './contextBreakdown'
 
 const assistant = (overrides: Partial<Message> = {}): Message => ({
@@ -222,6 +223,60 @@ const backendComposition: ContextComposition = {
     sections: [{ id: 'system', units: 500 }, { id: 'workspaceRules', units: 100 }, { id: 'tools', units: 400, count: 18 }]
   }
 }
+
+describe('context map treemap layout', () => {
+  it('fills the whole box with area proportional to each category', () => {
+    const tiles = layoutContextMap([
+      { id: 'files', units: 5000 }, { id: 'reasoning', units: 3000 }, { id: 'terminal', units: 2000 }
+    ])
+    expect(tiles.map(tile => tile.id)).toEqual(['files', 'reasoning', 'terminal'])
+    expect(tiles.reduce((sum, tile) => sum + tile.width * tile.height, 0)).toBeCloseTo(1, 6)
+    const area = Object.fromEntries(tiles.map(tile => [tile.id, tile.width * tile.height]))
+    expect(area.files).toBeCloseTo(0.5, 6)
+    expect(area.reasoning).toBeCloseTo(0.3, 6)
+    expect(area.terminal).toBeCloseTo(0.2, 6)
+    for (const tile of tiles) {
+      expect(tile.x).toBeGreaterThanOrEqual(0)
+      expect(tile.y).toBeGreaterThanOrEqual(0)
+      expect(tile.x + tile.width).toBeLessThanOrEqual(1.0000001)
+      expect(tile.y + tile.height).toBeLessThanOrEqual(1.0000001)
+    }
+  })
+
+  it('gives the largest category the full-height left strip like the OpenCode map', () => {
+    const tiles = layoutContextMap([
+      { id: 'files', units: 5000 }, { id: 'reasoning', units: 3000 }, { id: 'terminal', units: 2000 }
+    ], 320, 96)
+    const first = tiles[0]!
+    expect(first.id).toBe('files')
+    expect(first.y).toBe(0)
+    expect(first.height).toBeCloseTo(1, 6)
+    expect(first.width).toBeCloseTo(0.5, 6)
+  })
+
+  it('handles a single category, empty input and zero units', () => {
+    expect(layoutContextMap([{ id: 'only', units: 42 }])).toEqual([{ id: 'only', x: 0, y: 0, width: 1, height: 1 }])
+    expect(layoutContextMap([])).toEqual([])
+    expect(layoutContextMap([{ id: 'a', units: 0 }])).toEqual([])
+    const tiles = layoutContextMap([{ id: 'a', units: 3 }, { id: 'zero', units: 0 }, { id: 'b', units: 1 }])
+    expect(tiles.map(tile => tile.id)).toEqual(['a', 'b'])
+  })
+
+  it('maps buckets and rule sections to the small line icons', () => {
+    expect(contextIconName('terminal')).toBe('terminal')
+    expect(contextIconName('files')).toBe('file')
+    expect(contextIconName('otherTools')).toBe('code')
+    expect(contextIconName('reasoning')).toBe('brain')
+    expect(contextIconName('images')).toBe('image')
+    expect(contextIconName('messages')).toBe('chat')
+    expect(contextIconName('system')).toBe('sliders')
+    expect(contextIconName('workspaceRules')).toBe('folder')
+    expect(contextIconName('toolCatalog')).toBe('list')
+    expect(contextIconName('runtimeNotes')).toBe('info')
+    expect(contextIconName('tools')).toBe('braces')
+    expect(contextIconName('unknown')).toBe('dots')
+  })
+})
 
 describe('context panel model', () => {
   it('prefers the backend protocol snapshot and keeps tool refs for jumping', () => {
