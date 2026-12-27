@@ -105,6 +105,7 @@
 /* 顶部选择栏：Codex 式下划线页签（只留激活态短色条，整行分隔线已按用户裁定删除） */
 .chat-info-dock__tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   flex: 0 0 auto;
   min-height: 34px;
@@ -122,7 +123,7 @@
   position: relative;
   flex: 0 0 auto;
   min-height: 34px;
-  padding: 0 10px;
+  padding: 0 7px;
   border: 0;
   border-radius: 0;
   color: var(--text-muted);

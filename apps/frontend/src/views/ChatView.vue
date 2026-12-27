@@ -432,18 +432,30 @@
 
           <!-- 顶部选择栏：与 Workbench RuntimeInspector 同款页签模式 -->
           <nav class="chat-info-dock__tabs" aria-label="对话信息分区" role="tablist">
-            <button
-              v-for="tab in chatInfoTabs"
-              :key="tab.id"
-              type="button"
-              role="tab"
-              :aria-selected="chatInfoTab === tab.id"
-              :class="{ 'is-active': chatInfoTab === tab.id }"
-              @click="chatInfoTab = tab.id"
-            >{{ tab.label }}<span
-              v-if="tab.id === 'work' && pendingWorkApprovalCount"
-              class="chat-info-dock__tab-badge"
-            >{{ pendingWorkApprovalCount }}</span></button>
+            <template v-for="(tab, index) in chatInfoTabs" :key="tab.id">
+              <i
+                v-if="tabGroupChanged(index)"
+                class="chat-info-dock__tab-divider"
+                role="separator"
+                aria-orientation="vertical"
+              ></i>
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="chatInfoTab === tab.id"
+                :class="{ 'is-active': chatInfoTab === tab.id }"
+                @click="chatInfoTab = tab.id"
+              >{{ tab.label }}<i
+                v-if="tab.id === 'lab'"
+                class="chat-info-dock__tab-dot"
+                :class="`is-${labStatus}`"
+                :title="labStatusTitle"
+                aria-hidden="true"
+              ></i><span
+                v-if="tab.id === 'work' && pendingWorkApprovalCount"
+                class="chat-info-dock__tab-badge"
+              >{{ pendingWorkApprovalCount }}</span></button>
+            </template>
           </nav>
 
             <div v-show="chatInfoTab === 'info'" class="chat-info-card" role="tabpanel" aria-label="会话信息">
@@ -558,8 +570,11 @@
               <ConversationWorkFeed :items="conversationWorkItems" />
             </div>
             <!-- 文件 / 轨迹 / 终端：本机与 rCore 共用同一组页签，面板按执行目标切换 -->
-            <div v-show="chatInfoTab === 'kernel'" class="chat-info-dock__files" role="tabpanel" :aria-label="guestTarget ? '内核轨迹' : '执行轨迹'">
+            <div v-if="chatInfoTab === 'kernel'" class="chat-info-dock__files" role="tabpanel" :aria-label="guestTarget ? '内核轨迹' : '执行轨迹'">
               <KernelTracePanel :key="currentConversationId" :messages="chatStore.messages" :target="chatInfoTarget" />
+            </div>
+            <div v-if="guestTarget && chatInfoTab === 'lab'" class="chat-info-dock__files" role="tabpanel" aria-label="内核实验室">
+              <KernelLab :messages="chatStore.messages" @navigate="chatInfoTab = $event" @status="labStatus = $event" />
             </div>
             <div v-show="chatInfoTab === 'terminal'" class="chat-info-dock__files" role="tabpanel" :aria-label="guestTarget ? 'rCore 终端' : '终端'">
               <GuestTerminal v-if="guestTarget" :active="chatInfoTab === 'terminal'" />
@@ -628,6 +643,7 @@ import ChatMinimap from '@/components/ChatMinimap.vue'
 import ChatHistoryPanel from '@/components/ChatHistoryPanel.vue'
 import ChatContextPanel from '@/components/ChatContextPanel.vue'
 import ConversationWorkFeed from '@/components/ConversationWorkFeed.vue'
+const KernelLab = defineAsyncComponent(() => import('@/components/KernelLab.vue'))
 const KernelTracePanel = defineAsyncComponent(() => import('@/components/KernelTracePanel.vue'))
 const GuestFileExplorer = defineAsyncComponent(() => import('@/components/GuestFileExplorer.vue'))
 const GuestTerminal = defineAsyncComponent(() => import('@/components/GuestTerminal.vue'))
@@ -1546,23 +1562,40 @@ const conversationWorkItems = computed(() => normalizeExecutionSummary(chatStore
 const pendingWorkApprovalCount = computed(() => conversationWorkItems.value
   .filter(item => item.approval?.status === 'pending').length)
 
-// 信息栏顶部选择栏（RuntimeInspector 同款页签）：信息 / 历史 / 命令与执行 / 文件 / 轨迹 / 终端
-type ChatInfoTab = 'info' | 'history' | 'work' | 'files' | 'kernel' | 'terminal'
+// 信息栏顶部选择栏（RuntimeInspector 同款页签）：对话组（信息 / 历史 / 命令与执行 / 文件）
+// 与 Guest 组（内核实验室 / 内核轨迹 / rCore 终端）之间画一条分隔线，避免七个页签平铺成一排。
+type ChatInfoTab = 'info' | 'history' | 'work' | 'files' | 'kernel' | 'terminal' | 'lab'
 const chatInfoTarget = computed(() => chatStore.workspaceTarget)
 const guestTarget = computed(() => chatInfoTarget.value === 'rcore')
-const chatInfoTabs = computed<Array<{ id: ChatInfoTab; label: string }>>(() => [
-  { id: 'info', label: '信息' },
-  { id: 'history', label: '历史' },
-  { id: 'work', label: '命令与执行' },
-  { id: 'files', label: '文件' },
-  { id: 'kernel', label: guestTarget.value ? '内核轨迹' : '执行轨迹' },
-  { id: 'terminal', label: guestTarget.value ? 'rCore 终端' : '终端' },
+const chatInfoTabs = computed<Array<{ id: ChatInfoTab; label: string; group: 'chat' | 'guest' }>>(() => [
+  { id: 'info', label: '信息', group: 'chat' },
+  { id: 'history', label: '历史', group: 'chat' },
+  { id: 'work', label: '命令与执行', group: 'chat' },
+  { id: 'files', label: '文件', group: 'chat' },
+  ...(guestTarget.value
+    ? [
+        { id: 'lab' as const, label: '内核实验室', group: 'guest' as const },
+        { id: 'kernel' as const, label: '内核轨迹', group: 'guest' as const },
+        { id: 'terminal' as const, label: 'rCore 终端', group: 'guest' as const }
+      ]
+    : [
+        { id: 'kernel' as const, label: '执行轨迹', group: 'chat' as const },
+        { id: 'terminal' as const, label: '终端', group: 'chat' as const }
+      ])
 ])
+const tabGroupChanged = (index: number): boolean =>
+  index > 0 && chatInfoTabs.value[index - 1]?.group !== chatInfoTabs.value[index]?.group
+// 内核实验室的采样状态（由 KernelLive 实时上报），显示为页签上的状态点。
+const labStatus = ref<'connecting' | 'live' | 'paused' | 'offline'>('connecting')
+const labStatusTitle = computed(() => ({
+  live: '实时采样中', paused: '采样已暂停', offline: '采样中断', connecting: '正在连接'
+}[labStatus.value]))
 const chatInfoTab = ref<ChatInfoTab>(guestTarget.value ? 'files' : 'info')
 
 watch(chatInfoTarget, target => {
   // 切到 rCore 时落在文件页签；切回本机保留当前页签，只把面板换成本机视图。
   if (target === 'rcore') chatInfoTab.value = 'files'
+  else if (chatInfoTab.value === 'lab') chatInfoTab.value = 'info'
 })
 
 // 有待审批而信息栏收起时自动展开并切到「命令与执行」，避免审批被藏住卡住整轮对话

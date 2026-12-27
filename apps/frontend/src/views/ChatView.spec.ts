@@ -966,7 +966,10 @@ describe('ChatView ACG progress integration', () => {
 
     chatStoreMock.workspaceTarget = 'rcore'
     await flushPromises()
-    expect(labels()).toEqual(['信息', '历史', '命令与执行', '文件', '内核轨迹', 'rCore 终端'])
+    expect(labels()).toEqual(['信息', '历史', '命令与执行', '文件', '内核实验室', '内核轨迹', 'rCore 终端'])
+    // 对话组与 Guest 组之间有一条分隔线；实验室页签带采样状态点。
+    expect(wrapper.findAll('.chat-info-dock__tab-divider')).toHaveLength(1)
+    expect(wrapper.find('.chat-info-dock__tab-dot').exists()).toBe(true)
     // 切到 rCore 落在文件页签，Guest 面板接管。
     expect(active()).toContain('文件')
     expect(mounted('GuestFileExplorer').exists()).toBe(true)
@@ -976,6 +979,12 @@ describe('ChatView ACG progress integration', () => {
     await tab('内核轨迹').trigger('click')
     expect(wrapper.get('[aria-label="内核轨迹"]').isVisible()).toBe(true)
     expect(mounted('KernelTracePanel').attributes('target')).toBe('rcore')
+    await tab('rCore 终端').trigger('click')
+    expect(mounted('KernelTracePanel').exists()).toBe(false)
+    await tab('内核实验室').trigger('click')
+    expect(wrapper.get('[aria-label="内核实验室"]').isVisible()).toBe(true)
+    expect(wrapper.get('[aria-label="rCore 终端"]').isVisible()).toBe(false)
+    await tab('内核轨迹').trigger('click')
 
     chatStoreMock.workspaceTarget = 'local'
     await flushPromises()
