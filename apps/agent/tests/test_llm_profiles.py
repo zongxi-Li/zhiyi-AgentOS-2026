@@ -138,6 +138,214 @@ def test_profile_api_roundtrip(profile_env):
     assert all(p["name"] != "relay" for p in deleted.json()["profiles"])
 
 
+def test_probe_lists_draft_models_without_persisting(profile_env, monkeypatch):
+    """草稿态探测：按填写的地址/密钥拉模型清单并建议类型，不落盘、不切换。"""
+    from types import SimpleNamespace
+    from app.api import llm_admin
+
+    calls = []
+
+    class Client:
+        def __init__(self, *, api_key, base_url, **kwargs):
+            calls.append((api_key, base_url))
+            self.key = api_key
+            self.models = self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def list(self):
+            if self.key == "k-bad":
+                raise RuntimeError("boom")
+            ids = ["opus-4.1", "glm-5.3-flash", "opus-4.1"]
+            return SimpleNamespace(data=[SimpleNamespace(id=name) for name in ids])
+
+    monkeypatch.setattr("openai.AsyncOpenAI", Client)
+    app = FastAPI()
+    app.include_router(llm_admin.router)
+    store = get_profile_store()
+    before = [p.name for p in store.list_profiles()]
+
+    with TestClient(app) as client:
+        ok = client.post("/llm/profiles/probe", json={
+            "base_url": "https://opencode.ai/zen/v1", "api_key": "k-opencode",
+        })
+        assert ok.status_code == 200
+        body = ok.json()
+        assert body["ok"] is True
+        assert body["models"] == ["glm-5.3-flash", "opus-4.1"]
+        # 第三方网关域名不在官方域名表 → 建议 openai-compatible
+        assert body["provider_suggestion"] == "openai-compatible"
+        assert calls[-1] == ("k-opencode", "https://opencode.ai/zen/v1")
+        # 探测不落盘：档案集合与激活项都不变
+        assert [p.name for p in store.list_profiles()] == before
+        assert store.active_name() == "glm"
+
+        # 官方域名建议对应族；api_key_env 走环境变量解析（profile_env 里有 key-glm）
+        official = client.post("/llm/profiles/probe", json={
+            "base_url": "https://open.bigmodel.cn/api/paas/v4", "api_key_env": "GLM_API_KEY",
+        })
+        assert official.status_code == 200
+        assert official.json()["provider_suggestion"] == "glm"
+        assert calls[-1] == ("key-glm", "https://open.bigmodel.cn/api/paas/v4")
+
+        # 地址校验与缺密钥：400 且不发起网络请求
+        assert client.post("/llm/profiles/probe", json={
+            "base_url": "ftp://x/v1", "api_key": "k",
+        }).status_code == 400
+        assert client.post("/llm/profiles/probe", json={
+            "base_url": "https://x/v1",
+        }).status_code == 400
+        assert len(calls) == 2
+
+        # 端点探测失败（如不实现 GET /models）：200 + ok=False，错误文本上浮供前端回落手填
+        failing = client.post("/llm/profiles/probe", json={
+            "base_url": "https://x/v1", "api_key": "k-bad",
+        })
+        assert failing.status_code == 200
+        failed = failing.json()
+        assert failed["ok"] is False
+        assert "boom" in failed["error"]
+        assert failed["models"] == []
+
+
+def test_probe_filters_non_chat_model_types(profile_env, monkeypatch):
+    """聚合网关目录混有非对话模型（embedding/video 等）：按 type 字段剔除，未知 type 保持全量。"""
+    from types import SimpleNamespace
+    from app.api import llm_admin
+
+    class Client:
+        def __init__(self, *, api_key, base_url, **kwargs):
+            self.models = self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def list(self):
+            # type 走 SDK extra 字段（model_extra / 属性两种形态都真实存在）
+            return SimpleNamespace(data=[
+                SimpleNamespace(id="glm-5.3-flash", type="chat"),
+                SimpleNamespace(id="mistral-embed", model_extra={"type": "embedding"}),
+                SimpleNamespace(id="minimax-h3-video", type="video"),
+                SimpleNamespace(id="some-decision-model", type="decision"),
+                SimpleNamespace(id="legacy-untyped-model"),  # 无 type：视为对话保留
+            ])
+
+    monkeypatch.setattr("openai.AsyncOpenAI", Client)
+    app = FastAPI()
+    app.include_router(llm_admin.router)
+    with TestClient(app) as client:
+        body = client.post("/llm/profiles/probe", json={
+            "base_url": "https://gateway.example/v1", "api_key": "k",
+        }).json()
+    assert body["ok"] is True
+    assert body["models"] == ["glm-5.3-flash", "legacy-untyped-model"]
+    assert body["total_detected"] == 5
+
+
+def test_probe_marks_go_covered_models(profile_env, monkeypatch):
+    """OpenCode 目录里 Go 订阅内模型带 go 元数据：返回 go_covered 供前端分组与自动选中。"""
+    from types import SimpleNamespace
+    from app.api import llm_admin
+
+    class Client:
+        def __init__(self, *, api_key, base_url, **kwargs):
+            self.models = self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def list(self):
+            # go 字段走 SDK extra（属性与 model_extra 两种形态都真实存在）
+            return SimpleNamespace(data=[
+                SimpleNamespace(id="glm-5.3-flash", type="chat", go={"monthly_usage": 100}),
+                SimpleNamespace(id="claude-sonnet-5", type="chat", model_extra={"go": {"monthly_usage": 50}}),
+                SimpleNamespace(id="amazon-ergo-1.0", type="chat"),  # 无 go：按量计费
+                SimpleNamespace(id="go-embed", type="embedding", go={"monthly_usage": 1}),  # 非对话：即便有 go 也剔除
+            ])
+
+    monkeypatch.setattr("openai.AsyncOpenAI", Client)
+    app = FastAPI()
+    app.include_router(llm_admin.router)
+    with TestClient(app) as client:
+        body = client.post("/llm/profiles/probe", json={
+            "base_url": "https://opencode.ai/zen/v1", "api_key": "k",
+        }).json()
+    assert body["ok"] is True
+    assert body["models"] == ["amazon-ergo-1.0", "claude-sonnet-5", "glm-5.3-flash"]
+    # go_covered 必是 models 的子集，且只含对话模型
+    assert body["go_covered"] == ["claude-sonnet-5", "glm-5.3-flash"]
+    assert set(body["go_covered"]) <= set(body["models"])
+
+
+def test_verify_model_runs_a_real_minimal_completion(profile_env, monkeypatch):
+    """草稿模型验证：按真实调用路径发一次最小生成，权限/参数错误原文上浮，不落盘。"""
+    from types import SimpleNamespace
+    from app.api import llm_admin
+
+    calls = []
+
+    class Completions:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            if kwargs["model"] == "no-access":
+                raise RuntimeError("Error code: 403 - model not available on your plan")
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content="OK"), finish_reason="stop")],
+                usage=None, id="resp-1",
+            )
+
+    class SyncClient:
+        def __init__(self, **kwargs):
+            self.chat = SimpleNamespace(completions=Completions())
+
+    monkeypatch.setattr("openai.OpenAI", SyncClient)
+    app = FastAPI()
+    app.include_router(llm_admin.router)
+    store = get_profile_store()
+    before = [p.name for p in store.list_profiles()]
+    with TestClient(app) as client:
+        ok = client.post("/llm/profiles/verify-model", json={
+            "base_url": "https://gateway.example/v1", "api_key": "k", "model": "glm-5.3-flash",
+        })
+        assert ok.status_code == 200
+        body = ok.json()
+        assert body["ok"] is True
+        assert calls[0]["model"] == "glm-5.3-flash"
+        # 真实验证走知弈适配层：请求带最小输出预算而非无限生成
+        assert calls[0]["max_tokens"] <= 128
+
+        denied = client.post("/llm/profiles/verify-model", json={
+            "base_url": "https://gateway.example/v1", "api_key": "k", "model": "no-access",
+        })
+        assert denied.status_code == 200
+        failed = denied.json()
+        assert failed["ok"] is False
+        assert "403" in failed["error"]
+        assert "plan" in failed["error"]
+
+        # 地址校验与缺密钥：400 且不发起调用
+        assert client.post("/llm/profiles/verify-model", json={
+            "base_url": "ftp://x/v1", "api_key": "k", "model": "m",
+        }).status_code == 400
+        assert client.post("/llm/profiles/verify-model", json={
+            "base_url": "https://x/v1", "model": "m",
+        }).status_code == 400
+        assert len(calls) == 2
+        # 验证不落盘
+        assert [p.name for p in store.list_profiles()] == before
+        assert store.active_name() == "glm"
+
+
 def test_model_catalog_reads_each_configured_connection_without_switching(profile_env, monkeypatch):
     from types import SimpleNamespace
     from app.api import llm_admin
