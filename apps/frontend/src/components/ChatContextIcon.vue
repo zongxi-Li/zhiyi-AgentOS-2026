@@ -71,6 +71,28 @@
     <template v-else-if="name === 'chevron'">
       <path d="M6.1 3.7 10.4 8l-4.3 4.3" />
     </template>
+    <template v-else-if="name === 'cpu'">
+      <rect x="4.4" y="4.4" width="7.2" height="7.2" rx="1.3" />
+      <path d="M6.6 2.2v2.2M9.4 2.2v2.2M6.6 11.6v2.2M9.4 11.6v2.2M2.2 6.6h2.2M2.2 9.4h2.2M11.6 6.6h2.2M11.6 9.4h2.2" />
+    </template>
+    <template v-else-if="name === 'activity'">
+      <path d="M1.8 8.4h2.7l1.5-3.6 2.5 6.6 1.9-4.4 1.1 1.4h2.7" />
+    </template>
+    <template v-else-if="name === 'clock'">
+      <circle cx="8" cy="8" r="5.4" />
+      <path d="M8 4.9v3.3l2.2 1.3" />
+    </template>
+    <template v-else-if="name === 'gauge'">
+      <path d="M2.9 11.2a5.3 5.3 0 0 1 10.2 0" />
+      <path d="M8 11.2 10.3 7.9" />
+      <circle cx="8" cy="11.2" r="0.8" fill="currentColor" stroke="none" />
+    </template>
+    <template v-else-if="name === 'network'">
+      <circle cx="8" cy="3.4" r="1.7" />
+      <circle cx="3.4" cy="12.2" r="1.7" />
+      <circle cx="12.6" cy="12.2" r="1.7" />
+      <path d="M7 5 4.3 10.6M9 5l2.7 5.6M5.1 12.2h5.8" />
+    </template>
     <template v-else>
       <!-- dots: unattributed / other -->
       <circle cx="8" cy="3.3" r="1" fill="currentColor" stroke="none" />
