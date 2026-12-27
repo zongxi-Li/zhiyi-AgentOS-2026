@@ -19,6 +19,7 @@ _TRANSPORT_FAILURES = {"KERNEL_UNAVAILABLE", "KERNEL_DISCONNECTED", "AOB_INCOMPL
 _BOUND_METHODS = {
     "agent.subject", "agent.worker_receipt", "agent.worker_snapshot", "agent.loop_trace", "file.search", "file.create", "file.write_text",
     "file.set_attribute", "file.grant_read", "file.read_content", "context.record", "context.query",
+    "lab.sample", "lab.tune",
     "terminal.open", "terminal.exchange",
     "shell.start", "shell.poll",
     "watch.start", "watch.status", "watch.cancel",

@@ -178,6 +178,58 @@ def _guest_kernel_provider():
     return provider
 
 
+class GuestLabTuning(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    boot_id: str = Field(pattern=r"^[0-9a-f]{16}$")
+    domain_id: int = Field(gt=0, le=2**53 - 1)
+    generation: int = Field(gt=0, le=2**53 - 1)
+    parameter: Literal["weight", "heartbeat_ms"]
+    value: int = Field(ge=0, le=60000)
+
+
+async def _lab_rpc(params: dict | None = None):
+    backend = _guest_kernel_provider().backend
+    change = params is not None
+    method = "lab.tune" if change else "lab.sample"
+    try:
+        reply = await backend.call(method, params or {}, side_effect=change, tool_name=method)
+    except KernelAdapterError as exc:
+        status, message = {
+            "LAB_STALE": (409, "Guest 已重启或域代次已变，请刷新后再操作"),
+            "KERNEL_METHOD_UNSUPPORTED": (501, "当前 Guest 镜像未提供实验室接口，请启动新版 OSCODE 镜像"),
+            "NOT_AUTHORIZED": (403, "当前会话没有绑定权限，请检查 Bridge 会话配置"),
+            "OUTCOME_UNKNOWN": (409, "调参结果未确认，请先刷新内核读数"),
+            "KERNEL_TIMEOUT": (504, "Guest 响应超时，请检查 OSCODE 镜像和串口连接"),
+        }.get(exc.code, (503, "无法读取 rCore Guest，请检查 Bridge 连接"))
+        raise HTTPException(status, detail={"code": exc.code, "message": message}) from exc
+    result = reply["result"]
+    if not isinstance(result, dict) or result.get("boot_id") != backend.boot_id:
+        raise HTTPException(502, detail={"message": "Guest 启动标识校验失败"})
+    if change and any(result.get(k) != v for k, v in params.items()):
+        raise HTTPException(409, detail={"message": "内核回读值与请求不符，请刷新"})
+    return result
+
+
+@router.get("/chat/guest-lab")
+async def guest_lab(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return await _lab_rpc()
+
+
+@router.post("/chat/guest-lab/tune")
+async def tune_guest_lab(request: GuestLabTuning):
+    if request.parameter == "weight":
+        valid = 1 <= request.value <= 16
+    else:
+        valid = request.value == 0 or 10 <= request.value <= 60000
+    if not valid:
+        raise HTTPException(422, detail={"message": "权重范围为 1–16，心跳为 0 或 10–60000 ms"})
+    return await _lab_rpc({
+        "boot_id": request.boot_id, "domain_id": request.domain_id,
+        "generation": request.generation, request.parameter: request.value,
+    })
+
+
 class GuestTerminalInput(BaseModel):
     input: str = ""
 
