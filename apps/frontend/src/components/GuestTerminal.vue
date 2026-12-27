@@ -2,7 +2,7 @@
   <section class="guest-terminal">
     <header>
       <span role="status">{{ status }}</span>
-      <button v-if="!connected" type="button" :disabled="busy" @click="connect">连接</button>
+      <button v-if="!connected" type="button" :disabled="busy" @click="connect">{{ busy ? '连接中' : status === '未连接' ? '连接' : '重试' }}</button>
     </header>
     <div ref="surface" class="guest-terminal__surface" aria-label="rCore Guest 命令行" />
   </section>
@@ -47,7 +47,9 @@ function schedule(delay: number) {
 function disconnected(message: string) {
   connected.value = false
   pending = ''
-  status.value = message
+  status.value = /AOB hello handshake/i.test(message)
+    ? 'Guest 握手超时，请确认 rCore 已以 OSCODE=1 启动，且 Bridge 端口配置一致。'
+    : message
 }
 
 async function exchange() {
@@ -77,7 +79,7 @@ async function connect() {
     const result = await rpc<{ pid: number }>('open')
     connected.value = true
     status.value = `rCore Guest · PID ${result.pid}`
-    terminal.focus()
+    if (props.active) terminal.focus()
   } catch (error) {
     disconnected(error instanceof Error ? error.message : '无法连接 Guest 终端')
   } finally {
@@ -115,6 +117,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .guest-terminal { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; }
 .guest-terminal header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; color: var(--text-secondary); font-size: 12px; }
-.guest-terminal button { padding: 4px 10px; border: 1px solid var(--border-light); border-radius: 5px; background: var(--bg-input); color: var(--text-primary); cursor: pointer; }
+.guest-terminal [role="status"] { min-width: 0; overflow-wrap: anywhere; line-height: 1.6; }
+.guest-terminal button { flex: none; padding: 4px 10px; border: 1px solid var(--border-light); border-radius: 5px; background: var(--bg-input); color: var(--text-primary); cursor: pointer; }
 .guest-terminal__surface { flex: 1; min-height: 0; padding: 8px; background: #171a1f; overflow: hidden; }
 </style>
