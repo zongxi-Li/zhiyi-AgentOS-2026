@@ -43,6 +43,54 @@ describe('SettingsView shell integration', () => {
   })
 })
 
+describe('SettingsView provider probe', () => {
+  it('offers a draft-model probe button that calls the probe endpoint', () => {
+    // 新增供应商表单：地址+密钥填好后可一键探测模型清单，不必盲填模型 ID。
+    expect(settingsViewSource).toContain("await serverFetch('/ai/llm/profiles/probe'")
+    expect(settingsViewSource).toContain('@click="probeServerModels"')
+    expect(settingsViewSource).toContain('检测模型')
+  })
+
+  it('renders detected models as a searchable select and falls back to free input on failure', () => {
+    // 探测成功 → el-select 可搜可自填；失败/未探测 → el-input 手填 + 提示回落。
+    const modelBlock = settingsViewSource.match(/<el-form-item label="模型"[^>]*>[\s\S]*?<\/el-form-item>/)?.[0] ?? ''
+    expect(modelBlock).toContain('v-if="serverProbeModels.length"')
+    expect(modelBlock).toContain('filterable')
+    expect(modelBlock).toContain('allow-create')
+    expect(modelBlock).toContain('v-else')
+    expect(modelBlock).toContain('serverProbeHint')
+    expect(settingsViewSource).toContain('请手动填写')
+  })
+
+  it('applies the server-suggested provider type after a successful probe', () => {
+    // 建议类型由官方域名判定（opencode.ai → openai-compatible），探测成功后自动归位。
+    expect(settingsViewSource).toContain('provider_suggestion')
+    expect(settingsViewSource).toMatch(/serverProfileDraft\.value\.provider\s*=\s*data\.provider_suggestion/)
+  })
+
+  it('filters non-chat catalog entries out of the detected list', () => {
+    // 聚合网关返回全量目录（含 embedding/video 等非对话条目），按 type 剔除后提示过滤数。
+    expect(settingsViewSource).toContain('total_detected')
+    expect(settingsViewSource).toContain('已过滤')
+  })
+
+  it('verifies the selected draft model with a real minimal completion', () => {
+    // 目录无权限元数据，"能不能用"只有真实调用能回答：验证按钮走生产适配层。
+    expect(settingsViewSource).toContain("await serverFetch('/ai/llm/profiles/verify-model'")
+    expect(settingsViewSource).toContain('@click="verifyServerModel"')
+    expect(settingsViewSource).toContain('验证模型')
+  })
+
+  it('groups subscription-covered models first and auto-selects one', () => {
+    // OpenCode 目录的 go 字段标记订阅内模型：分组展示（订阅内排前）、
+    // 自动选中首个订阅内模型（余额计费模型误选会 402）。
+    expect(settingsViewSource).toContain('go_covered')
+    expect(settingsViewSource).toContain('el-option-group')
+    expect(settingsViewSource).toContain('订阅内模型')
+    expect(settingsViewSource).toMatch(/serverProbeGoModels\.value\[0\]\s*\?\?\s*serverProbeModels\.value\[0\]/)
+  })
+})
+
 describe('SettingsView header', () => {
   it('keeps only the page title in the header (no eyebrow, no subtitle)', () => {
     // 页头只留页名：PERSONAL SETTINGS 眉题与 description 副标题都已移除，

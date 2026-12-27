@@ -341,7 +341,7 @@
             </div>
           </div>
           <div class="server-profile-actions">
-            <el-button size="small" @click="showAddServerProfile = !showAddServerProfile">新增供应商</el-button>
+            <el-button size="small" @click="toggleAddServerProfile">新增供应商</el-button>
           </div>
           <div v-if="showAddServerProfile" class="connection-form setting-card">
             <el-form-item label="名称" required>
@@ -355,8 +355,39 @@
             <el-form-item label="API 地址" required>
               <el-input v-model="serverProfileDraft.base_url" placeholder="https://open.bigmodel.cn/api/paas/v4" />
             </el-form-item>
-            <el-form-item label="模型" required>
-              <el-input v-model="serverProfileDraft.model" placeholder="glm-5.3-flash" />
+            <el-form-item label="模型" required class="model-probe-item">
+              <div class="model-probe-field">
+                <el-select
+                  v-if="serverProbeModels.length"
+                  v-model="serverProfileDraft.model"
+                  filterable
+                  allow-create
+                  default-first-option
+                  placeholder="选择或输入模型"
+                >
+                  <template v-if="serverProbeGoModels.length">
+                    <el-option-group label="订阅内模型（OpenCode Go）">
+                      <el-option v-for="m in serverProbeGoModels" :key="m" :label="m" :value="m" />
+                    </el-option-group>
+                    <el-option-group v-if="serverProbeNonGoModels.length" label="按余额计费">
+                      <el-option v-for="m in serverProbeNonGoModels" :key="m" :label="m" :value="m" />
+                    </el-option-group>
+                  </template>
+                  <template v-else>
+                    <el-option v-for="m in serverProbeModels" :key="m" :label="m" :value="m" />
+                  </template>
+                </el-select>
+                <el-input v-else v-model="serverProfileDraft.model" placeholder="glm-5.3-flash（可点右侧检测自动获取）" />
+                <el-button size="small" :loading="serverProbeBusy" @click="probeServerModels">检测模型</el-button>
+                <el-button
+                  size="small"
+                  :loading="serverVerifyBusy"
+                  :disabled="!serverProfileDraft.model.trim()"
+                  @click="verifyServerModel"
+                >验证模型</el-button>
+              </div>
+              <div v-if="serverProbeHint" class="model-probe-hint">{{ serverProbeHint }}</div>
+              <div v-if="serverVerifyResult" class="model-probe-hint" :class="{ 'probe-verify-ok': serverVerifyResult.ok }">{{ serverVerifyResult.text }}</div>
             </el-form-item>
             <el-form-item label="API Key" required>
               <el-input v-model="serverProfileDraft.api_key" type="password" show-password autocomplete="off" placeholder="留空则改用下方密钥环境变量名" />
@@ -745,6 +776,19 @@ const serverProviderTypes = [
   { value: 'openai-compatible', label: 'OpenAI 兼容' }
 ]
 const serverProfileDraft = ref({ name: '', provider: 'openai-compatible', base_url: '', model: '', api_key: '', api_key_env: '' })
+// 草稿模型探测：地址+密钥填好后可一键拉取端点模型清单，免去盲填模型 ID。
+const serverProbeBusy = ref(false)
+const serverProbeModels = ref<string[]>([])
+const serverProbeHint = ref('')
+// 订阅内模型（OpenCode 目录的 go 字段）：分组展示并优先自动选中，误选余额计费模型会 402。
+const serverProbeGoModels = ref<string[]>([])
+const serverProbeNonGoModels = computed(() => {
+  const covered = new Set(serverProbeGoModels.value)
+  return serverProbeModels.value.filter(m => !covered.has(m))
+})
+// 单模型真实验证：目录接口没有权限元数据，"能不能用"只有真实调用能回答。
+const serverVerifyBusy = ref(false)
+const serverVerifyResult = ref<{ ok: boolean; text: string } | null>(null)
 
 function profileHost(url: string): string {
   try {
@@ -829,6 +873,116 @@ async function testServerProfile(profile: ServerProfile): Promise<void> {
   }
 }
 
+function toggleAddServerProfile(): void {
+  showAddServerProfile.value = !showAddServerProfile.value
+  if (showAddServerProfile.value) {
+    serverProbeModels.value = []
+    serverProbeGoModels.value = []
+    serverProbeHint.value = ''
+  }
+}
+
+async function probeServerModels(): Promise<void> {
+  const draft = serverProfileDraft.value
+  if (serverProbeBusy.value) return
+  if (!draft.base_url.trim() || (!draft.api_key.trim() && !draft.api_key_env.trim())) {
+    inlineHint.value = '请先填写 API 地址与 API Key，再检测模型。'
+    return
+  }
+  serverProbeBusy.value = true
+  serverProbeHint.value = '检测中…'
+  try {
+    const response = await serverFetch('/ai/llm/profiles/probe', {
+      method: 'POST',
+      body: JSON.stringify({
+        base_url: draft.base_url.trim(),
+        api_key: draft.api_key.trim(),
+        api_key_env: draft.api_key_env.trim()
+      })
+    })
+    const data = await response.json().catch(() => ({})) as {
+      ok?: boolean
+      models?: string[]
+      go_covered?: string[]
+      total_detected?: number
+      provider_suggestion?: string
+      error?: string
+      detail?: string
+      latency_ms?: number | null
+    }
+    if (!response.ok) {
+      serverProbeModels.value = []
+      serverProbeGoModels.value = []
+      serverProbeHint.value = data.detail || '检测失败，请手动填写模型。'
+      return
+    }
+    if (!data.ok) {
+      // 端点不实现 GET /models 等探测失败：回落自由填写
+      serverProbeModels.value = []
+      serverProbeGoModels.value = []
+      serverProbeHint.value = `检测失败（${data.error || '未知错误'}），请手动填写模型。`
+      return
+    }
+    serverProbeModels.value = Array.isArray(data.models) ? data.models : []
+    serverProbeGoModels.value = Array.isArray(data.go_covered) ? data.go_covered : []
+    if (data.provider_suggestion) serverProfileDraft.value.provider = data.provider_suggestion
+    if (serverProbeModels.value.length) {
+      if (!serverProbeModels.value.includes(serverProfileDraft.value.model)) {
+        // 优先自动选中订阅内模型：余额计费模型在空余额账户下必然 402
+        serverProfileDraft.value.model = serverProbeGoModels.value[0] ?? serverProbeModels.value[0]
+      }
+      // 聚合网关的目录混有 embedding/video 等非对话条目，服务端已按 type 剔除。
+      const total = typeof data.total_detected === 'number' ? data.total_detected : serverProbeModels.value.length
+      const filteredNote = total > serverProbeModels.value.length ? `，已过滤 ${total - serverProbeModels.value.length} 个非对话模型` : ''
+      const goNote = serverProbeGoModels.value.length
+        ? `，其中 ${serverProbeGoModels.value.length} 个在订阅内`
+        : ''
+      serverProbeHint.value = `已检测到 ${serverProbeModels.value.length} 个模型${goNote}${filteredNote}（${data.latency_ms ?? '?'}ms）。`
+    } else {
+      serverProbeHint.value = '该端点未返回模型清单，请手动填写模型。'
+    }
+  } catch {
+    serverProbeModels.value = []
+    serverProbeHint.value = '检测失败，服务端不可达，请手动填写模型。'
+  } finally {
+    serverProbeBusy.value = false
+  }
+}
+
+async function verifyServerModel(): Promise<void> {
+  const draft = serverProfileDraft.value
+  if (serverVerifyBusy.value || serverProbeBusy.value) return
+  if (!draft.base_url.trim() || (!draft.api_key.trim() && !draft.api_key_env.trim())) {
+    inlineHint.value = '请先填写 API 地址与 API Key，再验证模型。'
+    return
+  }
+  serverVerifyBusy.value = true
+  serverVerifyResult.value = null
+  try {
+    const response = await serverFetch('/ai/llm/profiles/verify-model', {
+      method: 'POST',
+      body: JSON.stringify({
+        base_url: draft.base_url.trim(),
+        api_key: draft.api_key.trim(),
+        api_key_env: draft.api_key_env.trim(),
+        model: draft.model.trim()
+      })
+    })
+    const data = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; latency_ms?: number; detail?: string }
+    if (!response.ok) {
+      serverVerifyResult.value = { ok: false, text: data.detail || '验证失败。' }
+      return
+    }
+    serverVerifyResult.value = data.ok
+      ? { ok: true, text: `验证通过（${data.latency_ms ?? '?'}ms），该模型可正常调用。` }
+      : { ok: false, text: `验证失败：${data.error || '未知错误'}` }
+  } catch {
+    serverVerifyResult.value = { ok: false, text: '验证失败，服务端不可达。' }
+  } finally {
+    serverVerifyBusy.value = false
+  }
+}
+
 async function addServerProfile(): Promise<void> {
   const draft = serverProfileDraft.value
   if (!draft.name.trim() || !draft.base_url.trim() || !draft.model.trim()) {
@@ -852,6 +1006,10 @@ async function addServerProfile(): Promise<void> {
     }
     serverProfiles.value = Array.isArray(data.profiles) ? data.profiles : []
     serverProfileDraft.value = { name: '', provider: 'openai-compatible', base_url: '', model: '', api_key: '', api_key_env: '' }
+    serverProbeModels.value = []
+    serverProbeGoModels.value = []
+    serverProbeHint.value = ''
+    serverVerifyResult.value = null
     showAddServerProfile.value = false
     inlineHint.value = '供应商已保存，点击对应卡片即可切换。'
   } catch {
@@ -863,6 +1021,18 @@ async function addServerProfile(): Promise<void> {
 
 watch(activeTab, (tab) => {
   if (tab === 'model' && !serverProfiles.value.length) void loadServerProfiles()
+})
+
+// 换地址后旧候选清单即失效，回落自由填写，避免张冠李戴的模型列表
+watch(() => serverProfileDraft.value.base_url, () => {
+  serverProbeModels.value = []
+  serverProbeGoModels.value = []
+  serverProbeHint.value = ''
+  serverVerifyResult.value = null
+})
+// 换模型后旧验证结论不再成立
+watch(() => serverProfileDraft.value.model, () => {
+  serverVerifyResult.value = null
 })
 
 function ensureSelectedModel(models: string[]): void {
@@ -1452,6 +1622,17 @@ function ensureSelectedModel(models: string[]): void {
 .connection-form :deep(.el-form-item__label) { color: var(--text-primary); font-size: 11px; font-weight: 600; }
 .connection-form :deep(.el-select) { width: 100%; }
 .wide-control { width: 100%; }
+/* 模型探测行：候选下拉/手填输入 + 检测按钮同排，检测结果提示单独换行 */
+.connection-form :deep(.model-probe-item .el-form-item__content) { flex-wrap: wrap; }
+.model-probe-field {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+.model-probe-hint { width: 100%; font-size: 11px; line-height: 1.5; color: var(--text-secondary); }
+.model-probe-hint.probe-verify-ok { color: var(--success-color, #3aa66a); }
 
 .system-provider-note {
   padding: 13px 14px;
