@@ -1,5 +1,7 @@
 # 知弈架构阅读指南
 
+[ACG 下沉到 rCore 的技术方案与对照实验](11-ACG下沉到rCore的技术方案与对照实验.md) 讨论 Guest 执行、内核调度和验证边界，当前处于设计阶段。
+
 [仓库首页](../../README.md) · [六个应用目录](../../apps/README.md) · [内核源码](../../apps/agentOS/src/README.md) · [13 个部件](../../apps/agentOS/src/components/README.md) · [验证入口](../../TEST/README.md)
 
 如果只读一条路径，建议跟踪一次 Mission 从提交到节点执行的过程。先查[请求链图](kinlin-agentos-current-architecture.md)，再拿一个具体问题对照下方代码。普通 OScode 聊天、桌面文件和 PTY 则从[应用导航](../../apps/README.md)进入。
