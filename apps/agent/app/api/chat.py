@@ -216,6 +216,52 @@ async def guest_lab(response: Response):
     return await _lab_rpc()
 
 
+class GuestAcgProbe(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+@router.post("/chat/guest-lab/acg-probe")
+async def guest_acg_probe(request: GuestAcgProbe):
+    """Run only the P16 self-test in the Guest's separate one-shot shell."""
+    provider = _guest_kernel_provider()
+    try:
+        first = (await provider.execute("kernel.shell.run", {"command": "acg_demo probe ka"})).output
+        frame = first
+        output = first["output"]
+        # A provider collection window is four seconds. Continue the same PID
+        # on a slow Guest, never restart an unconfirmed probe.
+        for _ in range(3):
+            if not frame["running"]:
+                break
+            frame = (await provider.execute("kernel.shell.poll", {"pid": first["pid"]})).output
+            if any(frame[key] != first[key] for key in ("boot_id", "session_id", "pid")):
+                raise HTTPException(409, detail={
+                    "code": "GUEST_SHELL_SESSION_CHANGED",
+                    "message": "Guest 会话已切换，已丢弃本次回执。",
+                })
+            output += frame["output"]
+    except KernelAdapterError as exc:
+        status, message = {
+            "GUEST_SHELL_BUSY": (409, "Guest 正在执行其他命令，请在命令结束后重试。"),
+            "KERNEL_METHOD_UNSUPPORTED": (501, "Guest 镜像缺少独立命令接口，请更新 OSCODE 镜像。"),
+            "METHOD_NOT_FOUND": (501, "Guest 镜像缺少独立命令接口，请更新 OSCODE 镜像。"),
+            "OUTCOME_UNKNOWN": (409, "探针执行结果未知，未自动重发。"),
+            "KERNEL_TIMEOUT": (
+                504,
+                "Guest 尚未就绪或串口响应超时，请确认 P16 QEMU 已启动后重试。",
+            ),
+            "GUEST_SHELL_SESSION_CHANGED": (409, "Guest 会话已切换，已丢弃本次回执。"),
+        }.get(exc.code, (503, "无法获取探针回执，请检查 rCore Bridge 和 QEMU。"))
+        raise HTTPException(status, detail={"code": exc.code, "message": message}) from exc
+    if frame["running"]:
+        raise HTTPException(504, detail={
+            "code": "GUEST_PROBE_TIMEOUT",
+            "message": "等待探针超时，未自动重发。",
+        })
+    return {"boot_id": first["boot_id"], "pid": first["pid"],
+            "exit_code": frame["exit_code"], "output": output}
+
+
 @router.post("/chat/guest-lab/tune")
 async def tune_guest_lab(request: GuestLabTuning):
     if request.parameter == "weight":
