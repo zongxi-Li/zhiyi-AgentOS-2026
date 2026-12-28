@@ -113,6 +113,7 @@ declare module 'vue' {
     InspectorPropertyList: typeof import('./src/components/workbench/InspectorPropertyList.vue')['default']
     InspectorSection: typeof import('./src/components/workbench/InspectorSection.vue')['default']
     IntentProfileArtifact: typeof import('./src/components/workspace/IntentProfileArtifact.vue')['default']
+    KernelAcgP16Panel: typeof import('./src/components/KernelAcgP16Panel.vue')['default']
     KernelLab: typeof import('./src/components/KernelLab.vue')['default']
     KernelLive: typeof import('./src/components/KernelLive.vue')['default']
     KernelTracePanel: typeof import('./src/components/KernelTracePanel.vue')['default']

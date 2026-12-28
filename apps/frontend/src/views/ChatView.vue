@@ -574,7 +574,8 @@
               <KernelTracePanel :key="currentConversationId" :messages="chatStore.messages" :target="chatInfoTarget" />
             </div>
             <div v-if="guestTarget && chatInfoTab === 'lab'" class="chat-info-dock__files" role="tabpanel" aria-label="内核实验室">
-              <KernelLab :messages="chatStore.messages" @navigate="chatInfoTab = $event" @status="labStatus = $event" />
+              <KernelLab :messages="chatStore.messages" :p16-probe="p16Probe"
+                @navigate="chatInfoTab = $event" @status="labStatus = $event" @run-probe="runP16GuestProbe" />
             </div>
             <div v-show="chatInfoTab === 'terminal'" class="chat-info-dock__files" role="tabpanel" :aria-label="guestTarget ? 'rCore 终端' : '终端'">
               <GuestTerminal v-if="guestTarget" :active="chatInfoTab === 'terminal'" />
@@ -684,6 +685,7 @@ import { plainMissionTitle } from '@/utils/missionTitle'
 import { loadModelSettings } from '@/config/modelSettings'
 import { belongsToConversation, contextQuery, conversationBindings, isTerminalRunStatus, runMatchesSelection, selectSessionRun } from '@/features/workspace/session'
 import { useBrand } from '@/features/brand/useBrand'
+import { useP16GuestProbe } from '@/features/chat/kernelLab/useP16GuestProbe'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -1591,8 +1593,10 @@ const labStatusTitle = computed(() => ({
   live: '实时采样中', paused: '采样已暂停', offline: '采样中断', connecting: '正在连接'
 }[labStatus.value]))
 const chatInfoTab = ref<ChatInfoTab>(guestTarget.value ? 'files' : 'info')
+const { probe: p16Probe, run: runP16GuestProbe, reset: resetP16Probe } = useP16GuestProbe()
 
 watch(chatInfoTarget, target => {
+  resetP16Probe()
   // 切到 rCore 时落在文件页签；切回本机保留当前页签，只把面板换成本机视图。
   if (target === 'rcore') chatInfoTab.value = 'files'
   else if (chatInfoTab.value === 'lab') chatInfoTab.value = 'info'

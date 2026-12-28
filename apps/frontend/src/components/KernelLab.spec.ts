@@ -32,4 +32,20 @@ describe('KernelLab', () => {
     expect(view.emitted('navigate')).toEqual([['terminal']])
     view.unmount()
   })
+
+  it('shows the audited P16 outcome and exposes the Guest probe action', async () => {
+    const view = mount(KernelLab, { props: { messages: [] } })
+    await view.findAll('.toolbar nav button').at(-1)!.trigger('click')
+    expect(view.text()).toContain('阻塞感知的单槽继承')
+    expect(view.text()).toContain('+3.33%')
+    expect(view.text()).toContain('未达性能门槛')
+    expect(view.text()).toContain('阻塞转移')
+    await view.find('.p16-panel__run').trigger('click')
+    expect(view.emitted('runProbe')).toEqual([[]])
+
+    await view.findAll('.p16-panel__rounds button')[1].trigger('click')
+    expect(view.text()).toContain('-2.32%')
+    expect(view.text()).toContain('46.69 ms')
+    view.unmount()
+  })
 })

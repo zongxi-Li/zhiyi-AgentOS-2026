@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import KernelLive from './KernelLive.vue'
-import { computed, ref } from 'vue'
+import KernelAcgP16Panel from './KernelAcgP16Panel.vue'
+import { computed, ref, watchEffect } from 'vue'
 import { Cpu, Download, Operation, Files, Key, Monitor, DataAnalysis } from '@element-plus/icons-vue'
 import type { Message } from '@/stores/chat'
 import { projectKernelTrace, kernelTraceStatus } from '@/features/chat/kernelTrace'
 import { archive, median, rows, type Row } from '@/features/chat/kernelLab/archive'
+import type { P16Probe } from '@/features/chat/kernelLab/useP16GuestProbe'
 
-const props = defineProps<{ messages: Pick<Message, 'id' | 'executionSummary'>[] }>()
-defineEmits<{ navigate: [tab: 'kernel' | 'terminal']; status: [value: string] }>()
+const props = defineProps<{
+  messages: Pick<Message, 'id' | 'executionSummary'>[]
+  p16Probe?: P16Probe
+}>()
+const emit = defineEmits<{
+  navigate: [tab: 'kernel' | 'terminal']
+  status: [value: 'connecting' | 'live' | 'paused' | 'offline']
+  runProbe: []
+}>()
 const sections = [
   ['调度中心', Cpu, 'fair', 'agent_fair'],
   ['上下文分支', Files, 'matrix', 'agent_demo snapshot'],
@@ -15,23 +24,30 @@ const sections = [
   ['资源监控', Monitor, 'scale', 'agent_demo scale'],
   ['权限验证', Key, 'snapshot', 'agent_demo snapshot'],
   ['性能实验', DataAnalysis, 'samples', 'agent_demo incident'],
+  ['ACG 阻塞', DataAnalysis, 'acg', 'acg_demo probe ka'],
 ] as const
 const index = ref(0)
 const live = ref(true)
 const current = computed(() => sections[index.value])
 const mode = computed(() => current.value[2])
+watchEffect(() => {
+  if (!live.value || mode.value === 'acg') emit('status', 'paused')
+})
 const boot = ref(-1)
 const size = ref(1024)
 const agents = ref(64)
 const mask = ref(7)
 const switches = ['依赖继承', '路径共享', '持续查询']
-const records = computed(() => rows(mode.value).filter(r => {
-  if (mode.value === 'samples') return +r.mask === mask.value
-  if (boot.value >= 0 && +r.boot !== boot.value) return false
-  if (mode.value === 'catalog') return +r.files === size.value
-  if (mode.value === 'scale') return +r.agents === agents.value
-  return true
-}))
+const records = computed(() => {
+  if (mode.value === 'acg') return []
+  return rows(mode.value).filter(r => {
+    if (mode.value === 'samples') return +r.mask === mask.value
+    if (boot.value >= 0 && +r.boot !== boot.value) return false
+    if (mode.value === 'catalog') return +r.files === size.value
+    if (mode.value === 'scale') return +r.agents === agents.value
+    return true
+  })
+})
 const stat = (field: string, data = records.value) => median(data, field)
 const ms = (field: string, data = records.value) => stat(field, data) * 1000 / stat('hz', data)
 const cpu = computed(() => ['原调度', '域间等权', '首域双倍'].map((name, i) => {
@@ -64,20 +80,21 @@ function download(key: keyof typeof archive) {
 
 <template>
   <section class="lab">
-    <!-- 数据源与实验模块合并为一行：左侧分段切换数据源，右侧模块分段条（窄栏可横向滚动） -->
     <div class="toolbar">
-      <div class="sources" role="group" aria-label="数据源">
+      <div v-if="mode !== 'acg'" class="sources" role="group" aria-label="数据源">
         <button :aria-pressed="live" @click="live = true">实时内核</button>
         <button :aria-pressed="!live" @click="live = false">实验档案</button>
       </div>
+      <small v-else>P16 · 实验档案与实时探针</small>
+      <small class="target">rCore · RV64</small>
       <nav aria-label="实验模块">
         <button v-for="([title, icon], i) in sections" :key="title" :aria-pressed="index === i" @click="index = i">
           <component :is="icon" />{{ title }}
         </button>
       </nav>
-      <small class="target">rCore · RV64</small>
     </div>
-    <KernelLive v-if="live" :mode="mode" @status="$emit('status', $event)" />
+    <KernelLive v-if="live && mode !== 'acg'" :mode="mode" @status="$emit('status', $event)" />
+    <KernelAcgP16Panel v-else-if="mode === 'acg'" :probe="p16Probe || { state: 'idle' }" @run-probe="$emit('runProbe')" />
     <article v-else>
       <header><b>{{ current[0] }}</b><small>QEMU 历史实测 · 9d165ea</small></header>
       <label v-if="mode !== 'samples'">采样范围
@@ -129,7 +146,7 @@ function download(key: keyof typeof archive) {
       </details>
       <button class="export" @click="download(mode)"><Download />导出本模块 CSV</button>
     </article>
-    <article>
+    <article v-if="mode !== 'acg'">
       <header><b>当前会话 · {{ index === 5 ? '全部' : ['进程','上下文','文件','Bridge','权限'][index] }}记录</b><button @click="$emit('navigate','kernel')">查看轨迹 ↗</button></header>
       <p v-if="!session.length">本次对话暂无相关 Guest 回执。</p>
       <header v-for="e in session.slice(-4)" :key="e.id">{{ e.label }}<small>{{ kernelTraceStatus(e.item).label }}</small></header>
@@ -139,14 +156,13 @@ function download(key: keyof typeof archive) {
   </section>
 </template>
 <style scoped>
-.toolbar { display:flex; align-items:center; gap:8px; min-width:0; margin-bottom:12px }
+.toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; margin-bottom:12px }
 .sources { flex:none; display:inline-flex; gap:2px; padding:2px; border:1px solid var(--border-light); border-radius:8px; background:var(--bg-input) }
 .sources button { padding:5px 10px; border-color:transparent; background:transparent }
 .sources button[aria-pressed=true] { border-color:transparent }
-.toolbar nav { flex:1; min-width:0; display:flex; gap:5px; margin:0; overflow-x:auto; scrollbar-width:none }
-.toolbar nav::-webkit-scrollbar { display:none }
-.toolbar nav button { flex:0 0 auto; padding:5px 8px; white-space:nowrap }
-.target { flex:none }
+.toolbar nav { flex:1 0 100%; min-width:0; display:flex; flex-wrap:wrap; gap:5px; margin:0 }
+.toolbar nav button { flex:1 0 auto; padding:5px 7px; white-space:nowrap }
+.target { flex:none; margin-left:auto }
 @media (max-width: 560px) { .target { display:none } }
 .lab { flex:1; min-width:0; overflow:auto; padding:14px; font-size:12px; color:var(--text-primary); line-height:1.6; font-variant-numeric:tabular-nums; }
 header,label,.legend,.values { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
