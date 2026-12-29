@@ -50,3 +50,15 @@ describe('streaming progress visibility', () => {
     wrapper.unmount()
   })
 })
+
+it('updates live text in place and flushes the actual transcript on stop', async () => {
+  const block = { id: 't', kind: 'text', text: '首段\n\n尾', state: 'streaming' } as TranscriptBlock
+  const wrapper = render(block)
+  const first = wrapper.get('p').element
+  await wrapper.setProps({ block: { ...block, text: '首段\n\n尾部 **完整内容**' }, interrupted: true })
+  expect(wrapper.get('p').element).toBe(first)
+  expect(wrapper.get('strong').text()).toBe('完整内容')
+  await wrapper.setProps({ block: { ...block, state: 'completed', text: '替换后的记录' }, interrupted: false })
+  expect(wrapper.text()).toBe('替换后的记录')
+  wrapper.unmount()
+})

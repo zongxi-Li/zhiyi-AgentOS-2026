@@ -228,13 +228,19 @@
 
         <!-- 最终回答始终常驻；思考与工具过程归入上方可折叠区域 -->
         <template v-if="hasTranscript">
-          <ChatTranscriptBlock v-for="block in answerBlocks" :key="block.id" :block="block" :item="transcriptItem(block)" data-answer-body />
+          <ChatTranscriptBlock v-for="block in answerBlocks" :key="block.id" :block="block" :item="transcriptItem(block)" :interrupted="!!message.streamError" data-answer-body />
         </template>
+        <div
+          v-else-if="message.content && message.role === 'assistant'"
+          v-stream-markdown="{ id: message.id, text: message.content, live: isStreamingText, interrupted: !!message.streamError }"
+          class="message-text markdown-body"
+          data-answer-body
+          :class="{ 'is-streaming': isStreamingText }"
+        />
         <div
           v-else-if="message.content"
           class="message-text markdown-body"
           data-answer-body
-          :class="{ 'is-streaming': isStreamingText }"
           v-html="renderedMessageHtml"
         />
 
@@ -293,7 +299,8 @@ import { ArrowDown, Cpu, Document, Link, CopyDocument, ChatLineSquare, Delete, M
 import { ElMessage, ElMessageBox } from 'element-plus'
 import ImageViewer from '@/components/common/ImageViewer.vue'
 import { apiUrl, localFetch } from '@/platform/api'
-import { renderMarkdown } from '@/utils/markdown'
+import { vStreamMarkdown } from '@/features/chat/streamMarkdown'
+import { escapeHtml } from '@/utils/escape'
 import { formatReasoningText } from '@/utils/reasoningText'
 import { copyTextToClipboard } from '@/utils/clipboard'
 import ChatTranscriptBlock from './ChatTranscriptBlock.vue'
@@ -462,22 +469,12 @@ const handleAction = (type: 'copy' | 'quote' | 'delete' | 'tts' | 'export') => {
   }
 }
 
-const escapeHtml = (raw: string) => {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
 const isSafeUrl = (url: string) => /^(https?:\/\/|mailto:|\/)/i.test(url)
 
 const renderedMessageHtml = computed(() => {
   const content = props.message.content || ''
   if (!content) return ''
   if (hasTranscript.value) return ''
-  if (props.message.role === 'assistant') return renderMarkdown(content)
   return escapeHtml(content).replace(/\n/g, '<br />')
 })
 
@@ -1090,10 +1087,7 @@ const formatTime = (date: Date) => {
   white-space: normal;
 }
 
-/* Streaming caret. The body is re-rendered through v-html on every chunk, which
-   recreates every child node — so a per-chunk entrance animation on the content
-   would restart across the whole message and flicker. A caret on the container
-   survives that, and reads as "still generating" without touching the text. */
+/* Keep the blinking caret on the persistent message container. */
 .message-text.is-streaming::after {
   content: '';
   display: inline-block;

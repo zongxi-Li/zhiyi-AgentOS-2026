@@ -1,6 +1,9 @@
 <template>
   <div v-if="block.kind === 'text'" class="chat-text-step">
-    <div class="message-text markdown-body" v-html="html" />
+    <div v-if="renderText" class="message-text markdown-body" v-html="renderText(block.text || '')" />
+    <div v-else class="message-text markdown-body" v-stream-markdown="{
+      id: block.id, text: block.text || '', live: block.state === 'streaming', interrupted: interrupted || block.state === 'interrupted'
+    }" />
     <small v-if="block.state === 'interrupted'" class="chat-text-step__notice">此段输出已中断</small>
   </div>
   <p v-else-if="block.kind === 'status'" class="chat-recovery" role="status">{{ block.text }}</p>
@@ -23,12 +26,12 @@
 import { computed, ref, watch } from 'vue'
 import type { TranscriptBlock } from '@zhiyi/shared/chat-stream'
 import type { ExecutionSummaryItem } from '@/stores/chat'
-import { renderMarkdown } from '@/utils/markdown'
+import { vStreamMarkdown } from '@/features/chat/streamMarkdown'
 import { formatReasoningText } from '@/utils/reasoningText'
 import { transcriptBlockLabel } from '@/utils/transcript-fold'
 import ConversationWorkFeed from './ConversationWorkFeed.vue'
 
-const props = defineProps<{ block: TranscriptBlock; item?: ExecutionSummaryItem; renderText?: (source: string) => string }>()
+const props = defineProps<{ block: TranscriptBlock; interrupted?: boolean; item?: ExecutionSummaryItem; renderText?: (source: string) => string }>()
 // Open live progress once; native user toggles remain authoritative afterwards.
 const reasoningOpen = ref(props.block.kind === 'reasoning' && props.block.state === 'streaming')
 const reasoningElement = ref<HTMLElement | null>(null)
@@ -45,7 +48,6 @@ watch([() => props.block.text, reasoningElement], ([, element]) => {
   if (element && props.block.state === 'streaming' && followTail) element.scrollTop = element.scrollHeight
 }, { flush: 'post' })
 const item = computed(() => props.item)
-const html = computed(() => props.block.kind === 'text' ? (props.renderText || renderMarkdown)(props.block.text || '') : '')
 const reasoningText = computed(() => formatReasoningText(props.block.text || ''))
 const running = computed(() => ['streaming', 'running', 'approval_required'].includes(props.block.state))
 const label = computed(() => transcriptBlockLabel(props.block, item.value))
