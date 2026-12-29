@@ -245,7 +245,8 @@
 }
 
 .chat-info-dock__work > * {
-  flex: 1 1 auto;
+  /* 内容超出时保持自然高度交给容器滚动；内容不足时仍撑满空态区域 */
+  flex: 1 0 auto;
   min-height: 0;
 }
 
