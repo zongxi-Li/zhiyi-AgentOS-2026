@@ -64,13 +64,15 @@
                 <h2><el-icon aria-hidden="true"><Document /></el-icon>文档库</h2>
                 <span v-if="!documentsLoading && !documentsError">{{ documents.length }} 个文档</span>
               </header>
-              <p v-if="documentsLoading" role="status">正在加载文档…</p>
+              <div v-if="documentsLoading" class="rag-library__state" role="status">
+                <BrandLoader :size="40" compact title="正在加载文档…" />
+              </div>
               <div v-else-if="documentsError" class="rag-library__body">
                 <p role="status">加载文档失败</p>
                 <button class="rag-action" type="button" @click="loadDocuments">重试</button>
               </div>
               <div v-else-if="documents.length === 0" class="rag-library__body">
-                <p>添加文档，让检索有资料可查。</p>
+                <BrandEmpty :size="52" compact text="添加文档，让检索有资料可查。" />
                 <button class="rag-action" type="button" @click="showUploadDialog = true">
                   <el-icon aria-hidden="true"><Upload /></el-icon>添加首份文档
                 </button>
@@ -95,7 +97,9 @@
           </section>
 
           <section v-if="activeTab === 'docs'" class="rag-docs-only" aria-label="文档管理">
-            <p v-if="documentsLoading" role="status">正在加载文档…</p>
+            <div v-if="documentsLoading" class="rag-docs-state" role="status">
+              <BrandLoader :size="56" compact title="正在加载文档…" />
+            </div>
             <div v-else-if="documentsError" class="rag-library">
               <p role="status">加载文档失败</p>
               <button class="rag-action" type="button" @click="loadDocuments">重试</button>
@@ -145,6 +149,8 @@ import { ElMessage } from 'element-plus'
 import { Document, Upload, UploadFilled } from '@element-plus/icons-vue'
 import WorkbenchLayout from '@/components/workbench/WorkbenchLayout.vue'
 import WorkspacePageHero from '@/components/app/WorkspacePageHero.vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import KnowledgeDocumentsPanel, {
   type KnowledgeDocument,
 } from '@/components/knowledge/KnowledgeDocumentsPanel.vue'
@@ -363,6 +369,21 @@ onMounted(() => {
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid var(--border-light);
+}
+
+.rag-library__state {
+  margin-top: 14px;
+  padding: 16px 8px;
+  border-top: 1px solid var(--border-light);
+}
+
+.rag-docs-state {
+  display: grid;
+  place-content: center;
+  min-height: 320px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-panel);
+  background: var(--surface-raised);
 }
 
 .rag-library__body p,

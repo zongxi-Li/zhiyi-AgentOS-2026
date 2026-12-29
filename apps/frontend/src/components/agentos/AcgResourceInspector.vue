@@ -50,9 +50,11 @@
     </ResourceSection>
 
     <ResourceSection title="调用明细" :meta="`${total} 条`">
-      <p v-if="loading && !calls.length" class="resource-empty">正在读取调用账本…</p>
+      <div v-if="loading && !calls.length" class="resource-empty" role="status">
+        <BrandLoader :size="36" compact title="正在读取调用账本…" />
+      </div>
       <p v-else-if="loadError && !calls.length" class="resource-empty">{{ loadError }}</p>
-      <p v-else-if="!calls.length" class="resource-empty">暂无模型调用记录</p>
+      <BrandEmpty v-else-if="!calls.length" class="resource-empty" :size="44" compact text="暂无模型调用记录" />
       <div v-else class="call-list">
         <article v-for="call in calls" :key="call.callId">
           <header><strong>{{ call.stepId || '规划调用' }}</strong><span>{{ call.finishReason || '完成' }}</span></header>
@@ -67,6 +69,8 @@
 
 <script setup lang="ts">
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, ref, watch, type PropType } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { workflowApi, type ModelCallUsage, type RunResourceUsage } from '@/services/api/workflow'
 
 const props = defineProps<{ runId: string; usage?: RunResourceUsage | null }>()

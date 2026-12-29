@@ -23,4 +23,14 @@ describe('BrandEmpty', () => {
     expect(wrapper.find('.brand-empty__mark').attributes('style')).toContain('width: 44px')
     expect(wrapper.find('.brand-empty__text').text()).toBe('尚未观测到 Runtime Activity')
   })
+
+  it('renders an optional title and compact variant', () => {
+    const wrapper = mount(BrandEmpty, {
+      props: { title: '等待内核执行记录', text: '调用内核工具后显示轨迹。', compact: true }
+    })
+
+    expect(wrapper.classes()).toContain('is-compact')
+    expect(wrapper.find('.brand-empty__title').text()).toBe('等待内核执行记录')
+    expect(wrapper.find('.brand-empty__text').text()).toBe('调用内核工具后显示轨迹。')
+  })
 })

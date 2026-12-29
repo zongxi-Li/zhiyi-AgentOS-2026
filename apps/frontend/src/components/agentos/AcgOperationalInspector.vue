@@ -6,7 +6,7 @@
         <AcgLowEntropyMetrics :metrics="view.lowEntropyMetrics" />
         <div class="section-block">
           <header><strong>节点生命周期</strong><span>{{ records.length }}</span></header>
-          <p v-if="!records.length" class="empty">暂无 Identity 节点执行记录</p>
+          <div v-if="!records.length" class="empty"><BrandEmpty :size="40" compact text="暂无 Identity 节点执行记录" /></div>
           <div v-else class="record-list">
             <article v-for="record in records" :key="String(record.sequence)">
               <div><strong>{{ record.stepId }}</strong><span class="phase" :class="record.phase">{{ phaseLabel(record.phase) }}</span></div>
@@ -26,16 +26,16 @@
           <small>Attempt {{ liveNode.currentAttemptId || '-' }} · {{ liveNode.chunkCount }} chunks</small>
           <pre>{{ liveNode.outputBuffer || '等待模型输出...' }}</pre>
         </div>
-        <p v-else class="empty">暂无实时输出</p>
+        <div v-else class="empty"><BrandEmpty :size="40" compact text="暂无实时输出" /></div>
       </el-tab-pane>
       <el-tab-pane name="control">
         <template #label><span class="tab-label"><el-icon><Operation /></el-icon>控制协同</span></template>
-        <p class="empty">审核对象与原因由审核面板展示。</p>
+        <div class="empty"><BrandEmpty :size="40" compact text="审核对象与原因由审核面板展示。" /></div>
       </el-tab-pane>
 
       <el-tab-pane name="context">
         <template #label><span class="tab-label"><el-icon><Connection /></el-icon>通信上下文</span></template>
-        <p class="empty">上下文与证据摘要见 Context Inspector。</p>
+        <div class="empty"><BrandEmpty :size="40" compact text="上下文与证据摘要见 Context Inspector。" /></div>
       </el-tab-pane>
 
       <el-tab-pane name="audit">
@@ -49,6 +49,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Connection, DataAnalysis, Operation, RefreshRight } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { AcgView, NodeExecutionPhase, TraceEvent } from '@/services/api/workflow'
 import AcgLowEntropyMetrics from './AcgLowEntropyMetrics.vue'
 import RuntimeAuditTimeline from './RuntimeAuditTimeline.vue'

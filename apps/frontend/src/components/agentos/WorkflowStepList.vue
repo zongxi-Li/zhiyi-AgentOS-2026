@@ -9,7 +9,7 @@
       <span>{{ steps.length }} 个步骤</span>
     </div>
 
-    <div v-if="!steps.length" class="empty">暂无步骤</div>
+    <BrandEmpty v-if="!steps.length" class="empty" :size="48" compact text="暂无步骤" />
 
     <div v-else class="steps">
       <article
@@ -37,6 +37,7 @@
 
 <script setup lang="ts">
 import { Operation } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { StepStatus, WorkflowStep } from '@/services/api/agentos'
 
 defineProps<{

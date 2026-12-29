@@ -46,24 +46,12 @@
     
     <!-- 加载状态 -->
     <div v-if="loading" class="loading-state">
-      <div v-for="i in 3" :key="i" class="skeleton-item">
-        <div class="skeleton-icon"></div>
-        <div class="skeleton-content">
-          <div class="skeleton-line skeleton-title"></div>
-          <div class="skeleton-line skeleton-text"></div>
-        </div>
-      </div>
+      <BrandLoader :size="80" title="正在加载文件历史" subtitle="读取已上传文件…" />
     </div>
     
     <!-- 空状态 -->
     <div v-else-if="filteredFiles.length === 0" class="empty-state">
-      <div class="empty-content">
-        <div class="empty-icon">
-          <el-icon><Document /></el-icon>
-        </div>
-        <p class="empty-text">暂无文件历史</p>
-        <p class="empty-hint">上传的文件将显示在这里</p>
-      </div>
+      <BrandEmpty :size="120" title="暂无文件历史" text="上传的文件将显示在这里" />
     </div>
   </div>
 </template>
@@ -72,6 +60,8 @@
 import { localFetch } from '@/platform/api'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { Document, Delete, Download } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ragApi } from '@/services/api/rag'
 import { fileApi } from '@/services/api/file'

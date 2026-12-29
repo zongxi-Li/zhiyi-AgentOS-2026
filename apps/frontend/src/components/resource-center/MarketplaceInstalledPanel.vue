@@ -1,7 +1,11 @@
 <template>
   <section class="installed-panel" aria-label="安装任务">
-    <div v-if="loading" class="installed-panel__state" role="status">正在同步安装任务…</div>
-    <div v-else-if="!items.length" class="installed-panel__state">还没有安装内容</div>
+    <div v-if="loading" class="installed-panel__state" role="status">
+      <BrandLoader :size="52" compact title="正在同步安装任务…" />
+    </div>
+    <div v-else-if="!items.length" class="installed-panel__state">
+      <BrandEmpty :size="80" compact text="还没有安装内容" />
+    </div>
     <div v-else class="installed-list">
       <article v-for="job in items" :key="job.jobId" class="installed-row">
         <span class="installed-row__state" :class="`is-${job.status}`" aria-hidden="true"></span>
@@ -21,6 +25,8 @@
 
 <script setup lang="ts">
 import { Delete, Tools, VideoPause } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import type { MarketplaceInstallation } from '@/services/api/agentos'
 
 defineProps<{ items: MarketplaceInstallation[]; loading: boolean; busyJob: string }>()

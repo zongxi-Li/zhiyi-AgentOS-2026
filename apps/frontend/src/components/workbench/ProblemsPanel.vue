@@ -20,9 +20,8 @@
     <p v-if="error" class="problems-panel__error" role="alert">{{ error }}</p>
 
     <div v-if="!rows.length" class="problems-panel__empty">
-      <span class="problems-panel__empty-mark" aria-hidden="true">✓</span>
-      <strong>没有发现问题</strong>
-      <span>{{ toolResult ? `${toolResult.message || '检查完成'}，未报告问题。` : 'Mission Projection 未报告诊断问题；可运行一次静态检查。' }}</span>
+      <BrandEmpty :size="64" compact title="没有发现问题"
+        :text="toolResult ? `${toolResult.message || '检查完成'}，未报告问题。` : 'Mission Projection 未报告诊断问题；可运行一次静态检查。'" />
     </div>
 
     <div v-else class="problems-panel__list">
@@ -52,6 +51,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { Close } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import { agentosApi, type WorkspaceDiagnostic } from '@/services/api/agentos'
 import { workspaceDiagnostics } from '@/workbench/core/diagnostics'
 import { getElectronBridge } from '@/platform/electron/bridge'

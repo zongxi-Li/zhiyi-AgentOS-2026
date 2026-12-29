@@ -144,22 +144,45 @@ describe('ChatMinimap', () => {
     expect(mounted.emitted('select-turn')).toHaveLength(2)
   })
 
-  it('keeps the rail faded until the pointer or keyboard focus reaches it', async () => {
+  it('keeps the rail revealed as long as its preview content is visible', async () => {
+    vi.useFakeTimers()
     const mounted = mountMinimap()
     const root = mounted.get('.chat-minimap')
+    const element = root.element
     expect(root.classes()).not.toContain('is-revealed')
 
-    dispatch(root.element, 'pointerenter')
+    dispatch(element, 'pointerenter')
     await nextTick()
     expect(root.classes()).toContain('is-revealed')
+    expect(mounted.find('.chat-minimap__preview').exists()).toBe(true)
 
-    dispatch(root.element, 'pointerleave')
+    // 指针离开后预览保留 250ms 宽限期；轨道必须与内容一起停留，不能只剩内容没有条。
+    dispatch(element, 'pointerleave')
     await nextTick()
+    expect(mounted.find('.chat-minimap__preview').exists()).toBe(true)
+    expect(root.classes()).toContain('is-revealed')
+
+    await vi.advanceTimersByTimeAsync(250)
+    await nextTick()
+    expect(mounted.find('.chat-minimap__preview').exists()).toBe(false)
     expect(root.classes()).not.toContain('is-revealed')
 
     await mounted.get('.chat-minimap__lock').trigger('focusin')
     expect(root.classes()).toContain('is-revealed')
-    root.element.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+    element.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+    await nextTick()
+    expect(root.classes()).not.toContain('is-revealed')
+  })
+
+  it('fades the rail immediately when no preview content is shown', async () => {
+    const mounted = mountMinimap({ locked: true })
+    const root = mounted.get('.chat-minimap')
+    dispatch(root.element, 'pointerenter')
+    await nextTick()
+    expect(mounted.find('.chat-minimap__preview').exists()).toBe(false)
+    expect(root.classes()).toContain('is-revealed')
+
+    dispatch(root.element, 'pointerleave')
     await nextTick()
     expect(root.classes()).not.toContain('is-revealed')
   })

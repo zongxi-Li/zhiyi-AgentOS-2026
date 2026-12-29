@@ -28,12 +28,13 @@
         <p>{{ failoverSummary(event) }}</p>
       </article>
     </div>
-    <p v-if="!resourceObservation?.bindings.length" class="resource-empty">{{ resourceObservation ? '当前快照没有资源绑定记录。' : '资源数据尚未获取。' }}</p>
+    <BrandEmpty v-if="!resourceObservation?.bindings.length" class="resource-empty" :size="36" compact :text="resourceObservation ? '当前快照没有资源绑定记录。' : '资源数据尚未获取。'" />
   </InspectorSection>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { ResourceObservation } from '@/services/api/agentos'
 import InspectorPropertyList from '@/components/workbench/InspectorPropertyList.vue'
 import { inspectorValue } from '@/workbench/runtime/inspectorPresentation'

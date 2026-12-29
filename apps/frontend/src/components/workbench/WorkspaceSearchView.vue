@@ -7,9 +7,11 @@
     </label>
 
     <p v-if="hint" class="workspace-search__status">{{ hint }}</p>
-    <p v-else-if="searching" class="workspace-search__status" role="status">搜索中…</p>
+    <div v-else-if="searching" class="workspace-search__status workspace-search__state" role="status">
+      <BrandLoader :size="32" compact title="搜索中…" />
+    </div>
     <p v-else-if="error" class="workspace-search__error" role="alert">{{ error }}</p>
-    <p v-else-if="result && !result.matches.length" class="workspace-search__status">没有匹配结果</p>
+    <BrandEmpty v-else-if="result && !result.matches.length" class="workspace-search__status workspace-search__state" :size="40" compact text="没有匹配结果" />
     <ul v-else-if="result" class="workspace-search__results" role="list">
       <li v-for="match in result.matches" :key="`${match.path}:${match.line}`">
         <button type="button" class="workspace-search__result" @click="openMatch(match)">
@@ -28,6 +30,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Search } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { agentosApi } from '@/services/api/agentos'
 import { searchWorkspace, type WorkspaceSearchResult } from '@/services/workspaceSearch'
 import { getElectronBridge } from '@/platform/electron/bridge'
@@ -133,6 +137,7 @@ onBeforeUnmount(() => {
 .workspace-search__input input { flex:1; min-width:0; border:0; outline:none; background:transparent; color:var(--wb-text); font:inherit; }
 .workspace-search__clear { border:0; background:transparent; color:var(--wb-text-muted); cursor:pointer; font-size:14px; line-height:1; }
 .workspace-search__status { margin:8px 12px; color:var(--wb-text-muted); }
+.workspace-search__state { padding:16px 8px; }
 .workspace-search__error { margin:8px 12px; color:var(--wb-danger); }
 .workspace-search__results { flex:1; min-height:0; margin:0; padding:0 0 8px; overflow:auto; list-style:none; }
 .workspace-search__result { display:flex; flex-direction:column; gap:2px; width:100%; padding:5px 12px; border:0; background:transparent; color:inherit; text-align:left; cursor:pointer; }

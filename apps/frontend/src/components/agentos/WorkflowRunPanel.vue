@@ -18,7 +18,7 @@
       </div>
     </div>
 
-    <div v-if="!run" class="empty">选择左侧运行记录后查看详情</div>
+    <BrandEmpty v-if="!run" class="empty" :size="64" compact text="选择左侧运行记录后查看详情" />
 
     <template v-else>
       <div class="status-row">
@@ -59,6 +59,7 @@
 
 <script setup lang="ts">
 import { Download, Refresh } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { WorkflowRun, WorkflowStatus } from '@/services/api/workflow'
 
 defineProps<{

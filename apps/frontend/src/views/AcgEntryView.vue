@@ -1,8 +1,7 @@
 <template>
   <section v-if="runId" class="acg-entry-bridge" aria-live="polite">
     <div v-if="loading" class="acg-entry-bridge__card">
-      <h1>正在打开任务工作区</h1>
-      <p>正在解析运行所属的 Mission…</p>
+      <BrandLoader :size="56" title="正在打开任务工作区" subtitle="正在解析运行所属的 Mission…" />
     </div>
 
     <div v-else class="acg-entry-bridge__card acg-entry-bridge__card--error" role="alert">
@@ -18,6 +17,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { workflowApi } from '@/services/api/workflow'
 import ProjectListView from './ProjectListView.vue'
 

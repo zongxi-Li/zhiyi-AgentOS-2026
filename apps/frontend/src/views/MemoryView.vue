@@ -25,19 +25,15 @@
               </div>
             </div>
             <div v-if="showLoadingSkeleton" class="memory-runs__loading" aria-label="正在加载运行列表">
-              <div v-for="index in 6" :key="index" class="memory-run-skeleton">
-                <span class="memory-run-skeleton__dot" />
-                <span class="memory-run-skeleton__copy">
-                  <span class="memory-skeleton-line memory-skeleton-line--title" />
-                  <span class="memory-skeleton-line memory-skeleton-line--meta" />
-                </span>
-              </div>
+              <BrandLoader :size="44" compact title="正在加载运行列表…" />
             </div>
             <div v-else-if="runsError" class="memory-runs__error" role="alert">
               <p>{{ runsError }}</p>
               <button type="button" class="memory-runs__retry" @click="loadRuns">重试</button>
             </div>
-            <div v-else-if="!runs.length && !runsLoading" class="memory-runs__hint">暂无运行记录</div>
+            <div v-else-if="!runs.length && !runsLoading" class="memory-runs__hint">
+              <BrandEmpty :size="56" compact text="暂无运行记录" />
+            </div>
             <ul v-else class="memory-runs__list">
               <li v-for="group in missionGroups" :key="group.missionId" class="memory-mission">
                 <button
@@ -91,11 +87,7 @@
           <section class="memory-detail" aria-label="记忆详情">
             <section v-if="showLoadingSkeleton" class="memory-loading-state" aria-live="polite" aria-label="正在加载记忆">
               <div class="memory-loading-state__intro">
-                <div>
-                  <span class="memory-detail__eyebrow">MEMORY / SYNC</span>
-                  <h2>正在同步运行记忆</h2>
-                  <p>正在获取最近运行，并准备记忆流向与步骤记录。</p>
-                </div>
+                <BrandLoader :size="56" compact title="正在同步运行记忆" subtitle="正在获取最近运行，并准备记忆流向与步骤记录。" />
                 <span class="memory-loading-state__status"><i /> SYNCING</span>
               </div>
               <div class="memory-loading-state__stats" aria-hidden="true">
@@ -135,7 +127,7 @@
               <button type="button" class="memory-detail__retry" @click="loadRuns">重新加载</button>
             </div>
             <div v-else-if="!selectedRunId" class="memory-detail__empty">
-              <p>选择左侧一个运行，查看它的记忆流。</p>
+              <BrandEmpty :size="72" compact text="选择左侧一个运行，查看它的记忆流。" />
             </div>
             <template v-else>
               <div v-if="eventsError" class="memory-detail__error" role="alert">
@@ -250,7 +242,7 @@
                 </p>
               </div>
               <div v-else-if="!eventsLoading" class="memory-detail__empty">
-                <p>该运行还没有记忆事件（可能在规划阶段即结束，或早于记忆系统上线）。</p>
+                <BrandEmpty :size="72" compact text="该运行还没有记忆事件（可能在规划阶段即结束，或早于记忆系统上线）。" />
               </div>
 
               <ol v-if="flow && flow.steps.length" class="memory-steps" aria-label="各步骤记忆">
@@ -348,6 +340,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import WorkbenchLayout from '@/components/workbench/WorkbenchLayout.vue'
 import WorkspacePageHero from '@/components/app/WorkspacePageHero.vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { workflowApi } from '@/services/api/workflow'
 import { agentosApi, type MemoryWriteEvent, type MissionListItem, type RunMemoryEvent, type WorkflowRunSummary } from '@/services/api/agentos'
 import {
@@ -783,6 +777,7 @@ onUnmounted(() => {
   color: var(--wb-text-secondary);
   font-size: 12px;
 }
+.memory-runs__hint .brand-empty { padding: 8px 4px; }
 
 .memory-runs__error {
   display: grid;
@@ -811,10 +806,10 @@ onUnmounted(() => {
 .memory-runs__loading {
   flex: 1 1 auto;
   min-height: 0;
-  display: grid;
-  gap: 2px;
-  padding: 8px;
-  align-content: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 8px;
 }
 
 .memory-run-skeleton {

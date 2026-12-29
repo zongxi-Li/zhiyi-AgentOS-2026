@@ -37,7 +37,7 @@
       </CopilotRunTimeline>
       <div v-if="planningRepairing" class="planning-progress wait-note" role="status"><el-icon class="is-loading"><Loading /></el-icon><span>{{ state?.planningProgress?.message }}</span></div>
       <div v-else-if="state?.planningProgress?.kind === 'blocked'" class="planning-progress planning-progress--blocked" role="status"><p>{{ state.planningProgress.message }}</p><details><summary>查看交接受阻原因</summary><p>{{ state.planningProgress.reason || state.planningProgress.errorCode }}</p><small v-if="state.planningProgress.errorType">{{ state.planningProgress.errorType }}</small></details></div>
-      <div v-if="loading && !state" class="empty-state"><el-icon class="is-loading"><Loading /></el-icon><p>正在读取任务对话…</p></div>
+      <div v-if="loading && !state" class="empty-state"><BrandLoader :size="56" compact title="正在读取任务对话…" /></div>
       <div v-else-if="!messages.length && !state?.question && !state?.review && !state?.planningProgress && !state?.initialPlan && !state?.toolActivity?.length && !hasPendingToolApproval && !hasTimelineContent && !['pending', 'planning'].includes(state?.status || runStatus || '')" class="empty-state">
         <img class="empty-watermark" :src="activePack.mark" alt="" aria-hidden="true" />
         <h3 v-if="!creating">{{ runId ? '一起推进这项任务' : '从一项任务开始' }}</h3>
@@ -86,7 +86,9 @@
 
     <div v-if="tab === 'trace'" class="trajectory-view">
       <div class="trace-toolbar"><span>{{ traceSearch.trim() ? `匹配 ${filteredTrajectory.length} / 已加载 ${trajectory.length} 条` : `已加载 ${trajectory.length} 条` }}</span><input v-model="traceSearch" placeholder="搜索步骤或调用" aria-label="搜索活动记录" /></div>
-      <div v-if="!trajectory.length" class="empty-state"><el-icon><Connection /></el-icon><h3>尚无活动记录</h3><p>模型、执行步骤和工具调用会在这里留下记录。</p></div>
+      <div v-if="!trajectory.length" class="empty-state">
+        <BrandEmpty :size="72" compact title="尚无活动记录" text="模型、执行步骤和工具调用会在这里留下记录。" />
+      </div>
       <div v-else class="trace-lanes" aria-label="已加载活动分类"><span v-for="lane in lanes" :key="lane" :class="`lane-${lane}`">{{ laneLabel(lane) }} {{ laneCounts[lane] }}</span><div><i v-for="event in filteredTrajectory" :key="event.id" :class="`lane-${event.kind}`" :title="event.title"></i></div></div>
       <div class="trace-list">
         <details v-for="event in filteredTrajectory" :key="event.id" class="trace-event" :class="`lane-${event.kind}`" :open="expandedTrajectory.has(event.id)" @toggle="toggleTrajectoryDetail(event.id, $event)">
@@ -163,6 +165,8 @@ import { runningRecoveryMessage } from '@/features/workspace/runLifecycle'
 import { renderMarkdown } from '@/utils/markdown'
 import { renderCopilotMarkdown } from './copilotMarkdown'
 import NeuGearKnob from '@/components/common/NeuGearKnob.vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { clearCopilotSession, getCopilotSession, saveCopilotSession } from './copilotSessionCache'
 import FormalExecutionControls from '@/components/workspace/FormalExecutionControls.vue'
 import FormalToolApprovals from '@/components/workspace/FormalToolApprovals.vue'

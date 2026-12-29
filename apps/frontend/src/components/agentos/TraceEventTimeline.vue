@@ -12,8 +12,8 @@
       </button>
     </div>
 
-    <div v-if="loading" class="empty">正在加载 Trace...</div>
-    <div v-else-if="!events.length" class="empty">暂无 Trace 事件</div>
+    <div v-if="loading" class="empty"><BrandLoader :size="36" compact title="正在加载 Trace..." /></div>
+    <BrandEmpty v-else-if="!events.length" class="empty" :size="48" compact text="暂无 Trace 事件" />
 
     <div v-else class="events" :class="{ 'is-managed': shouldManageScroll }">
       <article v-for="event in events" :key="event.eventId" class="event-item">
@@ -38,6 +38,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Connection, Download } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import type { TraceEvent } from '@/services/api/workflow'
 
 const props = defineProps<{
@@ -157,18 +159,6 @@ button:disabled {
   scrollbar-gutter: stable;
 }
 
-.events.is-managed::-webkit-scrollbar {
-  width: 4px;
-}
-
-.events.is-managed::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.events.is-managed::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: var(--scrollbar-thumb);
-}
 
 .event-item {
   display: grid;

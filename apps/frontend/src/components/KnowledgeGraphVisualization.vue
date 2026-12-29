@@ -27,18 +27,13 @@
     
     <div class="graph-container" ref="graphContainerRef">
       <div v-if="loading" class="loading-overlay">
-        <el-icon class="is-loading"><Loading /></el-icon>
-        <span>加载知识图谱...</span>
+        <BrandLoader :size="64" title="加载知识图谱..." />
       </div>
       <div v-else-if="error" class="error-overlay">
         <el-alert :title="error" type="error" :closable="false" />
       </div>
       <div v-else-if="isEmptyGraph" class="empty-overlay">
-        <el-empty :description="emptyDescription">
-          <template #image>
-            <div class="empty-icon">KG</div>
-          </template>
-        </el-empty>
+        <BrandEmpty :size="104" :text="emptyDescription" />
       </div>
       <div v-else class="graph-canvas" ref="graphCanvasRef"></div>
     </div>
@@ -73,8 +68,10 @@
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { Network } from 'vis-network'
 import { DataSet } from 'vis-data'
-import { Loading, Refresh, FullScreen } from '@element-plus/icons-vue'
+import { Refresh, FullScreen } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { knowledgeGraphApi } from '@/services/api/knowledgeGraph'
 import { useRoleStore } from '@/stores/role'
 import { resolveKnowledgeRoleId } from '@/utils/knowledgeRole'

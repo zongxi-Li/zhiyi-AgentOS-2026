@@ -33,16 +33,15 @@
     </div>
 
     <div class="workspace-file-explorer__tree" role="tree" aria-label="工作区文件树">
-      <div v-if="rootLoading && !nodes.length" class="workspace-file-explorer__message" role="status">
-        正在读取工作区…
+      <div v-if="rootLoading && !nodes.length" class="workspace-file-explorer__message workspace-file-explorer__state" role="status">
+        <BrandLoader :size="36" compact title="正在读取工作区…" />
       </div>
       <div v-else-if="rootError" class="workspace-file-explorer__message is-error" role="alert">
         <span>{{ rootError }}</span>
         <button type="button" @click="refresh">重试</button>
       </div>
-      <div v-else-if="visibleNodes.length === 0" class="workspace-file-explorer__message">
-        {{ filterText ? '没有匹配的已加载文件' : '此目录为空' }}
-      </div>
+      <BrandEmpty v-else-if="visibleNodes.length === 0" class="workspace-file-explorer__message workspace-file-explorer__state" :size="44" compact
+        :text="filterText ? '没有匹配的已加载文件' : '此目录为空'" />
       <WorkspaceFileTreeNode
         v-for="node in visibleNodes"
         :key="node.path"
@@ -61,6 +60,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { getElectronBridge } from '@/platform/electron/bridge'
 import { FolderOpened, Refresh, Search } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { agentosApi, type WorkspaceFileEntry, type WorkspaceFileOpenRequest } from '@/services/api/agentos'
 import WorkspaceFileTreeNode from './WorkspaceFileTreeNode.vue'
 import type { WorkspaceFileTreeItem, WorkspaceFileVisibleTreeItem } from './workspaceFileExplorer.types'
@@ -323,6 +324,7 @@ onUnmounted(() => {
 .workspace-file-explorer__tree :deep(.workspace-file-explorer__inline-status) { margin-left: auto; color: var(--wb-text-muted, #818999); font-size: 11px; }
 .workspace-file-explorer__tree :deep(.workspace-file-explorer__children) { padding-left: 13px; }
 .workspace-file-explorer__message { display: flex; min-height: 28px; align-items: center; gap: 7px; padding: 3px 8px; color: var(--wb-text-muted, #818999); font-size: 11px; }
+.workspace-file-explorer__state { justify-content: center; padding: 16px 8px; }
 .workspace-file-explorer__message.is-error { color: var(--wb-danger, #e58b8b); }
 .workspace-file-explorer__message button { padding: 0; color: var(--wb-accent, #579dff); cursor: pointer; background: none; border: 0; font: inherit; }
 .workspace-file-explorer__tree :deep(.workspace-file-explorer__message.is-error) { color: var(--wb-danger, #e58b8b); }

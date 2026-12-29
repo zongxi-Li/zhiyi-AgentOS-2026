@@ -32,14 +32,14 @@
               <div><span class="resource-kicker">CONNECTED CAPABILITIES</span><h2>当前登记</h2></div>
               <RouterLink to="/agentos/resources/manage">打开资源管理 <el-icon aria-hidden="true"><ArrowRight /></el-icon></RouterLink>
             </div>
-            <div v-if="loading" class="resource-loading" role="status">正在读取资源状态…</div>
+            <div v-if="loading" class="resource-loading" role="status">
+              <BrandLoader :size="56" compact title="正在读取资源状态…" />
+            </div>
             <div v-else-if="error" class="resource-loading is-error" role="alert">
               <span>{{ error }}</span><button type="button" @click="load">重试</button>
             </div>
             <div v-else-if="!resources.length" class="resource-empty">
-              <span class="resource-empty__mark" aria-hidden="true">+</span>
-              <strong>资源网络尚未建立</strong>
-              <span>从本地目录安装一个模型服务，或登记已部署的本地能力。</span>
+              <BrandEmpty :size="88" title="资源网络尚未建立" text="从本地目录安装一个模型服务，或登记已部署的本地能力。" />
               <RouterLink to="/agentos/resources/store">前往资源商店</RouterLink>
             </div>
             <div v-else class="resource-recent-list">
@@ -69,6 +69,8 @@ import { agentosApi } from '@/services/api/agentos'
 import type { RuntimeResourceItem } from '@/services/api/agentos'
 import WorkbenchLayout from '@/components/workbench/WorkbenchLayout.vue'
 import WorkspacePageHero from '@/components/app/WorkspacePageHero.vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import ResourceCenterNav from '@/components/resource-center/ResourceCenterNav.vue'
 import { resourceDisplayName } from '@/components/resource-center/resourceCenterPresentation'
 

@@ -67,8 +67,10 @@
           <span>{{ totalRuns }} 条</span>
         </div>
 
-        <div v-if="listLoading && !runs.length" class="empty">正在同步运行索引...</div>
-        <div v-else-if="!runs.length" class="empty">当前范围内没有运行记录</div>
+        <div v-if="listLoading && !runs.length" class="empty" role="status">
+          <BrandLoader :size="40" compact title="正在同步运行索引..." />
+        </div>
+        <BrandEmpty v-else-if="!runs.length" class="empty" :size="64" compact text="当前范围内没有运行记录" />
         <div v-else class="run-groups">
           <section v-for="group in runGroups" :key="group.key" v-show="group.items.length" class="run-group">
             <header>
@@ -136,8 +138,7 @@
 
       <section class="console-main">
         <div v-if="!selectedRunId" class="selection-empty ui-surface">
-          <strong>选择一个 WorkflowRun</strong>
-          <p>列表只同步轻量摘要。选中后才会启动该 Run 的实时 Progress。</p>
+          <BrandEmpty :size="88" title="选择一个 WorkflowRun" text="列表只同步轻量摘要。选中后才会启动该 Run 的实时 Progress。" />
         </div>
 
         <template v-else>
@@ -254,6 +255,8 @@ import axios from 'axios'
 import { Monitor, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import CheckpointPanel from '@/components/agentos/CheckpointPanel.vue'
 import TraceEventTimeline from '@/components/agentos/TraceEventTimeline.vue'
 import WorkflowProgressBar from '@/components/agentos/WorkflowProgressBar.vue'

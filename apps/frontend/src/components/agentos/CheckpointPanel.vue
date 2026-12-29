@@ -9,8 +9,8 @@
       <span>{{ checkpoints.length }} 个</span>
     </div>
 
-    <div v-if="loading" class="empty">正在加载恢复点...</div>
-    <div v-else-if="!checkpoints.length" class="empty">暂无可用恢复点</div>
+    <div v-if="loading" class="empty"><BrandLoader :size="36" compact title="正在加载恢复点..." /></div>
+    <BrandEmpty v-else-if="!checkpoints.length" class="empty" :size="48" compact text="暂无可用恢复点" />
 
     <div v-else class="checkpoint-list">
       <article v-for="checkpoint in checkpoints" :key="checkpoint.checkpointId" class="checkpoint-item">
@@ -26,6 +26,8 @@
 
 <script setup lang="ts">
 import { Clock } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import type { Checkpoint } from '@/services/api/workflow'
 
 defineProps<{

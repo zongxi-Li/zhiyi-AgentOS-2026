@@ -1,6 +1,6 @@
 <template>
   <div class="planning-graph">
-    <p v-if="!plan" class="planning-graph__empty" role="status">暂无任务计划快照。</p>
+    <BrandEmpty v-if="!plan" class="planning-graph__empty" role="status" :size="56" compact text="暂无任务计划快照。" />
     <template v-else>
       <header class="planning-graph__summary">
         <div class="planning-graph__headline">
@@ -64,6 +64,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import AcgTopologyGraph from '@/components/agentos/AcgTopologyGraph.vue'
 import type { GraphProjection } from '@/services/api/agentos'
 import type { CopilotInitialPlan } from '@/services/api/agentos/api/copilot'

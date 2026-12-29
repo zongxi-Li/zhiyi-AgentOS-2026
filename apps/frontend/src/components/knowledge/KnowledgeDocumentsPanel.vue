@@ -10,11 +10,7 @@
 
     <div class="knowledge-documents__body">
       <div v-if="documents.length === 0" class="knowledge-documents__empty">
-        <div class="knowledge-documents__empty-icon" aria-hidden="true">
-          <el-icon><Document /></el-icon>
-        </div>
-        <strong>暂无文档</strong>
-        <p>上传文档后即可开始使用知识库</p>
+        <BrandEmpty :size="88" title="暂无文档" text="上传文档后即可开始使用知识库" />
       </div>
 
       <div v-else class="knowledge-documents__list">
@@ -43,6 +39,7 @@
 
 <script setup lang="ts">
 import { Delete, Document } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 
 export type KnowledgeDocument = {
   doc_id: string

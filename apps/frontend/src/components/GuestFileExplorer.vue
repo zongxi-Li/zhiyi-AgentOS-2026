@@ -21,10 +21,9 @@
     </label>
 
     <div class="guest-files__list" role="listbox" aria-label="Guest 文件列表" :aria-busy="loading">
-      <p v-if="loading && !files.length" class="guest-files__message" role="status">正在读取 Guest 文件…</p>
-      <p v-else-if="visibleFiles.length === 0 && !listError" class="guest-files__message">
-        {{ filterText ? (hasMore ? '已加载的文件中没有匹配项' : '没有匹配的文件') : '暂无文件' }}
-      </p>
+      <BrandLoader v-if="loading && !files.length" class="guest-files__state" :size="36" compact role="status" title="正在读取 Guest 文件…" />
+      <BrandEmpty v-else-if="visibleFiles.length === 0 && !listError" class="guest-files__state" :size="44" compact
+        :text="filterText ? (hasMore ? '已加载的文件中没有匹配项' : '没有匹配的文件') : '暂无文件'" />
       <button
         v-for="file in visibleFiles"
         :key="file.key"
@@ -58,8 +57,7 @@
       </nav>
 
       <div v-if="!activeTab" class="guest-files__empty-preview">
-        <el-icon aria-hidden="true"><Document /></el-icon>
-        <span>选择文件以预览</span>
+        <BrandEmpty :size="64" text="选择文件以预览" />
       </div>
       <div v-else class="guest-files__document" :aria-busy="activeTab.loading">
         <div class="guest-files__document-toolbar">
@@ -71,8 +69,10 @@
             <button type="button" class="guest-files__ghost-button" :disabled="activeTab.loading" title="重新读取" aria-label="重新读取文件" @click="reloadActive">重新读取</button>
           </template>
         </div>
-        <p v-if="activeTab.unsupported" class="guest-files__message" role="status">此文件无法作为 UTF-8 文本预览</p>
-        <p v-else-if="activeTab.loading && !activeTab.content" class="guest-files__message" role="status">正在读取文件…</p>
+        <BrandEmpty v-if="activeTab.unsupported" class="guest-files__state" :size="44" compact role="status" text="此文件无法作为 UTF-8 文本预览" />
+        <div v-else-if="activeTab.loading && !activeTab.content" class="guest-files__state" role="status">
+          <BrandLoader :size="44" compact title="正在读取文件…" />
+        </div>
         <div v-else-if="activeTab.error && !activeTab.content" class="guest-files__preview-error" role="alert">
           <span>{{ activeTab.error }}</span>
           <button type="button" @click="reloadActive">重试</button>
@@ -95,6 +95,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { Document, FolderOpened, Refresh, Search } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { apiUrl, localFetch } from '@/platform/api'
 import GuestFileWatch from './GuestFileWatch.vue'
 
@@ -409,7 +411,6 @@ onMounted(() => { if (props.active) void loadFiles() })
   overflow: auto;
   padding: 0 6px 6px;
   border-bottom: 1px solid var(--gf-hairline);
-  scrollbar-width: thin;
 }
 .guest-files__file {
   position: relative;
@@ -444,6 +445,8 @@ onMounted(() => { if (props.active) void loadFiles() })
 .guest-files__file span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .guest-files__opened-mark { width: 5px; height: 5px; flex: 0 0 auto; margin-left: auto; border-radius: 50%; background: var(--text-muted); opacity: 0.7; }
 .guest-files__message { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 9px; color: var(--text-muted); font-size: 11px; overflow-wrap: anywhere; }
+.guest-files__state { padding: 12px 8px; }
+.guest-files__preview > .guest-files__state { flex: 1; align-content: center; }
 .guest-files__message.is-error, .guest-files__preview-error { color: var(--danger, #dc6464); }
 .guest-files__message button, .guest-files__preview-error button { flex: 0 0 auto; padding: 0; color: var(--primary-color); border: 0; background: transparent; font: inherit; cursor: pointer; }
 .guest-files__more { width: 100%; padding: 7px; color: var(--text-secondary); border: 0; border-radius: 6px; background: transparent; font: inherit; cursor: pointer; }
@@ -460,7 +463,6 @@ onMounted(() => { if (props.active) void loadFiles() })
   padding: 0 6px;
   overflow-x: auto;
   border-bottom: 1px solid var(--gf-hairline);
-  scrollbar-width: thin;
 }
 .guest-files__tab {
   display: flex;
@@ -478,16 +480,6 @@ onMounted(() => { if (props.active) void loadFiles() })
 .guest-files__tab button:last-child:hover { color: var(--text-primary); background: color-mix(in srgb, var(--border-light) 34%, transparent); }
 
 .guest-files__empty-preview { display: grid; flex: 1; place-content: center; justify-items: center; gap: 10px; color: var(--text-muted); font-size: 11px; }
-.guest-files__empty-preview .el-icon {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--border-light) 24%, transparent);
-  color: var(--text-secondary);
-  font-size: 18px;
-}
 
 .guest-files__document { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .guest-files__document-toolbar {
@@ -530,7 +522,6 @@ onMounted(() => { if (props.active) void loadFiles() })
   background: var(--gf-code-bg);
   font: 11.5px/1.7 var(--font-mono, monospace);
   tab-size: 4;
-  scrollbar-width: thin;
 }
 .guest-files__line { display: grid; grid-template-columns: 46px minmax(0, 1fr); min-height: 19px; }
 .guest-files__line:hover { background: color-mix(in srgb, var(--border-light) 18%, transparent); }

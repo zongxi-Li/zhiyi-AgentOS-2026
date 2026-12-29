@@ -20,14 +20,12 @@
     </header>
 
     <div v-if="!hasFinalResult" class="delivery-empty" :class="{ syncing: status === 'completed' || isFinalDeliveryPending }">
-      <strong>{{ emptyDeliveryTitle }}</strong>
-      <span>
-        {{ status === 'completed'
+      <BrandEmpty :size="64" compact :title="emptyDeliveryTitle"
+        :text="status === 'completed'
           ? '执行已经结束，正在同步最后一个节点的交付内容。'
           : isFinalDeliveryPending
             ? '节点结果正在汇聚，最终报告将在真实交付内容完成后展示。'
-            : '任务完成后，这里将提供可直接阅读和下载的成果说明。' }}
-      </span>
+            : '任务完成后，这里将提供可直接阅读和下载的成果说明。'" />
     </div>
 
     <div v-else class="delivery-body">
@@ -179,6 +177,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { AcgDeliverable, AcgFinalArtifact, AcgStepState } from '@/services/api/workflow'
 import { renderMarkdown } from '@/utils/markdown'
 

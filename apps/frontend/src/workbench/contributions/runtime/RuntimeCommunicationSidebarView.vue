@@ -12,8 +12,8 @@
         { label: 'Artifact refs', value: artifactRefCount },
         { label: 'source', value: items.length ? '来源记录与执行追踪' : '未观测' }
       ]" />
-      <p v-if="!runtimeObservation" class="sidebar-empty">未观测到通信数据。</p>
-      <p v-else-if="!relatedItems.length" class="sidebar-empty">当前对象没有可证明的相关通信。</p>
+      <BrandEmpty v-if="!runtimeObservation" class="sidebar-empty" :size="36" compact text="未观测到通信数据。" />
+      <BrandEmpty v-else-if="!relatedItems.length" class="sidebar-empty" :size="36" compact text="当前对象没有可证明的相关通信。" />
     </InspectorSection>
 
     <InspectorSection v-if="relatedItems.length" title="最近相关通信" badge="只读摘要">
@@ -51,7 +51,7 @@
           <small>event {{ item.eventId }}</small>
         </article>
       </div></InspectorDetails>
-      <p v-if="!consumptions.length && !productions.length" class="sidebar-empty">{{ runtimeObservation ? '当前快照没有数据流转记录。' : '尚未获取数据流转记录。' }}</p>
+      <BrandEmpty v-if="!consumptions.length && !productions.length" class="sidebar-empty" :size="36" compact :text="runtimeObservation ? '当前快照没有数据流转记录。' : '尚未获取数据流转记录。'" />
     </InspectorSection>
 
     <InspectorSection title="运行交互" :badge="runtimeObservation ? `${interactions.length} 条` : '未观测'">
@@ -74,13 +74,14 @@
           <small>interaction {{ item.interactionId }} · event {{ item.eventId }}</small>
         </article>
       </div></InspectorDetails>
-      <p v-else class="sidebar-empty">{{ runtimeObservation ? '当前快照没有交互记录。' : '尚未获取交互记录。' }}</p>
+      <BrandEmpty v-else class="sidebar-empty" :size="36" compact :text="runtimeObservation ? '当前快照没有交互记录。' : '尚未获取交互记录。'" />
     </InspectorSection>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import InspectorPropertyList from '@/components/workbench/InspectorPropertyList.vue'
 import InspectorDetails from '@/components/workbench/InspectorDetails.vue'
 import { inspectorLabel, inspectorValue } from '@/workbench/runtime/inspectorPresentation'

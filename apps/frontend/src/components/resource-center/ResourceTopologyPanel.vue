@@ -45,7 +45,9 @@
           <p v-if="!device.services.length && !device.unassignedAgents.length">尚未登记执行服务</p>
         </article>
         <section v-if="group.id === 'cloud'" class="resource-topology__models" aria-label="云端模型">
-          <p v-if="modelCatalogLoading" role="status">正在读取提供商档案和模型…</p>
+          <div v-if="modelCatalogLoading" class="resource-topology__state" role="status">
+            <BrandLoader :size="32" compact title="正在读取提供商档案和模型…" />
+          </div>
           <p v-if="modelCatalogError" role="status">{{ modelCatalogError }}</p>
           <div v-for="group in modelGroups" :key="group.provider" class="resource-topology__provider">
             <h3>{{ providerNames[group.provider.toLowerCase()] || group.provider }}</h3>
@@ -62,7 +64,7 @@
               <RouterLink v-if="model.profile && !model.profile.usable && !model.discovered" to="/settings?tab=model">打开模型设置</RouterLink>
             </div>
           </div>
-          <p v-if="!modelGroups.length && !modelCatalogLoading && !modelCatalogError">暂无匹配的模型</p>
+          <BrandEmpty v-if="!modelGroups.length && !modelCatalogLoading && !modelCatalogError" class="resource-topology__state" :size="40" compact text="暂无匹配的模型" />
         </section>
         <p v-else-if="!group.devices.length">暂无已连接设备</p>
       </section>
@@ -72,6 +74,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import type { NodeCatalogItem, RuntimeResourceItem } from '@/services/api/agentos'
 import { connectionGuidance, customerResourceType, customerHealthLabel, deploymentGroup, resourceDisplayName, resourceCapacityLabel, providerModelKey, providerModelStatus, type ProviderModel } from './resourceCenterPresentation'
 
@@ -141,6 +145,7 @@ const nodeCapacity = (node: NodeCatalogItem) => {
 .resource-topology__agent { display: grid; gap: 5px; padding: 8px; border: 0; border-radius: 4px; text-align: left; color: var(--text-primary); background: var(--bg-card); cursor: pointer; font: inherit; font-size: 11px; }
 .resource-topology__agent small { color: var(--text-muted); font-size: 10px; }
 .resource-topology__models > p { color: var(--text-muted); font-size: 11px; }
+.resource-topology__state { padding: 8px 0; }
 .resource-topology__provider { margin-top: 12px; }
 .resource-topology__provider h3 { margin: 0 0 6px; color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .resource-topology__catalog-model { cursor: default; }

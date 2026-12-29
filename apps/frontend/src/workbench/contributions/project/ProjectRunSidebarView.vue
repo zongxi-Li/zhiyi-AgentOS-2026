@@ -44,7 +44,7 @@
         <div><strong :class="{ 'is-danger': (lowEntropy?.contractViolationCount ?? 0) > 0 }">{{ lowEntropy?.contractViolationCount ?? '—' }}</strong><span>合同异常</span></div>
       </div>
       <div v-if="lowEntropy?.observed" class="low-entropy-footer"><span>统计来源：执行来源记录</span><strong>{{ integrityLabel }}</strong></div>
-      <p v-else class="sidebar-empty">当前快照尚未提供上下文传递指标。</p>
+      <BrandEmpty v-else class="sidebar-empty" :size="36" compact text="当前快照尚未提供上下文传递指标。" />
     </InspectorSection>
     <InspectorSection v-if="runtimeObservation" title="执行记录" :badge="runtimeObservation.traces.length + ' 条追踪'">
       <div class="sidebar-metrics sidebar-metrics--four" aria-label="运行观测统计">
@@ -61,7 +61,7 @@
             <span v-if="item.observation">{{ item.observation }}</span>
           </div>
         </div>
-        <p v-else class="sidebar-empty">当前快照没有执行追踪记录。</p>
+        <BrandEmpty v-else class="sidebar-empty" :size="32" compact text="当前快照没有执行追踪记录。" />
       </InspectorDetails>
       <InspectorDetails v-if="nodeExecutions" title="节点执行记录" :count="nodeExecutions.length">
         <div v-if="nodeExecutions.length" class="record-list" aria-label="节点生命周期记录">
@@ -73,7 +73,7 @@
             <small v-if="record.failureCode" class="record-list__failure">{{ record.failureCode }}</small>
           </article>
         </div>
-        <p v-else class="sidebar-empty">当前快照没有节点执行记录。</p>
+        <BrandEmpty v-else class="sidebar-empty" :size="32" compact text="当前快照没有节点执行记录。" />
       </InspectorDetails>
     </InspectorSection>
   </div>
@@ -86,6 +86,7 @@ import type { NodeExecutionPhase } from '@/services/api/agentos'
 import InspectorPropertyList from '@/components/workbench/InspectorPropertyList.vue'
 import InspectorSection from '@/components/workbench/InspectorSection.vue'
 import InspectorDetails from '@/components/workbench/InspectorDetails.vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import { inspectorValue, inspectorEventLabel } from '@/workbench/runtime/inspectorPresentation'
 import LifecycleEvidence from './LifecycleEvidence.vue'
 import ProjectArtifactInspector from './ProjectArtifactInspector.vue'

@@ -28,12 +28,11 @@
           />
         </KeepAlive>
         <section v-if="!projection" class="workspace-loading-pane" :class="{ 'is-loading': loading }" aria-label="项目导航加载状态">
-          <div v-if="loading" class="workspace-pane-placeholder" aria-hidden="true">
-            <div class="workspace-pane-placeholder__rail"></div>
-            <div class="workspace-pane-placeholder__lines"><i></i><i></i><i></i></div>
-          </div>
+          <template v-if="loading">
+            <BrandLoader :size="48" compact title="正在加载项目导航…" />
+          </template>
           <template v-else>
-            <img class="workspace-loading-pane__watermark" src="/logo.svg" alt="" aria-hidden="true" />
+            <img class="workspace-loading-pane__watermark" :src="activePack.mark" alt="" aria-hidden="true" />
             <span class="workspace-loading-pane__mark">MISSION</span>
             <strong>项目导航不可用</strong>
             <span>{{ loadError || '等待 Mission 投影。' }}</span>
@@ -84,10 +83,10 @@
         />
         <section v-else-if="loading" class="workspace-pane-placeholder workspace-pane-placeholder--editor" role="status">
           <div class="workspace-pane-placeholder__rail" aria-hidden="true"></div>
-          <p>正在打开工作台…</p>
+          <BrandLoader :size="40" compact title="正在打开工作台…" />
         </section>
         <section v-else class="workspace-main-state" role="status">
-          <img class="workspace-main-state__watermark" src="/logo.svg" alt="" aria-hidden="true" />
+          <img class="workspace-main-state__watermark" :src="activePack.mark" alt="" aria-hidden="true" />
           <strong>工作台不可用</strong>
           <span>{{ loadError || '请从 Mission 导航进入一个 Project Workspace。' }}</span>
           <button v-if="loadError" type="button" @click="loadWorkspace()">重新加载</button>
@@ -265,9 +264,12 @@ import { projectLifecycle } from '@/workbench/runtime/lifecycleProjection'
 import { initialEditorIntent, selectLifecycleEditor } from '@/workbench/runtime/editorSelection'
 import { WorkspaceProjectionClient } from '@/workbench/runtime/workspaceEvents'
 import { createGraphVersions, graphVersionsKey } from '@/components/workspace/graphVersions'
+import BrandLoader from '@/components/common/BrandLoader.vue'
+import { useBrand } from '@/features/brand/useBrand'
 
 const route = useRoute()
 const router = useRouter()
+const { activePack } = useBrand()
 const workspaceShell = inject(workspaceShellKey, null)
 const workbenchLayout = ref<InstanceType<typeof DockingWorkbenchLayout> | null>(null)
 const activeSidebar = computed(() => workspaceShell?.activeSidebar.value || 'thought')
@@ -1350,9 +1352,10 @@ onBeforeUnmount(() => {
 .workspace-main-state > span { max-width: 320px; line-height: 1.65; }
 .workspace-main-state button { margin-top: 3px; }
 
-.workspace-loading-pane.is-loading { flex: 1; min-height: 0; display: block; padding: 0; }
+.workspace-loading-pane.is-loading { flex: 1; min-height: 0; display: grid; padding: 0; }
 .workspace-pane-placeholder { height: 100%; min-height: 0; overflow: hidden; background: var(--wb-surface-1); }
 .workspace-pane-placeholder--editor { flex: 1; background: var(--wb-surface-shell); }
+.workspace-pane-placeholder--editor .brand-loader { padding: 22px 18px; justify-items: start; }
 .workspace-pane-placeholder__rail { height: var(--editor-rail-height, 32px); }
 .workspace-pane-placeholder__lines { display: grid; gap: 12px; padding: 16px 12px; }
 .workspace-pane-placeholder__lines i { width: 68%; height: 8px; border-radius: 3px; background: var(--wb-hover); }

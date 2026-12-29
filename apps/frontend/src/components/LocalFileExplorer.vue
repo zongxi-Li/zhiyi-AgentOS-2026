@@ -47,18 +47,18 @@
       </div>
 
       <div v-if="!activeTab" class="local-files__empty-preview">
-        <el-icon aria-hidden="true"><Document /></el-icon>
-        <strong>选择文件以预览</strong>
-        <span>从右侧文件树里打开一个文件</span>
+        <BrandEmpty :size="64" title="选择文件以预览" text="从右侧文件树里打开一个文件" />
       </div>
       <div v-else class="local-files__document" :aria-busy="activeTab.loading">
         <div v-if="activeTab.kind === 'unsupported'" class="local-files__empty-preview">
-          <el-icon aria-hidden="true"><Document /></el-icon>
-          <strong>暂不支持预览此文件</strong>
-          <span>{{ activeTab.reason || '此文件暂不支持预览' }}</span>
-          <span>可复制路径后在其他应用中打开</span>
+          <BrandEmpty :size="52" title="暂不支持预览此文件">
+            <span>{{ activeTab.reason || '此文件暂不支持预览' }}</span>
+            <span>可复制路径后在其他应用中打开</span>
+          </BrandEmpty>
         </div>
-        <p v-else-if="activeTab.loading && !activeTab.content" class="local-files__message" role="status">正在读取文件…</p>
+        <div v-else-if="activeTab.loading && !activeTab.content" class="local-files__state" role="status">
+          <BrandLoader :size="44" compact title="正在读取文件…" />
+        </div>
         <div v-else-if="activeTab.error && !activeTab.content" class="local-files__preview-error" role="alert">
           <span>{{ activeTab.error }}</span>
           <button type="button" @click="reloadActive">重试</button>
@@ -119,10 +119,11 @@
         </button>
 
         <p class="local-files__section">所有文件</p>
-        <p v-if="rootLoading && !rootEntryCount" class="local-files__message" role="status">正在读取工作区文件…</p>
-        <p v-else-if="connection === 'connected' && !treeRows.length" class="local-files__message">
-          {{ filterText ? '已加载的目录中没有匹配项' : '空目录' }}
-        </p>
+        <div v-if="rootLoading && !rootEntryCount" class="local-files__state" role="status">
+          <BrandLoader :size="32" compact title="正在读取工作区文件…" />
+        </div>
+        <BrandEmpty v-else-if="connection === 'connected' && !treeRows.length" class="local-files__state" :size="36" compact
+          :text="filterText ? '已加载的目录中没有匹配项' : '空目录'" />
         <template v-for="row in treeRows" :key="row.entry.path">
           <button
             class="local-files__row"
@@ -162,6 +163,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Document, Expand, Fold, Folder, FolderOpened, Refresh, Search } from '@element-plus/icons-vue'
 import type { WorkspaceFileEntry } from '@/services/api/agentos/types/workspace'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import {
   LocalWorkspaceError, listLocalWorkspace, previewNote, readLocalWorkspaceFile,
   sortWorkspaceEntries, workspaceFailureMessage, type LocalWorkspaceFailure,
@@ -662,17 +665,8 @@ onBeforeUnmount(() => {
 
 /* 空态与不支持态：Codex 式居中图标 + 主副文案 */
 .local-files__empty-preview { display: grid; flex: 1; place-content: center; justify-items: center; gap: 8px; padding: 24px; color: var(--text-muted); font-size: 11px; text-align: center; }
-.local-files__empty-preview strong { color: var(--text-primary); font-size: 12.5px; font-weight: 600; }
-.local-files__empty-preview .el-icon {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--border-light) 24%, transparent);
-  color: var(--text-secondary);
-  font-size: 18px;
-}
+.local-files__state { padding: 12px 8px; }
+.local-files__document > .local-files__state { flex: 1; display: grid; align-content: center; }
 
 .local-files__document { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .local-files__preview-error { display: flex; align-items: center; gap: 8px; padding: 12px; font-size: 11px; color: var(--danger, #dc6464); overflow-wrap: anywhere; }

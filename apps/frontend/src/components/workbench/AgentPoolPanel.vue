@@ -5,7 +5,7 @@
       <button type="button" :aria-pressed="scope === 'all'" @click="scope = 'all'">全部执行资源</button>
     </div>
     <section v-if="run && scope === 'run'" class="pool-list" aria-label="当前任务步骤">
-      <p v-if="!run.steps.length" class="pool-state">等待任务步骤。</p>
+      <BrandEmpty v-if="!run.steps.length" class="pool-state" :size="44" compact text="等待任务步骤。" />
       <details v-for="entry in runSteps" :key="entry.step.stepId" :open="entry.step.stepId === selectedStepId || entry.step.status === 'running' || !!entry.scheduling" class="pool-card pool-step" :class="`status-${entry.step.status}`">
         <summary><strong>{{ entry.step.name || entry.step.stepId }}</strong><span class="step-state">{{ stepLabel(entry.step.status, entry.scheduling?.status) }}</span></summary>
         <p v-if="entry.capabilities.length">所需能力 · {{ entry.capabilities.join('、') }}</p>
@@ -40,8 +40,12 @@
     </header>
 
     <div v-if="error" class="pool-state is-error" role="alert">{{ error }}<button type="button" @click="load">重试</button></div>
-    <div v-else-if="loading && !snapshot" class="pool-state" role="status">正在读取执行池…</div>
-    <div v-else-if="!snapshot?.instances.length && !remoteHosts.length" class="pool-state"><strong>当前没有可观察的执行资源</strong></div>
+    <div v-else-if="loading && !snapshot" class="pool-state" role="status">
+      <BrandLoader :size="40" compact title="正在读取执行池…" />
+    </div>
+    <div v-else-if="!snapshot?.instances.length && !remoteHosts.length" class="pool-state">
+      <BrandEmpty :size="56" compact title="当前没有可观察的执行资源" />
+    </div>
     <div v-else class="pool-list">
       <p v-if="selectedInstanceId && !snapshot.instances.some(instance => instance.registration.instanceId === selectedInstanceId)" class="pool-selection-note">该执行记录对应的实例 {{ selectedInstanceId }} 当前不在执行池中，以下为当前可观测实例。</p>
       <article v-for="instance in displayedInstances" :key="instance.resourceId" class="pool-card" :class="{ 'is-busy': instance.activeSlots > 0, 'is-draining': instance.draining, 'is-selected': instance.registration.instanceId === selectedInstanceId }" :aria-label="instance.registration.instanceId === selectedInstanceId ? '当前执行记录对应的 Agent 实例' : undefined">
@@ -80,6 +84,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { agentosApi, type AgentPoolInstance, type AgentPoolSnapshot } from '@/services/api/agentos'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import type { WorkflowRun } from '@/services/api/agentos'
 import type { AgentPoolHost, StepResourceBinding } from '@/services/api/agentos/types/agentPool'
 

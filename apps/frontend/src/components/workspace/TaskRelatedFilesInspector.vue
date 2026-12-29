@@ -10,12 +10,13 @@
         <span class="related-files__arrow" aria-hidden="true">↗</span>
       </button>
     </div>
-    <p v-else class="related-files__empty">当前步骤没有可打开的相关产物。</p>
+    <BrandEmpty v-else class="related-files__empty" :size="36" compact text="当前步骤没有可打开的相关产物。" />
   </InspectorSection>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { WorkspaceEntry } from '@/services/api/agentos'
 import InspectorSection from '@/components/workbench/InspectorSection.vue'
 

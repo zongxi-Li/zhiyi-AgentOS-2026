@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { RefreshRight, Share } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { graphVersionKey, graphVersionTime, graphVersionPair, graphVersionsKey } from './graphVersions'
 import { executionGraphVersionLabel, taskPlanVersionLabel } from '@/utils/acgGraphPresentation'
 
@@ -22,7 +24,10 @@ const follow = () => { versions?.follow(); emit('openGraph') }
     <div v-if="versions.error.value" class="version-list-state" role="status">
       <span>{{ versions.error.value }}</span><button type="button" @click="versions.refresh()">重试</button>
     </div>
-    <p v-else-if="!entries.length" class="version-list-state" role="status">{{ versions.loading.value ? '正在加载图版本…' : '尚无规划与执行版本' }}</p>
+    <div v-else-if="!entries.length" class="version-list-state" role="status">
+      <BrandLoader v-if="versions.loading.value" :size="28" compact title="正在加载图版本…" />
+      <BrandEmpty v-else :size="36" compact text="尚无规划与执行版本" />
+    </div>
     <ol v-if="entries.length" aria-label="规划与执行版本">
       <li v-for="entry in entries" :key="graphVersionKey(entry)">
         <button class="version-row" :class="{ 'is-selected': versions.selectedKey.value === graphVersionKey(entry) }"

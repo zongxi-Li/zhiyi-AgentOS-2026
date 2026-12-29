@@ -22,12 +22,14 @@
       <span v-if="refreshing && runs.length" class="acg-run-refreshing">更新中</span>
     </div>
 
-    <div v-if="loading && !runs.length" class="acg-run-message">正在加载运行记录…</div>
+    <div v-if="loading && !runs.length" class="acg-run-message acg-run-message--state" role="status">
+      <BrandLoader :size="44" compact title="正在加载运行记录…" />
+    </div>
     <div v-else-if="loadError && !runs.length" class="acg-run-message acg-run-message--error">
       <span>{{ loadError }}</span>
       <button type="button" @click="loadRuns()">重试</button>
     </div>
-    <div v-else-if="!visibleGroups.length" class="acg-run-message">暂无匹配的 ACG 运行</div>
+    <BrandEmpty v-else-if="!visibleGroups.length" class="acg-run-message acg-run-message--state" :size="56" compact text="暂无匹配的 ACG 运行" />
 
     <div v-else class="acg-run-groups" role="list" aria-label="ACG 运行记录">
       <section v-for="group in visibleGroups" :key="group.key" class="acg-run-group">
@@ -117,6 +119,8 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ArrowRight, Clock, CopyDocument, Delete as DeleteIcon, FolderAdd, MoreFilled, Plus, Search, View } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import axios from 'axios'
 import { workflowApi, type WorkflowRunSummary } from '@/services/api/workflow'
 import { useWorkflowRunsStore } from '@/stores/workflowRuns'
@@ -437,8 +441,6 @@ onUnmounted(() => {
 .acg-run-search input::placeholder { color: var(--text-disabled); }
 .acg-run-filter { height: 30px; min-width: 0; padding: 0 6px; border: 1px solid var(--border-light); border-radius: 7px; background: var(--bg-input); color: var(--text-secondary); font: inherit; font-size: 10px; }
 .acg-run-groups { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.acg-run-groups::-webkit-scrollbar { width: 4px; }
-.acg-run-groups::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--scrollbar-thumb); }
 .acg-run-group + .acg-run-group { margin-top: 8px; }
 /* position: relative anchors the absolutely-positioned leaving row (see
    .list-item-leave-active in animations.css) so rows below glide up in place. */
@@ -499,6 +501,7 @@ onUnmounted(() => {
 .acg-run-item__progress span { display: block; height: 100%; border-radius: inherit; background: var(--primary-color); transition: width 240ms ease; }
 .status-review .acg-run-item__progress span { background: var(--warning); }
 .acg-run-message { flex: 1; display: flex; align-items: flex-start; gap: 8px; padding: 12px 9px; color: var(--text-disabled); font-size: 11px; }
+.acg-run-message--state { align-items: center; justify-content: center; padding: 24px 12px; }
 .acg-run-message--error { color: var(--danger); }
 .acg-run-message button { border: 0; background: transparent; color: var(--primary-color); cursor: pointer; }
 .acg-run-manage { box-sizing: border-box; height: 38px; min-height: 38px; flex: 0 0 38px; display: flex; align-items: center; gap: 7px; margin-top: 5px; padding: 0 8px; border: 1px solid var(--primary-line); border-radius: 7px; background: color-mix(in srgb, var(--primary-fade) 72%, var(--bg-card)); color: var(--primary-color); font: inherit; text-align: left; cursor: pointer; transition: var(--transition); }

@@ -122,9 +122,6 @@ const focusWithin = ref(false)
 const dragging = ref(false)
 const pointerRatio = ref<number | null>(null)
 
-// 轨道默认淡出；指针进入、键盘聚焦或拖拽期间浮现，离开后褪色。
-const revealed = computed(() => pointerInside.value || focusWithin.value || dragging.value)
-
 const layout = computed(() => layoutMinimapNodes(props.nodes, height.value))
 const nearestIndex = computed(() => {
   if (!hovered.value || pointerRatio.value === null) return null
@@ -132,6 +129,9 @@ const nearestIndex = computed(() => {
 })
 const locatedIndex = computed(() => nearestIndex.value ?? props.activeIndex)
 const previewOpen = computed(() => hovered.value && !props.locked && props.nodes.length > 0)
+// 轨道与预览必须同显同隐：指针离开后的隐藏宽限期内预览内容仍在，轨道不能先淡出，
+// 否则会出现「只有预览内容、没有导航条」的错位。
+const revealed = computed(() => pointerInside.value || focusWithin.value || dragging.value || previewOpen.value)
 const guideHeight = computed(() => {
   const positioned = layout.value.nodes
   if (positioned.length < 2) return 0

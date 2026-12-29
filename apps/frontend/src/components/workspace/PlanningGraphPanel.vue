@@ -1,6 +1,7 @@
 <template>
   <div v-if="snapshots.loading.value || snapshots.error.value" class="planning-state" role="status">
-    <span>{{ snapshots.error.value || '正在读取任务计划…' }}</span>
+    <BrandLoader v-if="snapshots.loading.value && !snapshots.error.value" :size="32" compact title="正在读取任务计划…" />
+    <span v-else>{{ snapshots.error.value }}</span>
     <button v-if="snapshots.error.value" type="button" @click="snapshots.refresh()">重试</button>
   </div>
   <PlanningGraphView v-else :plan="snapshots.plan.value" :previous-plan="snapshots.previous.value"
@@ -11,6 +12,7 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import type { GraphProjection } from '@/services/api/agentos'
 import PlanningGraphView from './PlanningGraphView.vue'
 import { graphVersionsKey } from './graphVersions'

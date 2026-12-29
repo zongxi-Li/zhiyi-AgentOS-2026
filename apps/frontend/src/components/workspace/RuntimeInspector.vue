@@ -126,7 +126,7 @@
         </div>
         <div v-else class="runtime-inspector__tab-panel" role="tabpanel" id="task-inspector-panel-discussion" aria-labelledby="task-inspector-tab-discussion">
           <InspectorSection title="讨论" badge="empty">
-            <p class="runtime-inspector__discussion-empty">当前还没有讨论记录。</p>
+            <BrandEmpty class="runtime-inspector__discussion-empty" :size="32" compact text="当前还没有讨论记录。" />
           </InspectorSection>
         </div>
       </template>
@@ -149,12 +149,13 @@
         />
       </template>
     </InspectorFrame>
-    <div v-else class="runtime-inspector__empty">选择任务步骤、交付物或执行图，查看详细信息。</div>
+    <BrandEmpty v-else class="runtime-inspector__empty" :size="56" compact text="选择任务步骤、交付物或执行图，查看详细信息。" />
   </aside>
 </template>
 
 <script setup lang="ts">
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { GraphProjection, WorkspaceEntry, WorkspaceGraphNode } from '@/services/api/agentos'
 import type { WorkbenchContributionRegistry } from '@/workbench/registry'
 import InspectorFrame from '@/components/workbench/InspectorFrame.vue'

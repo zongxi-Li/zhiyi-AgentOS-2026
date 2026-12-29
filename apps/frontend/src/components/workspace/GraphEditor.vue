@@ -44,8 +44,10 @@
         @node-double-clicked="handleNodeDoubleClicked"
       />
       <div v-else class="graph-editor__empty" role="status" :aria-busy="versions?.snapshotLoading.value || false">
-        <strong>{{ versions?.snapshotLoading.value ? '正在加载图快照…' : versions?.snapshotError.value ? '图快照加载失败' : '暂无图快照' }}</strong>
-        <span>{{ versions?.snapshotLoading.value ? '正在读取所选版本，请稍候。' : versions?.snapshotError.value || '当前 Run 没有可展示的图快照。' }}</span>
+        <BrandLoader v-if="versions?.snapshotLoading.value" :size="40" compact title="正在加载图快照…" subtitle="正在读取所选版本，请稍候。" />
+        <BrandEmpty v-else :size="56" compact
+          :title="versions?.snapshotError.value ? '图快照加载失败' : '暂无图快照'"
+          :text="versions?.snapshotError.value || '当前 Run 没有可展示的图快照。'" />
       </div>
     </div>
   </section>
@@ -53,6 +55,8 @@
 
 <script setup lang="ts">
 import { computed, inject, nextTick, ref, watch } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import GraphVersionToolbar from './GraphVersionToolbar.vue'
 import PlanningGraphPanel from './PlanningGraphPanel.vue'
 import { graphVersionsKey, graphWithComparison, runtimeObservationMatchesGraph } from './graphVersions'

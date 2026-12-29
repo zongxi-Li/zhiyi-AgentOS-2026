@@ -24,4 +24,13 @@ describe('BrandLoader', () => {
     expect(wrapper.find('span').exists()).toBe(false)
     expect(wrapper.find('.brand-loader__mark').attributes('style')).toContain('width: 52px')
   })
+
+  it('supports a compact variant for in-panel loading states', () => {
+    const wrapper = mount(BrandLoader, {
+      props: { size: 36, title: '正在读取文件…', compact: true }
+    })
+
+    expect(wrapper.classes()).toContain('is-compact')
+    expect(wrapper.find('strong').text()).toBe('正在读取文件…')
+  })
 })

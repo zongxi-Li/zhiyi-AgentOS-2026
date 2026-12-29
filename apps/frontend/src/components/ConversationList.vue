@@ -57,33 +57,25 @@
     
     <!-- 加载状态 -->
     <div v-if="loading" class="loading-state">
-      <div v-for="i in 3" :key="i" class="skeleton-item">
-        <div class="skeleton-avatar skeleton-shimmer"></div>
-        <div class="skeleton-content">
-          <div class="skeleton-line skeleton-title skeleton-shimmer"></div>
-          <div class="skeleton-line skeleton-text skeleton-shimmer"></div>
-        </div>
-      </div>
+      <BrandLoader :size="80" title="正在加载对话历史" subtitle="读取对话记录…" />
     </div>
     
     <!-- 空状态 -->
     <div v-else-if="filteredConversations.length === 0" class="empty-state">
-      <div class="empty-content">
-        <div class="empty-icon">
-          <el-icon><ChatLineRound /></el-icon>
-        </div>
-        <p class="empty-text">{{ props.workspaceMode === 'agent' ? '暂无 Agent 历史' : '暂无 Chat 历史' }}</p>
-        <p class="empty-hint">
-          {{ props.workspaceMode === 'agent' ? '开始新的 Agent 任务后，记录将显示在这里' : '开始新的对话后，记录将显示在这里' }}
-        </p>
-      </div>
+      <BrandEmpty
+        :size="120"
+        :title="props.workspaceMode === 'agent' ? '暂无 Agent 历史' : '暂无 Chat 历史'"
+        :text="props.workspaceMode === 'agent' ? '开始新的 Agent 任务后，记录将显示在这里' : '开始新的对话后，记录将显示在这里'"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { User, ArrowRight, ChatLineRound, Edit, Delete } from '@element-plus/icons-vue'
+import { User, ArrowRight, Edit, Delete } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { conversationApi } from '@/services/api/conversation'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getConversationWorkspace } from '@/utils/conversationWorkspace'
@@ -446,13 +438,11 @@ $shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.06);
 
 // 加载状态
 .loading-state {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 16px;
-  
-  @media (max-width: 768px) {
-    grid-template-columns: 1fr;
-  }
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 280px;
+  padding: 40px 20px;
 }
 
 .skeleton-item {

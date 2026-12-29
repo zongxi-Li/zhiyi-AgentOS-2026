@@ -30,12 +30,13 @@
         { label: 'Deployment Tier', value: tierLabel(binding?.deploymentTier) }
       ]" />
     </div>
-    <p v-if="!binding" class="resource-empty">当前快照没有此节点的资源使用记录。</p>
+    <BrandEmpty v-if="!binding" class="resource-empty" :size="36" compact text="当前快照没有此节点的资源使用记录。" />
   </InspectorSection>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { ResourceBindingObservation, ResourceObservation, WorkspaceGraphNode } from '@/services/api/agentos'
 import InspectorPropertyList from '@/components/workbench/InspectorPropertyList.vue'
 import { inspectorValue } from '@/workbench/runtime/inspectorPresentation'

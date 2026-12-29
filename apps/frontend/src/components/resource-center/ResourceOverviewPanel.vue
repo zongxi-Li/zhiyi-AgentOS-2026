@@ -71,8 +71,8 @@
       <button type="button" @click="loadResources">重新加载</button>
     </section>
     <section v-else-if="!filteredResources.length && !filteredProviderModels.length && !filteredNodes.length && !modelCatalogLoading" class="resource-state" role="status">
-      <strong>{{ hasFilters ? '没有匹配的资源' : '还没有接入资源' }}</strong>
-      <span>{{ hasFilters ? '调整筛选条件，或清除筛选查看全部资源。' : '接入设备、模型或工具后，它们会显示在这里。' }}</span>
+      <BrandEmpty :size="72" :title="hasFilters ? '没有匹配的资源' : '还没有接入资源'"
+        :text="hasFilters ? '调整筛选条件，或清除筛选查看全部资源。' : '接入设备、模型或工具后，它们会显示在这里。'" />
     </section>
     <details v-else-if="filteredResources.length" class="resource-groups" aria-label="资源明细">
       <summary class="resource-groups__summary">
@@ -136,6 +136,7 @@ import { agentosApi, type RuntimeResourceItem, type NodeCatalogItem } from '@/se
 import ResourceDetailPanel from './ResourceDetailPanel.vue'
 import ResourceTopologyPanel from './ResourceTopologyPanel.vue'
 import { apiUrl, localFetch } from '@/platform'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import BrandLoader from '@/components/common/BrandLoader.vue'
 import { formatCapacity, formatMetric, formatPercent, healthLabel, resourceTypeMeta, resourcePlacement, tierLabel } from '@/utils/resourceFormat'
 import { resourceTypeIcon } from '@/utils/resourceTypeIcons'

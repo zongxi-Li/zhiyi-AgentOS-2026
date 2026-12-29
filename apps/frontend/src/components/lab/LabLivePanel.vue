@@ -45,7 +45,7 @@
         </div>
         <div class="lab-tray lab-tray--dots">
           <LabAreaChart v-if="history.length" :values="history" label="调度组 CPU 占比" />
-          <p v-else class="lab-empty">等待下一帧</p>
+          <BrandEmpty v-else class="lab-empty" :size="32" compact text="等待下一帧" />
         </div>
         <p class="lab-hint">单核 · 按 Guest 时钟差计算，含采样开销。组内包含嵌套域。</p>
       </div>
@@ -88,11 +88,17 @@
       <p v-if="notice" class="lab-live__notice" role="status">{{ notice }}</p>
       <small class="lab-live__boot">Boot {{ bootId }} · {{ uptime }} s</small>
     </template>
+    <div v-else-if="!error" class="lab-live__state">
+      <BrandLoader v-if="loading" :size="44" compact title="正在读取内核实时采样…" />
+      <BrandEmpty v-else :size="64" compact text="等待下一帧" />
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import LabArcGauge from '@/components/lab/LabArcGauge.vue'
 import LabAreaChart from '@/components/lab/LabAreaChart.vue'
 import LabRuler from '@/components/lab/LabRuler.vue'
@@ -339,6 +345,7 @@ const onHeartbeat = (event: Event) => emit('update:heartbeat', Number((event.tar
 .lab-live__alert { margin: 0; font-size: 11.5px; color: var(--danger, #f48771); }
 .lab-live__notice { margin: 0; font-size: 11.5px; color: var(--lab-teal); }
 .lab-empty { padding: 14px 0; text-align: center; }
+.lab-live__state { display: grid; place-content: center; padding: 32px 0; }
 
 .lab-section { display: grid; gap: 6px; min-width: 0; }
 

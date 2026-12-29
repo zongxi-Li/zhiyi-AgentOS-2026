@@ -89,7 +89,7 @@
           </el-table-column>
         </el-table>
         
-        <el-empty v-if="!loading && filteredFiles.length === 0" description="暂无文件" />
+        <BrandEmpty v-if="!loading && filteredFiles.length === 0" class="file-manager__empty" :size="88" text="暂无文件" />
       </div>
     </div>
   </el-dialog>
@@ -98,6 +98,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { Upload, Search, Document, Picture, VideoPlay, Folder } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { apiUrl } from '@/platform'
 import { fileApi, type FileInfo } from '@/services/api/file'

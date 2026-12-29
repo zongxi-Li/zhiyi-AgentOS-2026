@@ -18,7 +18,7 @@
       </header>
     </div>
 
-    <div v-if="!resolvedRunId" class="run-progress__empty">运行开始后，这里会显示任务规划和执行过程。</div>
+    <BrandEmpty v-if="!resolvedRunId" class="run-progress__empty" :size="72" compact text="运行开始后，这里会显示任务规划和执行过程。" />
 
     <template v-else>
       <p v-if="lifecycle.failure" class="run-progress__waiting" role="status">{{ lifecycle.failure.layer }} · {{ lifecycle.failure.objectId }} · {{ lifecycle.failure.reason }} · Checkpoint / side effects: NOT_OBSERVED</p>
@@ -199,6 +199,7 @@
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import { runDisplayObjective, missionDocumentContent } from './missionSemanticDisplay'
 import type { MissionWorkspaceProjection, WorkspaceEntry, WorkspaceGraphNode } from '@/services/api/agentos'
 import { stepStatesFromRun } from '@/services/api/agentos/api/acg'

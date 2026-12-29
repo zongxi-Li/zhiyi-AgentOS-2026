@@ -30,7 +30,7 @@
       <InspectorDetails v-if="resourceObservation?.failoverEvents?.length" text-toggle title="资源切换记录" :count="resourceObservation.failoverEvents.length">
         <p v-for="event in resourceObservation.failoverEvents" :key="event.eventId">{{ event.failedResources.map(item => item.resourceId).join('、') }} → {{ event.retryStepIds.join('、') || '原步骤' }}</p>
       </InspectorDetails>
-      <p v-if="!boundResources.length" class="sidebar-empty">{{ resourceObservation ? '当前快照没有记录资源绑定。' : '资源数据尚未获取。' }}</p>
+      <BrandEmpty v-if="!boundResources.length" class="sidebar-empty" :size="36" compact :text="resourceObservation ? '当前快照没有记录资源绑定。' : '资源数据尚未获取。'" />
     </InspectorSection>
     <RunUsagePanel :run-id="context.runId" :run-status="context.runStatus" />
   </div>
@@ -40,6 +40,7 @@
 import { computed } from 'vue'
 import type { ResourceBindingObservation, ResourceObservation } from '@/services/api/agentos'
 import RunUsagePanel from './RunUsagePanel.vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import InspectorPropertyList from '@/components/workbench/InspectorPropertyList.vue'
 import InspectorSection from '@/components/workbench/InspectorSection.vue'
 import InspectorDetails from '@/components/workbench/InspectorDetails.vue'

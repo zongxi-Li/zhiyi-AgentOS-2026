@@ -12,7 +12,7 @@
     </InspectorSection>
 
     <InspectorSection v-if="operational" title="控制协同" :badge="`${controlRecordCount} 条`">
-      <p v-if="!controlRecordCount" class="sidebar-empty">本次运行暂无控制协同记录。</p>
+      <BrandEmpty v-if="!controlRecordCount" class="sidebar-empty" :size="36" compact text="本次运行暂无控制协同记录。" />
       <template v-else>
         <OperationalRecords v-if="operational.controlFrames.length" title="控制记录" :items="operational.controlFrames" />
         <OperationalMap v-if="Object.keys(operational.loopIterations).length" title="循环迭代" :value="operational.loopIterations" />
@@ -28,10 +28,10 @@
       <OperationalMap title="资源租约" :value="operational.leaseStatuses" />
     </InspectorSection>
 
-    <p v-if="operationalReadFailed" class="sidebar-empty">读取控制协同和通信引用失败。</p>
-    <p v-else-if="runtimeObservation && !operational" class="sidebar-empty">当前快照尚未提供控制协同和通信引用。</p>
+    <BrandEmpty v-if="operationalReadFailed" class="sidebar-empty" :size="36" compact text="读取控制协同和通信引用失败。" />
+    <BrandEmpty v-else-if="runtimeObservation && !operational" class="sidebar-empty" :size="36" compact text="当前快照尚未提供控制协同和通信引用。" />
     <InspectorSection title="上下文数据" :badge="contextPacks ? `${contextPacks.length} packs` : '未观测'">
-      <p v-if="!contextPacks" class="sidebar-empty">当前快照尚未提供上下文包。</p>
+      <BrandEmpty v-if="!contextPacks" class="sidebar-empty" :size="36" compact text="当前快照尚未提供上下文包。" />
       <ContextPackRecords v-else :items="contextPacks" />
     </InspectorSection>
   </div>
@@ -39,6 +39,7 @@
 
 <script setup lang="ts">
 import { computed, defineComponent, h, type PropType, type VNode } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import InspectorPropertyList from '@/components/workbench/InspectorPropertyList.vue'
 import InspectorDetails from '@/components/workbench/InspectorDetails.vue'
 import { inspectorLabel, inspectorValue } from '@/workbench/runtime/inspectorPresentation'

@@ -402,12 +402,13 @@ const clearAll = async () => {
 
 .history-content :deep(.loading-state) {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px 0;
-  min-height: 0;
-  border: 0;
-  background: transparent;
+  align-items: center;
+  justify-content: center;
+  min-height: 280px;
+  padding: 40px 20px;
+  border: 1px dashed var(--wb-border);
+  border-radius: var(--wb-radius-section);
+  background: color-mix(in srgb, var(--wb-surface-section) 72%, transparent);
 }
 
 .history-content :deep(.skeleton-item) {

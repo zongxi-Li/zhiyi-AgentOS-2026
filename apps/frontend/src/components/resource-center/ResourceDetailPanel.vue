@@ -59,7 +59,7 @@
           <span>{{ step.runId }}</span>
         </li>
       </ul>
-      <p v-else class="resource-detail__empty">{{ poolResource ? '暂无可见的运行步骤' : poolStatus }}</p>
+      <BrandEmpty v-else class="resource-detail__empty" :size="32" compact :text="poolResource ? '暂无可见的运行步骤' : poolStatus" />
     </section>
 
     <section class="resource-detail__section">
@@ -79,7 +79,7 @@
           </div>
         </li>
       </ul>
-      <p v-else class="resource-detail__empty">{{ usageError || '暂无运行绑定记录' }}</p>
+      <BrandEmpty v-else class="resource-detail__empty" :size="32" compact :text="usageError || '暂无运行绑定记录'" />
       <router-link class="resource-detail__history-link" :to="{ path: '/history', query: { tab: 'acg' } }">在运行记忆中查看 →</router-link>
     </section>
 
@@ -195,6 +195,7 @@
 
 <script setup lang="ts">
 import { confirmedResourceSlots } from './resourceCenterPresentation'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { agentosApi, type ResourceCredentialMetadata, type ResourceHealthEvent, type ResourceUsageRecord, type RuntimeResourceItem } from '@/services/api/agentos'

@@ -27,7 +27,7 @@
     </div>
 
     <template v-else>
-      <div v-if="!status || !status.files.length" class="workspace-git__clean">工作区干净</div>
+      <BrandEmpty v-if="!status || !status.files.length" class="workspace-git__clean workspace-git__state" :size="44" compact text="工作区干净" />
       <ul v-else class="workspace-git__files" role="list">
         <li v-for="file in status.files" :key="file.path">
           <button
@@ -52,8 +52,10 @@
       <section v-if="selected" class="workspace-git__diff">
         <header class="workspace-git__diff-head">diff · {{ selected.path }}</header>
         <pre v-if="diff !== null" class="workspace-git__diff-body"><span v-for="(line, index) in diffLines" :key="index" class="workspace-git__diff-line" :class="line.tone">{{ line.text }}</span></pre>
-        <p v-else-if="diffLoading" class="workspace-git__diff-empty">正在加载 diff…</p>
-        <p v-else class="workspace-git__diff-empty">没有可显示的差异</p>
+        <div v-else-if="diffLoading" class="workspace-git__diff-empty workspace-git__state" role="status">
+          <BrandLoader :size="32" compact title="正在加载 diff…" />
+        </div>
+        <BrandEmpty v-else class="workspace-git__diff-empty workspace-git__state" :size="40" compact text="没有可显示的差异" />
       </section>
 
       <footer class="workspace-git__commit">
@@ -66,6 +68,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { agentosApi } from '@/services/api/agentos'
 import { gitCommit, gitDiff, gitInit, gitStage, gitStatus, gitUnstage, isNotRepositoryError, type GitFileChange, type GitStatusResult } from '@/services/workspaceGit'
 import { getElectronBridge } from '@/platform/electron/bridge'
@@ -279,6 +283,7 @@ onMounted(async () => {
 .workspace-git__hint { color:var(--wb-text-muted); }
 .workspace-git__error { color:var(--wb-danger); }
 .workspace-git__clean { padding:14px 12px; color:var(--wb-text-muted); font-size:11px; }
+.workspace-git__state { padding:18px 12px; }
 .workspace-git__init { display:flex; flex-direction:column; align-items:flex-start; gap:5px; margin:12px; padding:14px 12px; border:1px solid var(--wb-border); border-radius:8px; background:var(--wb-surface-inset, transparent); }
 .workspace-git__init-icon { width:18px; height:18px; margin-bottom:2px; fill:none; stroke:var(--wb-accent); stroke-width:1.2; stroke-linecap:round; }
 .workspace-git__init strong { color:var(--wb-text); font-size:12px; }

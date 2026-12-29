@@ -4,7 +4,7 @@
       <div><span class="eyebrow">Execution Audit</span><strong>运行审计时间线</strong></div>
       <span>{{ items.length }} 条</span>
     </header>
-    <p v-if="!items.length" class="empty">尚无 Trace、恢复、Checkpoint、Review 或 GraphPatch 引用</p>
+    <BrandEmpty v-if="!items.length" class="empty" :size="56" compact text="尚无 Trace、恢复、Checkpoint、Review 或 GraphPatch 引用" />
     <ol v-else>
       <li v-for="item in items" :key="item.id" :class="`kind-${item.kind}`">
         <span class="marker" aria-hidden="true"></span>
@@ -25,6 +25,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { Checkpoint, ReviewRecord, TraceEvent } from '@/services/api/workflow'
 
 type AuditKind = 'trace' | 'patch' | 'recovery' | 'checkpoint' | 'review' | 'communication'

@@ -33,7 +33,10 @@
       <div class="usage-chart">
         <header><strong>模型使用情况</strong><span>{{ models.length }} 个模型</span></header>
         <p v-if="callsError" class="usage-note" role="status">{{ callsError }}</p>
-        <p v-else-if="!models.length" class="usage-note">{{ callsLoading ? '正在读取模型调用记录…' : '暂无模型调用记录' }}</p>
+        <div v-else-if="!models.length" class="usage-note" role="status">
+          <BrandLoader v-if="callsLoading" :size="28" compact title="正在读取模型调用记录…" />
+          <BrandEmpty v-else :size="36" compact text="暂无模型调用记录" />
+        </div>
         <article v-for="model in models" :key="model.key" class="model-usage">
           <header><strong>{{ model.model }}</strong><span>{{ model.calls }} 次调用</span></header>
           <div class="model-usage__meta"><span>{{ model.provider }}</span><b>{{ number(model.tokens) }} Token <small>· {{ model.share.toFixed(1) }}%</small></b></div>
@@ -46,6 +49,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import InspectorSection from '@/components/workbench/InspectorSection.vue'
 import { workflowApi, type ModelCallUsage, type RunResourceUsage } from '@/services/api/workflow'
 

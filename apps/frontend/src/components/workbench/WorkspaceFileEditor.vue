@@ -7,7 +7,9 @@
       <button type="button" :disabled="loading || saving" @click="reload">重新读取</button>
       <button v-if="isTextKind" type="button" :disabled="!dirty || !version || loading || saving" title="保存到工作区（Ctrl+S）" @click="save">{{ saving ? '保存中…' : '保存' }}</button>
     </header>
-    <p v-if="loading" role="status">正在读取文件…</p>
+    <div v-if="loading" class="file-editor__state" role="status">
+      <BrandLoader :size="36" compact title="正在读取文件…" />
+    </div>
     <div v-if="error" class="file-editor__error" role="alert">{{ error }} <button v-if="!doc" type="button" @click="load">重试</button></div>
     <p v-if="notice" class="file-editor__notice">{{ notice }}</p>
     <p v-if="diffError" class="file-editor__error">{{ diffError }}</p>
@@ -40,6 +42,7 @@
 </template>
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { DocumentConflictError, workspaceDocuments, type DocumentMeta, type TextDocument } from '@/workbench/core/documents'
 import { workspaceDiagnostics } from '@/workbench/core/diagnostics'
 import { registerDiff } from '@/workbench/core/diffRequest'
@@ -246,6 +249,7 @@ onBeforeUnmount(() => {
 .file-editor__dirty { color:var(--wb-warning); }
 .file-editor__body { flex:1; min-height:0; display:flex; overflow:hidden; }
 .file-editor__error { padding:10px 16px; color:var(--wb-danger); }
+.file-editor__state { display:grid; flex:1; align-content:center; padding:20px 16px; }
 .file-editor__notice { margin:0; padding:6px 16px; font-size:12px; color:var(--wb-text-secondary); background:var(--wb-surface-1); border-top:1px solid var(--wb-border); border-bottom:1px solid var(--wb-border); }
 .file-editor__unsupported { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; color:var(--wb-text-secondary); }
 .file-editor__image { flex:1; min-width:0; height:100%; object-fit:contain; background:var(--wb-surface-1); }

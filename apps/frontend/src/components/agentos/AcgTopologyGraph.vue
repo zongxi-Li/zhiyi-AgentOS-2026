@@ -41,9 +41,7 @@
 
     <WorkspaceReviewProgress v-if="!historical" :review="blueprint?.workspaceReview" :graph-version="blueprint?.graphVersion" :nodes="blueprint?.nodes" navigable @select-node="onFlowSelect" />
     <div v-if="!hasData" class="empty">
-      <span class="empty__badge" aria-hidden="true"><el-icon><Share /></el-icon></span>
-      <p class="empty__title">暂无拓扑数据</p>
-      <p class="empty__hint">启动一个 ACG 引擎工作流后，这里会呈现任务步骤的执行拓扑。</p>
+      <BrandEmpty :size="88" title="暂无拓扑数据" text="启动一个 ACG 引擎工作流后，这里会呈现任务步骤的执行拓扑。" />
     </div>
     <div v-else class="graph-surface">
       <div class="graph-toolbar" aria-label="拓扑分析视图">
@@ -256,6 +254,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Aim, ArrowDownBold, Close, FullScreen, Minus, Plus, RefreshRight, Share } from '@element-plus/icons-vue'
 import AcgExecutionFlow from './AcgExecutionFlow.vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import WorkspaceReviewProgress from './WorkspaceReviewProgress.vue'
 import { DataSet } from 'vis-data'
 import { Network } from 'vis-network'

@@ -1,9 +1,10 @@
 <template>
   <section class="catalog-panel" aria-label="平台资源目录">
-    <div v-if="loading" class="catalog-panel__state" role="status">正在读取平台资源目录…</div>
+    <div v-if="loading" class="catalog-panel__state" role="status">
+      <BrandLoader :size="56" compact title="正在读取平台资源目录…" />
+    </div>
     <div v-else-if="!items.length" class="catalog-panel__state">
-      <strong>目录正在准备中</strong>
-      <span>平台目录包由本机管理员维护，接入已部署的本地服务可使用“自定义资源”。</span>
+      <BrandEmpty :size="88" title="目录正在准备中" text="平台目录包由本机管理员维护，接入已部署的本地服务可使用“自定义资源”。" />
     </div>
     <div v-else class="catalog-grid">
       <article v-for="item in items" :key="item.catalogId" class="catalog-item">
@@ -26,6 +27,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { CircleCheck, Cpu, Download, Tools } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import type { MarketplaceCatalogItem, MarketplaceInstallation } from '@/services/api/agentos'
 
 const props = defineProps<{

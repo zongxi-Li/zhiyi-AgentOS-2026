@@ -34,7 +34,7 @@
         @locate-graph="emit('locateGraph')"
         @open-artifact="emit('openArtifact', $event)"
       />
-      <div v-else class="secondary-sidebar__empty">没有可用的观察视角。</div>
+      <BrandEmpty v-else class="secondary-sidebar__empty" :size="64" compact text="没有可用的观察视角。" />
     </div>
   </aside>
 </template>
@@ -44,6 +44,7 @@ import { computed, markRaw, ref, toRaw, watch } from 'vue'
 import type { WorkbenchInspectorContext, SecondarySidebarViewContribution } from '@/workbench/types'
 import type { WorkbenchContributionRegistry } from '@/workbench/registry'
 import InspectorHeaderActions from './InspectorHeaderActions.vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { WorkspaceEntry } from '@/services/api/agentos'
 import { handleInspectorTabKeydown } from '@/workbench/runtime/inspectorPresentation'
 

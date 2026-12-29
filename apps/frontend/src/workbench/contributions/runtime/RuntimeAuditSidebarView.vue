@@ -7,7 +7,7 @@
         <div><dt>恢复次数</dt><dd>{{ audit.recoveryCount }}</dd></div>
         <div><dt>审核次数</dt><dd>{{ audit.reviewCount ?? '未观测' }}</dd></div>
       </dl>
-      <p v-if="!audit && !runtimeObservation" class="sidebar-empty">审计和来源记录尚未获取。</p>
+      <BrandEmpty v-if="!audit && !runtimeObservation" class="sidebar-empty" :size="36" compact text="审计和来源记录尚未获取。" />
     </InspectorSection>
 
     <InspectorSection title="问题摘要" :badge="String(relatedProblems.length)">
@@ -17,12 +17,12 @@
           <div class="problem-list__meta"><code>{{ problem.code }}</code><small>{{ problem.source }}</small></div>
         </div>
       </div>
-      <p v-else class="sidebar-empty">{{ runtimeObservation ? '当前快照没有报告问题。' : '审计数据尚未获取，暂时无法判断是否有问题。' }}</p>
+      <BrandEmpty v-else class="sidebar-empty" :size="36" compact :text="runtimeObservation ? '当前快照没有报告问题。' : '审计数据尚未获取，暂时无法判断是否有问题。'" />
     </InspectorSection>
 
     <InspectorSection title="恢复审计" :badge="recoveryOutcome ? '已记录' : '未观测'">
       <InspectorDetails v-if="recoveryOutcome" text-toggle title="恢复结果原始记录"><pre class="structured-value">{{ formatValue(recoveryOutcome) }}</pre></InspectorDetails>
-      <p v-else class="sidebar-empty">当前快照没有记录恢复结果。</p>
+      <BrandEmpty v-else class="sidebar-empty" :size="36" compact text="当前快照没有记录恢复结果。" />
       <div v-if="patchRefs.length" class="reference-block">
         <div class="reference-block__heading"><strong>执行图修订引用</strong><span>{{ patchRefs.length }}</span></div>
         <code v-for="reference in patchRefs" :key="reference" class="reference-item">{{ reference }}</code>
@@ -45,7 +45,7 @@
           <InspectorDetails text-toggle title="事件技术详情"><code>{{ event.eventType }} · {{ event.eventId }}</code></InspectorDetails>
         </article>
       </div></InspectorDetails>
-      <p v-else class="sidebar-empty">{{ runtimeObservation ? '当前快照没有恢复、调度或契约异常记录。' : '恢复与调度数据尚未获取。' }}</p>
+      <BrandEmpty v-else class="sidebar-empty" :size="36" compact :text="runtimeObservation ? '当前快照没有恢复、调度或契约异常记录。' : '恢复与调度数据尚未获取。'" />
     </InspectorSection>
   </div>
 </template>
@@ -54,6 +54,7 @@
 import { computed } from 'vue'
 import { inspectorEventLabel, inspectorEventSummary } from '@/workbench/runtime/inspectorPresentation'
 import InspectorDetails from '@/components/workbench/InspectorDetails.vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import InspectorSection from '@/components/workbench/InspectorSection.vue'
 import type { RuntimeObservation, RuntimeTraceObservation } from '@/workbench/runtime/observation'
 import type { WorkbenchInspectorContext } from '@/workbench/types'
