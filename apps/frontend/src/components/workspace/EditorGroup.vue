@@ -256,8 +256,6 @@ const tabStatusMark = (entry: WorkspaceEntry) => {
 .editor-tab:hover .editor-tab__close, .editor-tab.is-active .editor-tab__close, .editor-tab__close:focus-visible { opacity: 1; }
 .editor-tab__close:hover { color: var(--wb-text); background: var(--wb-hover); }
 .editor-tabs__empty { align-self: center; padding: 0 14px; color: var(--wb-text-muted); font-size: 11px; }
-.editor-tabs__scroll::-webkit-scrollbar { height: 4px; }
-.editor-tabs__scroll::-webkit-scrollbar-thumb { background: var(--wb-border-strong); }
 .editor-navigator-trigger {
   position: sticky;
   left: 0;

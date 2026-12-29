@@ -419,8 +419,6 @@ html[data-color-scheme='one-dark-modern'] .model-menu { --neu-dark: color-mix(in
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.model-menu__list::-webkit-scrollbar { width: 4px; }
-.model-menu__list::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--text-primary) 16%, transparent); }
 .model-menu__model {
   display: flex;
   align-items: center;

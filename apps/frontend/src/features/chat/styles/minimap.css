@@ -24,7 +24,7 @@
   /* 默认淡出：鼠标进入槽位、键盘聚焦或拖拽时浮现，离开后自动褪色。
      槽位宽度不变，因此只有透明度变化，不会引起消息区布局抖动。 */
   opacity: 0;
-  transition: opacity 180ms var(--ease-out, ease-out);
+  transition: opacity 220ms var(--ease-out, ease-out);
 }
 
 .chat-minimap.is-revealed .chat-minimap__rail {
@@ -60,7 +60,12 @@
   background: color-mix(in srgb, var(--text-secondary) 16%, transparent);
   border: 1.5px solid color-mix(in srgb, var(--text-secondary) 58%, transparent);
   box-sizing: content-box;
-  transition: transform 100ms ease, background-color 100ms ease, border-color 100ms ease;
+  /* 节点状态切换（激活/最近）走同一条曲线，避免两段时长不同的过渡叠在一起显得抖。 */
+  transition:
+    transform 160ms var(--ease-out, ease-out),
+    background-color 160ms var(--ease-out, ease-out),
+    border-color 160ms var(--ease-out, ease-out),
+    box-shadow 160ms var(--ease-out, ease-out);
 }
 
 .chat-minimap__node.is-active .chat-minimap__dot {
@@ -122,8 +127,6 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-light) transparent;
   background: var(--wb-surface-shell, var(--bg-app));
   border-left: 1px solid color-mix(in srgb, var(--border-light) 82%, transparent);
   box-shadow: -10px 0 26px rgba(0, 0, 0, 0.24);
@@ -131,14 +134,18 @@
   user-select: text;
 }
 
+/* 预览面板从轨道左侧滑出：位移 + 淡入同时进行，方向感比纯淡入明确。 */
 .chat-minimap-preview-enter-active,
 .chat-minimap-preview-leave-active {
-  transition: opacity 120ms ease;
+  transition:
+    opacity 160ms var(--ease-out, ease-out),
+    transform 200ms var(--ease-out, ease-out);
 }
 
 .chat-minimap-preview-enter-from,
 .chat-minimap-preview-leave-to {
   opacity: 0;
+  transform: translateX(10px);
 }
 
 .chat-minimap-preview-leave-active {

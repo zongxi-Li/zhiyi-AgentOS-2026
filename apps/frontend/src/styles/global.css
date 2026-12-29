@@ -38,8 +38,9 @@
   --sidebar-bg: rgba(31, 31, 31, 0.98);
   --drawer-bg: rgba(31, 31, 31, 0.99);
   --sidebar-border: rgba(60, 60, 60, 0.9);
-  --scrollbar-thumb: rgba(133, 133, 133, 0.34);
-  --scrollbar-thumb-hover: rgba(79, 193, 255, 0.48);
+  /* OpenCode 语义：muted 8% / strong 20%，单色；默认透明，容器 hover 才显形 */
+  --scrollbar-thumb: rgba(255, 255, 255, 0.08);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.2);
   --selection-bg: rgba(0, 122, 204, 0.35);
   --selection-text: #FFFFFF;
 
@@ -288,31 +289,88 @@ html, body, #app {
   overflow: hidden !important;
 }
 
-/* Scrollbar - Minimal Light - 只在内容区域显示 */
-/* 注意：Chromium 121+ 下，元素一旦设置 scrollbar-width/scrollbar-color 标准属性，
+/* Scrollbar — 复刻 OpenCode（packages/ui/src/styles/scrollbar.css）
+   8px 轨道 + 2px 透明边框裁出的 4px 药丸滑块；默认完全透明，容器 hover 才显形，
+   滑块自身 hover / 拖拽时加深。只对指针设备生效，触屏保留系统 overlay 滚动条。
+
+   注意：Chromium 121+ 下，元素一旦设置 scrollbar-width/scrollbar-color 标准属性，
    ::-webkit-scrollbar 自定义样式会被整体禁用并回退原生细滚动条（约 8-9px，更粗）。
-   全局统一走 webkit 自定义细滚动条，勿在组件上加标准 scrollbar-width/scrollbar-color。 */
-::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+   全局统一走 webkit 自定义细滚动条：标准属性只允许用来「隐藏」滚动条
+   （scrollbar-width: none），绝不要用来「改样式」，否则会多出一条原生竖轨。 */
+@property --scrollbar-hover {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
 }
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: var(--radius-full);
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
-}
-::-webkit-scrollbar-corner {
-  background: transparent;
-}
-::-webkit-scrollbar-button {
-  display: none;
-  width: 0;
-  height: 0;
+
+@media (hover: hover) and (pointer: fine) {
+  /* 滚动条占位宽度。用 scrollbar-gutter: stable 预留的容器需从 padding 里减去。 */
+  @supports selector(::-webkit-scrollbar) {
+    :root {
+      --scrollbar-size: 8px;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background-color: transparent;
+  }
+
+  ::-webkit-scrollbar-track:vertical {
+    margin: 4px 0;
+  }
+
+  ::-webkit-scrollbar-track:horizontal {
+    margin: 0 4px;
+  }
+
+  /* 与 OpenCode ScrollView 的最小滑块长度一致，长文档也抓得住。 */
+  ::-webkit-scrollbar-thumb {
+    min-width: 32px;
+    min-height: 32px;
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-color: transparent;
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  /* Chromium 只在宿主元素样式变化时才重新解析 scrollbar 部件，单独写
+     :hover::-webkit-scrollbar-thumb 不会生效。这个非继承属性能触发重解析，
+     又不会连带重算整棵子树。 */
+  :hover {
+    --scrollbar-hover: 1;
+  }
+
+  :hover::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+  }
+
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+    }
+
+    :hover {
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+  }
 }
 
 /* 确保内容区域可以有滚动条 */
@@ -332,6 +390,18 @@ html, body, #app {
 }
 
 .sidebar-nav::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* 自绘 overlay 滚动条宿主：隐藏原生滚动条，拇指由 OverlayScrollbar.vue 绘制。
+   注意这里用 scrollbar-width: none 只是为了「隐藏」，不是改样式 —— 与上面的约定不冲突。 */
+.overlay-scrollbar-host {
+  scrollbar-width: none;
+}
+
+.overlay-scrollbar-host::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
@@ -434,15 +504,8 @@ html[data-color-scheme='one-dark-modern'] ::selection {
   background: var(--selection-bg);
 }
 
-html[data-color-scheme='codex-dark'] ::-webkit-scrollbar-thumb,
-html[data-color-scheme='one-dark-modern'] ::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-}
-
-html[data-color-scheme='codex-dark'] ::-webkit-scrollbar-thumb:hover,
-html[data-color-scheme='one-dark-modern'] ::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
-}
+/* 滚动条配色统一走 --scrollbar-thumb / --scrollbar-thumb-hover 主题变量，
+   不要在这里按 color-scheme 硬写 background：那样会盖掉「默认透明、hover 才显形」的行为。 */
 
 html[data-color-scheme='codex-dark'] .el-button,
 html[data-color-scheme='one-dark-modern'] .el-button,

@@ -552,18 +552,8 @@
   scroll-padding-bottom: var(--composer-clearance, 220px);
 }
 
-.messages::-webkit-scrollbar {
-  width: 4px;
-}
-
-.messages::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.messages::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: 999px;
-}
+/* 滚动条外观统一交给 global.css 的 OpenCode 方案（4px 药丸、hover 才显形），
+   这里不再覆盖，避免聊天区出现常显竖轨。 */
 
 .empty-state {
   margin: 64px auto;
@@ -668,7 +658,7 @@
   color: var(--text-secondary);
 }
 .workflow-history-loading.is-error { flex-direction: column; }
-.workflow-history-loading strong { color: var(--text-primary); font-size: 14px; }
+.workflow-history-loading :deep(.brand-empty__title) { color: var(--text-primary); font-size: 14px; }
 .workflow-history-loading button,
 .workflow-history-partial button {
   min-height: 30px;
