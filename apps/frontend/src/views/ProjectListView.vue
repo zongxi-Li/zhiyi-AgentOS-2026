@@ -645,15 +645,14 @@ onBeforeUnmount(() => {
 <style scoped>
 /* 新拟物（浅档 3px/blur6 · 内凹 2px/blur5）：页面与元素同色，阴影由表面色 color-mix 派生。
    浅色方案=白色体系（表面即主题的纯白 --bg-card，暗角灰、亮角纯白）；
-   暗色方案（codex-dark / one-dark-modern）在下方覆盖为深一档的 #1F1F20。 */
-.project-list { --neu-surface: var(--bg-card); --neu-dark: color-mix(in srgb, #000 16%, var(--bg-card)); --neu-light: #ffffff; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 34px clamp(24px, 5vw, 76px) 56px; color: var(--text-primary); background: var(--neu-surface); }
-html[data-color-scheme='codex-dark'] .project-list,
-html[data-color-scheme='one-dark-modern'] .project-list { --neu-surface: #1F1F20; --neu-dark: color-mix(in srgb, #000 26%, var(--neu-surface)); --neu-light: color-mix(in srgb, #fff 15%, var(--neu-surface)); }
+   暗色方案按 data-color-tone 统一派生深一档的表面与高光，不再绑定具体主题 ID。 */
+.project-list { --neu-surface: var(--bg-card); --neu-dark: color-mix(in srgb, #000 16%, var(--bg-card)); --neu-light: var(--bg-card); display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 34px clamp(24px, 5vw, 76px) 56px; color: var(--text-primary); background: var(--neu-surface); }
+html[data-color-tone='dark'] .project-list { --neu-surface: color-mix(in srgb, #000 10%, var(--bg-card)); --neu-dark: color-mix(in srgb, #000 26%, var(--neu-surface)); --neu-light: color-mix(in srgb, var(--text-primary) 15%, var(--neu-surface)); }
 .project-list__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; max-width: 1040px; width: 100%; margin: 0 auto; padding-bottom: 28px; }
 .project-list h1 { margin: 8px 0 5px; font-size: 25px; line-height: 1.2; }
 .project-list__header p { margin: 0; color: var(--text-secondary); font-size: 12px; }
-/* 主操作按钮：主题深蓝→亮蓝渐变，贴合暗色底（原花环奶油配色只适合浅色主题） */
-.project-list__create, .project-list__state button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid color-mix(in srgb, var(--accent-color) 34%, transparent); border-radius: 7px; padding: 10px 15px; color: #F2F8FF; background: linear-gradient(135deg, color-mix(in srgb, var(--accent-color) 52%, var(--primary-color)) 0%, var(--primary-color) 100%); box-shadow: 3px 3px 6px var(--neu-dark), -3px -3px 6px var(--neu-light), 0 2px 12px color-mix(in srgb, var(--primary-color) 32%, transparent); cursor: pointer; font-size: 12px; font-weight: 600; }
+/* 主操作按钮：随当前主题的强调色/主色渐变，文字用 --on-primary 保证浅强调色主题下的对比度 */
+.project-list__create, .project-list__state button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid color-mix(in srgb, var(--accent-color) 34%, transparent); border-radius: 7px; padding: 10px 15px; color: var(--on-primary); background: linear-gradient(135deg, color-mix(in srgb, var(--accent-color) 52%, var(--primary-color)) 0%, var(--primary-color) 100%); box-shadow: 3px 3px 6px var(--neu-dark), -3px -3px 6px var(--neu-light), 0 2px 12px color-mix(in srgb, var(--primary-color) 32%, transparent); cursor: pointer; font-size: 12px; font-weight: 600; }
 .project-list__create:hover, .project-list__state button:hover, .project-list__create:focus-visible, .project-list__state button:focus-visible { border-color: color-mix(in srgb, var(--accent-color) 62%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--accent-color) 70%, var(--primary-color)) 0%, color-mix(in srgb, var(--accent-color) 24%, var(--primary-color)) 100%); box-shadow: 4px 4px 8px var(--neu-dark), -4px -4px 8px var(--neu-light), 0 3px 16px color-mix(in srgb, var(--accent-color) 30%, transparent); }
 .project-list__toolbar, .project-list__rows, .project-list__state { max-width: 1040px; width: 100%; margin: 0 auto; }
 .project-list__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 0; }
@@ -720,7 +719,7 @@ html[data-color-scheme='one-dark-modern'] .project-list { --neu-surface: #1F1F20
 </style>
 
 <style>
-.project-action-menu { position: fixed; z-index: 3000; box-sizing: border-box; width: 190px; padding: 5px; border: 1px solid var(--border-light); border-radius: var(--radius-card); background: var(--neu-surface); box-shadow: var(--shadow-lg); color: var(--text-primary); animation: project-action-menu-in 180ms var(--ease-out) both; }
+.project-action-menu { position: fixed; z-index: 3000; box-sizing: border-box; width: 190px; padding: 5px; border: 1px solid var(--border-light); border-radius: var(--radius-card); background: var(--bg-card); box-shadow: var(--shadow-lg); color: var(--text-primary); animation: project-action-menu-in 180ms var(--ease-out) both; }
 .project-action-menu button { width: 100%; min-height: 32px; display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 6px; padding: 0 9px; border: 0; border-radius: var(--radius-control); background: transparent; color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .project-action-menu button:hover:not(:disabled), .project-action-menu button:focus-visible { background: var(--primary-fade); color: var(--primary-color); outline: none; }
 .project-action-menu button.is-danger { color: var(--danger); }

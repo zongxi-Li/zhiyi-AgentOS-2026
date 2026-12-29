@@ -405,10 +405,9 @@ function handleComposerOpen(): void {
 .composer-model-effort { flex: 0 0 auto; color: color-mix(in srgb, var(--effort-color) 66%, var(--text-secondary)); font-size: 11px; transition: color 200ms ease; }
 .composer-model-trigger:hover .composer-model-effort { color: color-mix(in srgb, var(--effort-color) 72%, var(--text-primary)); }
 .composer-model-trigger .el-icon { flex: 0 0 auto; font-size: 10px; color: var(--text-muted); }
-/* 新拟物令牌：表面=弹层实际底色（同色铁律），浅色方案白体系（暗角灰/亮角白），暗色方案覆盖派生比例 */
-.model-menu { --neu-surface: var(--bg-card); --neu-dark: color-mix(in srgb, #000 16%, var(--neu-surface)); --neu-light: #ffffff; display: grid; gap: 2px; }
-html[data-color-scheme='codex-dark'] .model-menu,
-html[data-color-scheme='one-dark-modern'] .model-menu { --neu-dark: color-mix(in srgb, #000 26%, var(--neu-surface)); --neu-light: color-mix(in srgb, #fff 15%, var(--neu-surface)); }
+/* 新拟物令牌：表面=弹层实际底色（同色铁律），浅色方案白体系（暗角灰/亮角白），暗色方案按 data-color-tone 覆盖派生比例 */
+.model-menu { --neu-surface: var(--bg-card); --neu-dark: color-mix(in srgb, #000 16%, var(--neu-surface)); --neu-light: var(--bg-card); display: grid; gap: 2px; }
+html[data-color-tone='dark'] .model-menu { --neu-dark: color-mix(in srgb, #000 26%, var(--neu-surface)); --neu-light: color-mix(in srgb, var(--text-primary) 15%, var(--neu-surface)); }
 .model-menu__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 2px; }
 .model-menu__label { color: var(--text-muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; line-height: 16px; }
 .model-menu__list {

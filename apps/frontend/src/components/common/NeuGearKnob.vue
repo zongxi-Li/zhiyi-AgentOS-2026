@@ -65,7 +65,7 @@ const index = computed(() => {
 const progress = computed(() => (props.options.length > 1 ? index.value / (props.options.length - 1) : 0))
 const sweep = computed(() => 270 * progress.value)
 const activeLabel = computed(() => props.options[index.value]?.label || '')
-const activeColor = computed(() => props.options[index.value]?.color || 'var(--accent-color, #4FC1FF)')
+const activeColor = computed(() => props.options[index.value]?.color || 'var(--accent-color)')
 
 // 270° 量程（底部留 90° 缺口），指针按档位吸附（物理旋钮手感）
 function angle(i: number): number {
@@ -116,11 +116,11 @@ function onKeydown(event: KeyboardEvent): void {
 
 <style scoped>
 /* 拟物挡位旋钮。表面取所在容器的 --neu-surface（继承），未定义时回退主题 --bg-card；
-   浅色方案白体系（暗角灰/亮角白），暗色方案覆盖派生比例。 */
+   浅色方案白体系（暗角灰/亮角白），暗色方案按 data-color-tone 覆盖派生比例。 */
 .neu-gear-knob {
-  --neu-fallback: var(--bg-card, #252526);
+  --neu-fallback: var(--bg-card);
   --neu-dark: color-mix(in srgb, #000 16%, var(--neu-surface, var(--neu-fallback)));
-  --neu-light: #ffffff;
+  --neu-light: var(--bg-card);
   --neu-dark-strong: color-mix(in srgb, #000 34%, var(--neu-surface, var(--neu-fallback)));
   position: relative;
   width: var(--knob-size);
@@ -129,10 +129,9 @@ function onKeydown(event: KeyboardEvent): void {
   cursor: grab;
   touch-action: none;
 }
-html[data-color-scheme='codex-dark'] .neu-gear-knob,
-html[data-color-scheme='one-dark-modern'] .neu-gear-knob {
+html[data-color-tone='dark'] .neu-gear-knob {
   --neu-dark: color-mix(in srgb, #000 26%, var(--neu-surface, var(--neu-fallback)));
-  --neu-light: color-mix(in srgb, #fff 15%, var(--neu-surface, var(--neu-fallback)));
+  --neu-light: color-mix(in srgb, var(--text-primary) 15%, var(--neu-surface, var(--neu-fallback)));
 }
 .neu-gear-knob:active { cursor: grabbing; }
 .neu-gear-knob:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 4px; }
