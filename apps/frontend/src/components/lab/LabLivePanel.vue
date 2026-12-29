@@ -50,7 +50,8 @@
         <p class="lab-hint">单核 · 按 Guest 时钟差计算，含采样开销。组内包含嵌套域。</p>
       </div>
 
-      <div class="lab-section" aria-label="域结构示意">
+      <LabTelemetry v-if="Array.isArray(source.telemetry_v1)" :sample="sample" :stale="!!error" />
+      <div v-else class="lab-section" aria-label="域结构示意">
         <div class="lab-section__head">
           <span class="lab-section__title">域结构示意</span>
           <span class="lab-section__meta">示意</span>
@@ -104,6 +105,7 @@ import LabAreaChart from '@/components/lab/LabAreaChart.vue'
 import LabRuler from '@/components/lab/LabRuler.vue'
 import LabSparkline from '@/components/lab/LabSparkline.vue'
 import LabTopology from '@/components/lab/LabTopology.vue'
+import LabTelemetry from './LabTelemetry.vue'
 
 type SampleRecord = Record<string, number | string>
 type Tone = 'accent' | 'teal' | 'violet' | 'amber'
@@ -284,6 +286,7 @@ const onHeartbeat = (event: Event) => emit('update:heartbeat', Number((event.tar
   --lab-faint: color-mix(in srgb, var(--text-muted) 70%, transparent);
   container-type: inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
   font-size: 12px;

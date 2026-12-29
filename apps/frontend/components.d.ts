@@ -126,6 +126,7 @@ declare module 'vue' {
     LabLivePanel: typeof import('./src/components/lab/LabLivePanel.vue')['default']
     LabRuler: typeof import('./src/components/lab/LabRuler.vue')['default']
     LabSparkline: typeof import('./src/components/lab/LabSparkline.vue')['default']
+    LabTelemetry: typeof import('./src/components/lab/LabTelemetry.vue')['default']
     LabTopology: typeof import('./src/components/lab/LabTopology.vue')['default']
     LifecycleProgress: typeof import('./src/components/workspace/LifecycleProgress.vue')['default']
     LocalFileExplorer: typeof import('./src/components/LocalFileExplorer.vue')['default']
