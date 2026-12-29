@@ -142,6 +142,11 @@
                       </span>
                       <span class="chat-project-copy">
                         <span class="chat-project-title">{{ conversation.title || '未命名对话' }}</span>
+                        <span
+                          class="chat-project-location"
+                          :class="conversationWorkspaceTarget(conversation) === 'rcore' ? 'is-rcore' : 'is-local'"
+                          :title="conversationWorkspaceTarget(conversation) === 'rcore' ? 'rCore Guest 工作区' : '本机工作区'"
+                        >{{ conversationWorkspaceTarget(conversation) }}</span>
                         <span class="chat-project-time">{{ formatConversationTime(conversation.updatedAt || conversation.createdAt) }}</span>
                       </span>
                     </button>
@@ -614,6 +619,9 @@ const openConversation = async (conversation: Conversation) => {
   const contextId = conversation.contextId || conversation.id
   await router.push({ path: '/chat', query: { contextId, workspace: 'chat' } })
 }
+
+const conversationWorkspaceTarget = (conversation: Conversation): 'local' | 'rcore' =>
+  conversation.workspaceTarget === 'rcore' ? 'rcore' : 'local'
 
 const formatConversationTime = (value?: string) => {
   if (!value) return ''
@@ -1151,11 +1159,7 @@ onUnmounted(() => {
   outline: none;
 }
 
-/* 收起态：手柄仍贴在图标栏右缘，悬停时给一条细线提示可以向右拖出 */
-.chat-panel-resizer.is-collapsed::after {
-  background: color-mix(in srgb, var(--text-muted) 22%, transparent);
-}
-
+/* 图标栏右缘不常驻分割线；悬停/拖拽手柄时才显示提示细线 */
 .chat-panel-resizer::after {
   content: '';
   position: absolute;
@@ -1494,6 +1498,31 @@ onUnmounted(() => {
   flex: 0 1 auto;
   color: inherit;
   line-height: 1.35;
+}
+
+.chat-project-location {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--border-light) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-panel) 55%, transparent);
+  color: var(--text-muted);
+  font-family: var(--font-mono, Consolas, monospace);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+
+.chat-project-location.is-rcore {
+  border-color: color-mix(in srgb, var(--primary-color) 32%, transparent);
+  background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+  color: var(--primary-color);
+}
+
+.chat-project-location.is-local {
+  color: var(--text-muted);
 }
 
 .chat-project-time {

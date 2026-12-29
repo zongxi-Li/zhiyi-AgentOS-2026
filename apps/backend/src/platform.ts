@@ -14,7 +14,10 @@ export function actor(request: FastifyRequest): string {
 }
 const conversationSelect = `SELECT c.*, CASE WHEN p.content IS NOT NULL THEN
   CASE WHEN length(p.content)>50 THEN left(p.content,50)||'...' ELSE p.content END
-  WHEN EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id) THEN '暂无预览' ELSE '暂无消息' END AS preview
+  WHEN EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id) THEN '暂无预览' ELSE '暂无消息' END AS preview,
+  COALESCE((SELECT m.metadata->>'workspaceTarget' FROM messages m
+    WHERE m.conversation_id=c.id AND m.metadata ? 'workspaceTarget'
+    ORDER BY m.created_at DESC, m.id DESC LIMIT 1), 'local') AS workspace_target
   FROM conversations c LEFT JOIN LATERAL (SELECT content FROM messages WHERE conversation_id=c.id AND role='USER'
     ORDER BY created_at,id LIMIT 1) p ON true`;
 function roleWire(row: Record<string, unknown>) {

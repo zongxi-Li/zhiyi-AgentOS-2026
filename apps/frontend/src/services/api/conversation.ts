@@ -8,6 +8,7 @@ export interface Conversation {
   title?: string
   preview?: string
   workspaceMode?: 'agent' | 'chat'
+  workspaceTarget?: 'local' | 'rcore'
   createdAt: string
   updatedAt: string
 }

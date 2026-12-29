@@ -66,6 +66,7 @@ export interface ConversationRow extends QueryResultRow {
   id: string; user_id: string; role_id: string | null; context_id: string;
   title: string | null; workspace_mode: 'agent' | 'chat'; created_at: string; updated_at: string;
   preview?: string;
+  workspace_target?: 'local' | 'rcore' | null;
 }
 export interface MessageRow extends QueryResultRow {
   id: string; conversation_id: string; role: string; content: string; message_type: string;
@@ -75,7 +76,8 @@ export function conversationWire(row: ConversationRow) {
   const preview = row.preview === undefined ? null : row.preview;
   return { id: row.id, userId: row.user_id, roleId: row.role_id, contextId: row.context_id,
     title: row.title || (preview && preview.length > 30 ? preview.slice(0, 30) + '...' : preview),
-    workspaceMode: row.workspace_mode, preview, createdAt: row.created_at, updatedAt: row.updated_at };
+    workspaceMode: row.workspace_mode, workspaceTarget: row.workspace_target === 'rcore' ? 'rcore' : 'local',
+    preview, createdAt: row.created_at, updatedAt: row.updated_at };
 }
 const metadataKeys = new Set(['confidence', 'tokens_used', 'totalTokens', 'effectiveModel', 'model_info',
   'requestedThinkingMode', 'effectiveThinkingMode', 'effectiveReasoningEffort', 'reasoningPhaseMs',
