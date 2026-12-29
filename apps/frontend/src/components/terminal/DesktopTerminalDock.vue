@@ -128,22 +128,19 @@
     </div>
 
     <div v-if="!paneIds.length && !error" class="desktop-terminal__empty">
-      <span class="desktop-terminal__empty-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="4" width="18" height="16" rx="2.5" />
-          <path d="m7 9 3 3-3 3" />
-          <path d="M13 16h4" />
-        </svg>
-      </span>
-      <strong>{{ busy ? '正在连接本地终端…' : '在工作区中开始一个终端会话' }}</strong>
-      <p v-if="!busy">为不同 Shell 保留独立标签，随时切回。</p>
-      <button v-if="!busy && profiles.length" @click="createSession()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-        新建终端
-      </button>
-      <span v-if="!busy" class="desktop-terminal__empty-hint"><kbd>Ctrl</kbd><kbd>`</kbd> 收起或唤回</span>
+      <BrandLoader v-if="busy" :size="36" compact title="正在连接本地终端…" />
+      <template v-else>
+        <BrandEmpty class="desktop-terminal__empty-logo" :size="36" compact />
+        <strong>在工作区中开始一个终端会话</strong>
+        <p>为不同 Shell 保留独立标签，随时切回。</p>
+        <button v-if="profiles.length" type="button" @click="createSession()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          新建终端
+        </button>
+        <span class="desktop-terminal__empty-hint"><kbd>Ctrl</kbd><kbd>`</kbd> 收起或唤回</span>
+      </template>
     </div>
 
     <footer class="desktop-terminal__status">
@@ -167,6 +164,8 @@
 <script setup lang="ts">
 import { localFetch } from '@/platform/api'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import '@xterm/xterm/css/xterm.css'
 import { getElectronBridge } from '@/platform/electron/bridge'
 import { apiUrl } from '@/platform'
@@ -371,6 +370,7 @@ onBeforeUnmount(() => {
 .desktop-terminal__error { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 12px; background:color-mix(in srgb,var(--sem-failed,#e06c75) 11%,var(--term-bg)); border-bottom:1px solid color-mix(in srgb,var(--sem-failed,#e06c75) 22%,transparent); color:#e8b5ae; font-size:10.5px; }
 .desktop-terminal__error button { padding:2px 0; color:#f0c4be; text-decoration:underline; text-underline-offset:2px; white-space:nowrap; }
 .desktop-terminal__empty { position:absolute; inset:38px 10px 22px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; color:#777781; font-size:11.5px; text-align:center; pointer-events:none; }
+.desktop-terminal__empty-logo { padding: 0; }
 .desktop-terminal__empty-icon { display:grid; place-items:center; width:36px; height:36px; margin-bottom:1px; border-radius:10px; color:#b0b0bb; background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.08); box-shadow:0 10px 24px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.06); }
 .desktop-terminal__empty-icon svg { width:18px; height:18px; }
 .desktop-terminal__empty strong { font-size:12px; font-weight:500; color:#c9c9d2; letter-spacing:.01em; }

@@ -57,8 +57,8 @@
     </div>
 
     <div v-if="placeholder" class="local-terminal__empty">
-      <strong>{{ placeholder.title }}</strong>
-      <p v-if="placeholder.hint">{{ placeholder.hint }}</p>
+      <BrandLoader v-if="placeholder.loading" :size="40" compact :title="placeholder.title" />
+      <BrandEmpty v-else :size="48" compact :title="placeholder.title" :text="placeholder.hint || ''" />
       <button v-if="placeholder.action" type="button" @click="terminalVisible = false">{{ placeholder.action }}</button>
     </div>
 
@@ -80,6 +80,8 @@
 <script setup lang="ts">
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import '@xterm/xterm/css/xterm.css'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import { apiUrl, localFetch } from '@/platform/api'
 import { getElectronBridge } from '@/platform/electron/bridge'
 import { terminalActiveId, terminalVisible } from '@/composables/useDesktopTerminal'
@@ -117,10 +119,10 @@ const statusLabel = computed(() => {
   return activeSession.value.state === 'exited' ? `已退出 · ${activeSession.value.exitCode ?? '—'}` : '本机终端'
 })
 
-const placeholder = computed<{ title: string; hint?: string; action?: string } | null>(() => {
+const placeholder = computed<{ title: string; hint?: string; action?: string; loading?: boolean } | null>(() => {
   if (!bridgeAvailable.value) return { title: '终端仅在桌面应用中可用', hint: '请通过桌面图标重新打开知弈' }
   if (terminalVisible.value) return { title: '终端正在底部面板显示', hint: '两处同时渲染会让输出错位', action: '在这里显示' }
-  if (busy.value && !activeSession.value) return { title: '正在连接本地终端…' }
+  if (busy.value && !activeSession.value) return { title: '正在连接本地终端…', loading: true }
   if (!activeSession.value && !error.value) return { title: '在工作区中开始一个终端会话', hint: '点击右上角「＋」新建终端' }
   return null
 })
@@ -233,9 +235,7 @@ onBeforeUnmount(() => {
 .local-terminal__pane :deep(.xterm) { height: 100%; background-color: var(--lt-bg); }
 .local-terminal__pane :deep(.xterm-viewport),
 .local-terminal__pane :deep(.xterm-screen) { background-color: var(--lt-bg) !important; }
-.local-terminal__empty { position: absolute; inset: 34px 10px 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #777781; font-size: 11.5px; text-align: center; pointer-events: none; }
-.local-terminal__empty strong { font-size: 12px; font-weight: 500; color: #c9c9d2; letter-spacing: .01em; }
-.local-terminal__empty p { margin: 0; font-size: 10.5px; color: #6d6d77; }
+.local-terminal__empty { position: absolute; inset: 34px 10px 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #777781; font-size: 11.5px; text-align: center; pointer-events: none; }
 .local-terminal__empty button { height: 26px; margin-top: 2px; padding: 0 10px; pointer-events: auto; color: #dedee4; border: 1px solid rgba(255, 255, 255, .12); border-radius: 5px; background: rgba(255, 255, 255, .05); cursor: pointer; font-size: 10.5px; transition: background-color 140ms ease, border-color 140ms ease; }
 .local-terminal__empty button:hover { background: rgba(255, 255, 255, .09); border-color: rgba(255, 255, 255, .2); }
 .local-terminal__footer { display: flex; align-items: center; gap: 8px; flex: 0 0 22px; padding: 0 12px; background: rgba(0, 0, 0, .16); border-top: 1px solid var(--lt-line-soft); }

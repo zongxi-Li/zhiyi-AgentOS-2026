@@ -36,7 +36,11 @@
 
         <!-- 任务配置 -->
         <div v-else-if="mode === 'tasks'" class="term-dialog__body">
-          <div v-if="!drafts.length" class="term-dialog__empty">还没有任务。新增一个，例如「启动前端」→ <code>npm run dev</code>。</div>
+          <div v-if="!drafts.length" class="term-dialog__empty">
+            <BrandEmpty :size="44" compact title="还没有任务">
+              新增一个，例如「启动前端」→ <code>npm run dev</code>。
+            </BrandEmpty>
+          </div>
           <div v-for="(task, index) in drafts" :key="task.id" class="term-dialog__task">
             <input v-model="task.label" type="text" placeholder="名称" aria-label="任务名称" />
             <input v-model="task.command" type="text" placeholder="命令，例如 npm run dev" aria-label="任务命令" />
@@ -58,7 +62,9 @@
 
         <!-- 运行任务 -->
         <div v-else class="term-dialog__body">
-          <div v-if="!tasks.length" class="term-dialog__empty">还没有任务，先去「配置任务」添加一条。</div>
+          <div v-if="!tasks.length" class="term-dialog__empty">
+            <BrandEmpty :size="44" compact text="还没有任务，先去「配置任务」添加一条。" />
+          </div>
           <button v-for="task in tasks" :key="task.id" type="button" class="term-dialog__run" @click="emit('run-task', task)">
             <span>{{ task.label }}</span>
             <code>{{ task.command }}</code>
@@ -78,6 +84,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { TerminalProfile } from '@/platform/electron/bridge'
 import {
   createTaskId, saveTerminalSettings, saveTerminalTasks,
