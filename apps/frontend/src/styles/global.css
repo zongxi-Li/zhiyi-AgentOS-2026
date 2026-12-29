@@ -107,6 +107,8 @@
   --font-serif: 'Noto Serif SC', 'Source Han Serif SC', 'STSong', 'SimSun', 'Songti SC', serif;
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
   --font-size-base: 14px;
+  /* 对话消息正文字号，由「外观 → 对话字体大小」写入（appSettings.chatFontSize）。 */
+  --chat-font-size: 16px;
 
   /* Spacing & Layout — unified spacing system */
   --header-height: 0px;

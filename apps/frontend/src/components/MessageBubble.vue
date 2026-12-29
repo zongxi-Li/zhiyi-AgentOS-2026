@@ -721,7 +721,7 @@ const formatTime = (date: Date) => {
 .chat-step-fold {
   margin: 16px 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.84);
 
   summary {
     display: flex;
@@ -734,7 +734,7 @@ const formatTime = (date: Date) => {
 
     &::before {
       content: '›';
-      font-size: 17px;
+      font-size: calc(var(--chat-font-size, 16px) * 1.1);
       transition: transform 140ms;
     }
 
@@ -749,13 +749,13 @@ const formatTime = (date: Date) => {
     border-radius: 999px;
     background: var(--primary-fade);
     color: var(--primary-color);
-    font-size: 11px;
+    font-size: calc(var(--chat-font-size, 16px) * 0.72);
     font-weight: 600;
   }
 
   .chat-step-fold__duration {
     color: var(--text-disabled);
-    font-size: 11px;
+    font-size: calc(var(--chat-font-size, 16px) * 0.72);
   }
 
   .chat-step-fold__body {
@@ -781,7 +781,7 @@ const formatTime = (date: Date) => {
     overflow: auto;
     white-space: pre-wrap;
     line-height: 1.6;
-    font-size: 12px;
+    font-size: calc(var(--chat-font-size, 16px) * 0.78);
     color: var(--text-secondary);
   }
 
@@ -789,12 +789,12 @@ const formatTime = (date: Date) => {
     display: block;
     margin-top: 4px;
     color: var(--text-secondary);
-    font-size: 11px;
+    font-size: calc(var(--chat-font-size, 16px) * 0.72);
   }
 }
 .stream-error {
   color: var(--danger, #b54735);
-  font-size: 13px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.84);
   margin: 12px 0;
 }
 .message-bubble {
@@ -833,7 +833,7 @@ const formatTime = (date: Date) => {
   border-radius: 0;
   word-wrap: break-word;
   line-height: 1.75;
-  font-size: 15.5px;
+  font-size: var(--chat-font-size, 16px);
   position: relative;
   transition: var(--transition);
 }
@@ -863,7 +863,7 @@ const formatTime = (date: Date) => {
 .message-bubble.system .message-content {
   background-color: var(--bg-input);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.78);
   padding: 4px 12px;
   border-radius: 8px;
   border: none;
@@ -882,7 +882,7 @@ const formatTime = (date: Date) => {
   min-height: 24px;
   margin-top: 10px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.78);
   line-height: 1.4;
 }
 
@@ -924,7 +924,7 @@ const formatTime = (date: Date) => {
 .continuation-status__label {
   color: var(--text-secondary);
 }
-.continuation-status__detail { flex-basis: 100%; padding-left: 22px; color: var(--text-disabled); font-size: 11px; }
+.continuation-status__detail { flex-basis: 100%; padding-left: 22px; color: var(--text-disabled); font-size: calc(var(--chat-font-size, 16px) * 0.72); }
 
 .continuation-status-enter-active,
 .continuation-status-leave-active {
@@ -945,7 +945,7 @@ const formatTime = (date: Date) => {
 .message-bubble.error .message-content {
   background-color: rgba(178, 74, 74, 0.08);
   color: var(--danger);
-  font-size: 13px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.84);
   padding: 8px 16px;
   border-radius: 8px;
   border: 1px solid rgba(178, 74, 74, 0.18);
@@ -1134,7 +1134,7 @@ const formatTime = (date: Date) => {
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.84);
   font-weight: 400;
   line-height: 1.4;
 }
@@ -1167,7 +1167,7 @@ const formatTime = (date: Date) => {
 .thinking-status__hint {
   padding-left: 7px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.72);
   font-weight: 400;
   white-space: nowrap;
   opacity: 0.78;
@@ -1296,7 +1296,7 @@ const formatTime = (date: Date) => {
   gap: 10px;
   margin-bottom: 7px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.78);
   font-weight: 600;
 }
 
@@ -1340,7 +1340,7 @@ const formatTime = (date: Date) => {
   overflow: hidden;
   text-overflow: clip;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.78);
   line-height: 1.5;
 }
 
@@ -1364,7 +1364,7 @@ const formatTime = (date: Date) => {
 }
 
 .thinking-section__toggle-title {
-  font-size: 12px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.78);
   font-weight: 600;
 }
 
@@ -1411,7 +1411,7 @@ const formatTime = (date: Date) => {
   border: 1px dashed color-mix(in srgb, var(--border-light) 80%, transparent);
   border-radius: 9px;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.74);
   line-height: 1.6;
 }
 
@@ -1431,7 +1431,7 @@ const formatTime = (date: Date) => {
   align-items: center;
   margin-bottom: 9px;
   gap: 12px;
-  font-size: 13px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.84);
   
   &.vertical {
     flex-direction: column;
@@ -1459,7 +1459,7 @@ const formatTime = (date: Date) => {
 }
 
 .value-text {
-  font-size: 12px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.78);
   color: var(--text-regular);
 }
 
@@ -1472,7 +1472,7 @@ const formatTime = (date: Date) => {
   overflow-wrap: break-word;
   tab-size: 2;
   font-family: inherit;
-  font-size: 13px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.84);
   line-height: 1.65;
   color: var(--text-secondary);
   background: transparent;
@@ -1490,7 +1490,7 @@ const formatTime = (date: Date) => {
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(var(--chat-font-size, 16px) * 0.84);
   cursor: pointer;
 }
 .thinking-work__toggle:hover { color: var(--text-primary); }

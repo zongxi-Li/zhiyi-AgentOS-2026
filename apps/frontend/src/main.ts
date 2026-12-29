@@ -14,12 +14,14 @@ import { currentAccount, isAuthenticated } from '@/features/auth/authService'
 import i18n from './i18n'
 import { initTheme } from './composables/useTheme'
 import { initBrand } from './features/brand/useBrand'
+import { initChatFontSize } from '@/features/chat/chatFontSize'
 import './styles/global.css'
 import './styles/responsive.css'
 import './styles/animations.css'
 
 initTheme()
 initBrand()
+initChatFontSize()
 
 const app = createApp(App)
 const pinia = createPinia()

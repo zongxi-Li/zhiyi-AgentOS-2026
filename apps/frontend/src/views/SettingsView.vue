@@ -201,6 +201,25 @@
 
         <div class="section-label">界面</div>
         <div class="setting-card">
+          <div class="setting-row setting-row-control">
+            <div>
+              <strong>对话字体大小</strong>
+              <p>调整聊天区消息与回复文字的字号，拖动即可在对话中预览。</p>
+            </div>
+            <div class="chat-font-control">
+              <span class="chat-font-sample" aria-hidden="true">A</span>
+              <el-slider
+                v-model="chatFontSizeModel"
+                :min="CHAT_FONT_SIZE_MIN"
+                :max="CHAT_FONT_SIZE_MAX"
+                :step="CHAT_FONT_SIZE_STEP"
+                :show-tooltip="false"
+                aria-label="对话字体大小"
+              />
+              <span class="chat-font-sample chat-font-sample--lg" aria-hidden="true">A</span>
+              <span class="chat-font-value">{{ settings.chatFontSize }}px</span>
+            </div>
+          </div>
           <div class="setting-row">
             <div>
               <strong>紧凑侧边栏</strong>
@@ -719,6 +738,14 @@ import { useBrand } from '@/features/brand/useBrand'
 import { DEFAULT_BRAND_ID, type BrandId } from '@/features/brand/brandPacks'
 import { APP_SETTINGS_SAVED_EVENT, applyCompanionEnabled } from '@/features/companion/enabled'
 import {
+  CHAT_FONT_SIZE_DEFAULT,
+  CHAT_FONT_SIZE_MAX,
+  CHAT_FONT_SIZE_MIN,
+  CHAT_FONT_SIZE_STEP,
+  applyChatFontSize,
+  normalizeChatFontSize
+} from '@/features/chat/chatFontSize'
+import {
   applyProviderPreset,
   getDefaultModelSettings,
   loadModelSettings,
@@ -746,6 +773,7 @@ interface AppSettings {
   fullAccess: boolean
   workspaceFolder: string
   compactSidebar: boolean
+  chatFontSize: number
   showStatusBar: boolean
   companionEnabled: boolean
   storageLocation: 'local' | 'cloud'
@@ -841,6 +869,7 @@ const defaultSettings = (): AppSettings => ({
   fullAccess: false,
   workspaceFolder: '',
   compactSidebar: false,
+  chatFontSize: CHAT_FONT_SIZE_DEFAULT,
   showStatusBar: true,
   companionEnabled: true,
   storageLocation: 'local',
@@ -854,6 +883,13 @@ const defaultSettings = (): AppSettings => ({
 })
 
 const settings = ref<AppSettings>(defaultSettings())
+const chatFontSizeModel = computed({
+  get: () => settings.value.chatFontSize,
+  set: (value: number) => {
+    settings.value.chatFontSize = normalizeChatFontSize(value)
+    applyChatFontSize(settings.value.chatFontSize)
+  }
+})
 const modelSettings = ref(getDefaultModelSettings())
 const tabIds: TabId[] = ['general', 'appearance', 'privacy', 'chat', 'model', 'voice', 'profile']
 const isTabId = (value: unknown): value is TabId => typeof value === 'string' && tabIds.includes(value as TabId)
@@ -968,6 +1004,7 @@ function loadSettings(): void {
     const { theme: _legacyTheme, fontSize: _legacyFontSize, ...savedSettings } = parsed
     migrateLegacyFontSize(parsed.fontSize)
     const merged = { ...defaultSettings(), ...savedSettings } as AppSettings
+    merged.chatFontSize = normalizeChatFontSize(merged.chatFontSize)
     if (!isColorMode(parsed.colorMode)) {
       merged.colorMode = isDarkColorScheme(merged.colorScheme) ? 'dark' : 'light'
     }
@@ -975,6 +1012,7 @@ function loadSettings(): void {
     locale.value = settings.value.language
     applyTheme()
     applyBrand()
+    applyChatFontSize(settings.value.chatFontSize)
     inlineHint.value = '已读取本地设置。'
   } catch {
     settings.value = defaultSettings()
@@ -999,6 +1037,7 @@ function saveSettings(): void {
   window.dispatchEvent(new CustomEvent(APP_SETTINGS_SAVED_EVENT))
   saveModelSettings(modelSettings.value)
   applyTheme()
+  applyChatFontSize(settings.value.chatFontSize)
   lastSaved.value = new Date()
   inlineHint.value = '设置已保存。'
 }
@@ -1014,6 +1053,7 @@ function resetSettings(): void {
   saveModelSettings(modelSettings.value)
   applyTheme()
   applyBrand()
+  applyChatFontSize(settings.value.chatFontSize)
   lastSaved.value = new Date()
   inlineHint.value = '已恢复默认设置。'
 }
@@ -1874,6 +1914,41 @@ watch(() => serverProfileDraft.value.model, () => {
 
 .compact-slider > span {
   width: 40px;
+  color: var(--text-secondary);
+  font: 11px var(--font-mono);
+  text-align: right;
+}
+
+/* 对话字体大小：与界面缩放同款紧凑滑杆，两端用 A 字号示意变化方向 */
+.chat-font-control {
+  width: min(100%, 300px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 300px;
+}
+
+.chat-font-control .el-slider {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-font-sample {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.chat-font-sample--lg {
+  color: var(--text-primary);
+  font-size: 17px;
+}
+
+.chat-font-value {
+  width: 40px;
+  flex: none;
   color: var(--text-secondary);
   font: 11px var(--font-mono);
   text-align: right;
@@ -3669,8 +3744,8 @@ watch(() => serverProfileDraft.value.model, () => {
   .theme-select { width: 100%; flex-basis: auto; }
   .color-chip { align-self: flex-start; }
   .brand-option { flex: 1 1 180px; }
-  .inline-input, .inline-select, .compact-slider { width: 100%; flex-basis: auto; }
-  .compact-slider { max-width: none; }
+  .inline-input, .inline-select, .compact-slider, .chat-font-control { width: 100%; flex-basis: auto; }
+  .compact-slider, .chat-font-control { max-width: none; }
 
   .model-section { padding-top: 12px; gap: 16px; }
   .model-current { padding: 9px 11px; }

@@ -50,15 +50,15 @@ const label = computed(() => transcriptBlockLabel(props.block, item.value))
 </script>
 
 <style scoped>
-.chat-step { margin: 16px 0; color: var(--text-secondary); font-size: 13px; }
-.chat-text-step__notice { color: var(--text-secondary); font-size: 11px; }
-.chat-recovery { margin: 12px 0; color: var(--text-secondary); font-size: 12px; }
+.chat-step { margin: 16px 0; color: var(--text-secondary); font-size: calc(var(--chat-font-size, 16px) * 0.84); }
+.chat-text-step__notice { color: var(--text-secondary); font-size: calc(var(--chat-font-size, 16px) * 0.72); }
+.chat-recovery { margin: 12px 0; color: var(--text-secondary); font-size: calc(var(--chat-font-size, 16px) * 0.78); }
 .chat-step summary { display: flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; list-style: none; }
-.chat-step summary::before { content: '›'; font-size: 17px; transition: transform 140ms; }
+.chat-step summary::before { content: '›'; font-size: calc(var(--chat-font-size, 16px) * 1.1); transition: transform 140ms; }
 .chat-step[open] > summary::before { transform: rotate(90deg); }
 .chat-step[open] > summary { margin-bottom: 10px; }
 .chat-step pre { max-height: 240px; overflow: auto; white-space: pre-wrap; line-height: 1.6; margin-left: 16px; }
-.chat-step__duration { color: var(--text-disabled); font-size: 11px; }
+.chat-step__duration { color: var(--text-disabled); font-size: calc(var(--chat-font-size, 16px) * 0.72); }
 .chat-step__signal { width: 6px; height: 6px; border-radius: 50%; background: var(--text-disabled); }
 .chat-step__signal.active { background: var(--primary-color); animation: breathe 1.2s ease-in-out infinite; }
 .chat-step.ctx-target-flash { border-radius: 6px; animation: ctx-target-flash 1.6s var(--ease-out, ease-out); }
