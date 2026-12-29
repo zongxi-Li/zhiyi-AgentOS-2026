@@ -1,7 +1,9 @@
 <!-- 对话工作流侧栏 — 命令/文件执行与审批聚合展示（迁移自主对话区，主区只保留思考与输出） -->
 <template>
-  <div class="work-feed">
-    <div v-if="!items.length" class="work-feed__empty">本轮对话暂无命令与文件执行记录</div>
+  <div class="work-feed" :class="{ 'is-empty': !items.length }">
+    <BrandEmpty v-if="!items.length" class="work-feed__empty" :size="72" compact
+      title="暂无命令与文件执行"
+      text="本轮对话还没有调用终端、文件或 Guest 内核工具；发起执行后这里会按顺序列出回执与审批。" />
     <template v-else>
       <section v-if="approvalActivities.length" class="approval-work" aria-label="执行审批">
         <article
@@ -177,6 +179,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import { chatApi, type ChatApprovalDecision } from '@/services/api/chat'
 import { wasErrorUserNotified } from '@/utils/request'
 import { normalizeExecutionSummary } from '@/features/chat/executionSummary'
@@ -310,10 +313,25 @@ const resolveApproval = async (item: WorkFeedItem, decision: ChatApprovalDecisio
   gap: 10px;
 }
 
+/* 空态：占满剩余高度并居中，图标 + 标题 + 说明三层，不再缩在顶部留大片空白 */
+.work-feed.is-empty {
+  min-height: 100%;
+  justify-content: center;
+}
+
 .work-feed__empty {
-  padding: 10px 12px;
-  color: var(--text-muted);
-  font-size: 12px;
+  padding: 32px 18px;
+}
+
+.work-feed__empty :deep(.brand-empty__title) {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.work-feed__empty :deep(.brand-empty__text) {
+  max-width: 260px;
+  font-size: 11px;
+  line-height: 1.7;
 }
 
 .approval-work {

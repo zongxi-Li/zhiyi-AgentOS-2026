@@ -22,8 +22,8 @@
           <el-icon aria-hidden="true"><ChatDotRound /></el-icon>
           <span>{{ conversationInfo.title }}</span>
         </header>
-        <div class="messages-shell">
-          <div class="messages" ref="messagesRef">
+        <div class="messages-shell" ref="messagesShellRef">
+          <div class="messages overlay-scrollbar-host" ref="messagesRef">
           <div v-if="showHeroMode" class="empty-state">
             <div
               ref="heroLogoFieldRef"
@@ -65,13 +65,9 @@
 
           <section v-else-if="showWorkflowHistoryDetail" class="workflow-history-detail" aria-label="协作任务详情">
             <div v-if="!activeWorkflowRun" class="workflow-history-loading" :class="{ 'is-error': workflowResultState === 'error' || workflowResultState === 'partial' }">
-              <template v-if="workflowResultState === 'loading' || workflowResultState === 'idle'">
-                <el-icon class="is-loading"><Loading /></el-icon>
-                <span>正在恢复任务详情…</span>
-              </template>
+              <BrandLoader v-if="workflowResultState === 'loading' || workflowResultState === 'idle'" :size="56" title="正在恢复任务详情…" />
               <template v-else>
-                <strong>任务详情暂时未能加载</strong>
-                <span>{{ workflowResultError || '请重新加载任务详情。' }}</span>
+                <BrandEmpty :size="56" title="任务详情暂时未能加载" :text="workflowResultError || '请重新加载任务详情。'" />
                 <button type="button" @click="retryWorkflowHistoryDetail">重新加载</button>
               </template>
             </div>
@@ -145,6 +141,8 @@
             </div>
           </TransitionGroup>
           </div>
+          <!-- 自绘 overlay 滚动条（OpenCode ScrollView 同款），挂在 messages-shell 上 -->
+          <OverlayScrollbar :container="messagesRef" :mount="messagesShellRef" />
         </div>
 
         <div ref="composerRef" class="composer" :style="{ bottom: composerDockOffset }">
@@ -418,7 +416,7 @@
 
         <template v-if="!chatInfoRailVisible">
           <header class="chat-info-dock__header">
-            <span class="chat-info-dock__eyebrow">对话信息</span>
+            <span class="chat-info-dock__eyebrow"><el-icon aria-hidden="true"><ChatDotRound /></el-icon>对话信息</span>
             <button
               type="button"
               class="chat-info-dock__collapse"
@@ -445,7 +443,7 @@
                 :aria-selected="chatInfoTab === tab.id"
                 :class="{ 'is-active': chatInfoTab === tab.id }"
                 @click="chatInfoTab = tab.id"
-              >{{ tab.label }}<i
+              ><el-icon aria-hidden="true"><component :is="tab.icon" /></el-icon><span>{{ tab.label }}</span><i
                 v-if="tab.id === 'lab'"
                 class="chat-info-dock__tab-dot"
                 :class="`is-${labStatus}`"
@@ -616,7 +614,7 @@
 import { useHeroLogoMotion } from '@/features/chat/useHeroLogoMotion'
 import { useChatMinimap } from '@/features/chat/useChatMinimap'
 import { extractAttachment } from '@/features/chat/attachmentDraft'
-import { computed, defineAsyncComponent, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch, type Component } from 'vue'
 import { DOCK_RIGHT_DEFAULT, useDockedWorkspaceGeometry } from '@/composables/useDockedWorkspaceGeometry'
 import axios from 'axios'
 import { useI18n } from 'vue-i18n'
@@ -630,9 +628,13 @@ import {
   ChatDotRound,
   DArrowLeft,
   DArrowRight,
+  DataAnalysis,
+  FolderOpened,
   InfoFilled,
   Link,
   Loading,
+  Monitor,
+  Operation,
   Plus,
   Share,
   UploadFilled
@@ -640,7 +642,10 @@ import {
 import { ElMessage } from 'element-plus'
 import type { FileInfo } from '@/services/api/file'
 import MessageBubble from '@/components/MessageBubble.vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import ChatMinimap from '@/components/ChatMinimap.vue'
+import OverlayScrollbar from '@/components/OverlayScrollbar.vue'
 import ChatHistoryPanel from '@/components/ChatHistoryPanel.vue'
 import ChatContextPanel from '@/components/ChatContextPanel.vue'
 import ConversationWorkFeed from '@/components/ConversationWorkFeed.vue'
@@ -680,6 +685,7 @@ import { useChatWorkflowPresentation } from '@/composables/useChatWorkflowPresen
 import { useWorkflowProgress } from '@/composables/useWorkflowProgress'
 import { setConversationWorkspace } from '@/utils/conversationWorkspace'
 import { nextFollowState } from '@/utils/scroll-follow'
+import { createDampedFollower, createTweenScroller } from '@/utils/smooth-scroll'
 import { wasErrorUserNotified } from '@/utils/request'
 import { plainMissionTitle } from '@/utils/missionTitle'
 import { loadModelSettings } from '@/config/modelSettings'
@@ -733,6 +739,8 @@ const loading = ref(false)
 const showFileManager = ref(false)
 const isRecording = ref(false)
 const messagesRef = ref<HTMLElement | null>(null)
+/** overlay 滚动条拇指的挂载容器（messages-shell，position: relative）。 */
+const messagesShellRef = ref<HTMLElement | null>(null)
 const composerRef = ref<HTMLElement | null>(null)
 const chatPanelRef = ref<HTMLElement | null>(null)
 const chatMainRef = ref<HTMLElement | null>(null)
@@ -1569,20 +1577,20 @@ const pendingWorkApprovalCount = computed(() => conversationWorkItems.value
 type ChatInfoTab = 'info' | 'history' | 'work' | 'files' | 'kernel' | 'terminal' | 'lab'
 const chatInfoTarget = computed(() => chatStore.workspaceTarget)
 const guestTarget = computed(() => chatInfoTarget.value === 'rcore')
-const chatInfoTabs = computed<Array<{ id: ChatInfoTab; label: string; group: 'chat' | 'guest' }>>(() => [
-  { id: 'info', label: '信息', group: 'chat' },
-  { id: 'history', label: '历史', group: 'chat' },
-  { id: 'work', label: '命令与执行', group: 'chat' },
-  { id: 'files', label: '文件', group: 'chat' },
+const chatInfoTabs = computed<Array<{ id: ChatInfoTab; label: string; group: 'chat' | 'guest'; icon: Component }>>(() => [
+  { id: 'info', label: '信息', group: 'chat', icon: InfoFilled },
+  { id: 'history', label: '历史', group: 'chat', icon: Clock },
+  { id: 'work', label: '命令与执行', group: 'chat', icon: Operation },
+  { id: 'files', label: '文件', group: 'chat', icon: FolderOpened },
   ...(guestTarget.value
     ? [
-        { id: 'lab' as const, label: '内核实验室', group: 'guest' as const },
-        { id: 'kernel' as const, label: '内核轨迹', group: 'guest' as const },
-        { id: 'terminal' as const, label: 'rCore 终端', group: 'guest' as const }
+        { id: 'lab' as const, label: '内核实验室', group: 'guest' as const, icon: DataAnalysis },
+        { id: 'kernel' as const, label: '内核轨迹', group: 'guest' as const, icon: Cpu },
+        { id: 'terminal' as const, label: 'rCore 终端', group: 'guest' as const, icon: Monitor }
       ]
     : [
-        { id: 'kernel' as const, label: '执行轨迹', group: 'chat' as const },
-        { id: 'terminal' as const, label: '终端', group: 'chat' as const }
+        { id: 'kernel' as const, label: '执行轨迹', group: 'chat' as const, icon: Share },
+        { id: 'terminal' as const, label: '终端', group: 'chat' as const, icon: Monitor }
       ])
 ])
 const tabGroupChanged = (index: number): boolean =>
@@ -2105,25 +2113,71 @@ const handleContextSelectTool = (ref: { callId: string; toolName?: string }) => 
   }
 }
 
-const scrollToBottom = (behavior: ScrollBehavior = 'auto') => {
-  if (!viewActive || !messagesRef.value) return
+// 滚动分三种场景，各用各的曲线：
+// - snap：首屏/历史切换，立刻落位，不做动画；
+// - smooth：回到底部按钮等离散跳转，固定时长 easeOutCubic；
+// - follow：流式增长，目标持续移动，用指数阻尼逼近，避免每帧硬贴造成的抖动。
+let bottomFollower: ReturnType<typeof createDampedFollower> | null = null
+let bottomTweener: ReturnType<typeof createTweenScroller> | null = null
+let followerContainer: HTMLElement | null = null
 
-  if (pendingScrollFrame !== null) {
-    window.cancelAnimationFrame(pendingScrollFrame)
+const ensureScrollers = () => {
+  const el = messagesRef.value
+  if (!el) return null
+  if (followerContainer !== el || !bottomFollower || !bottomTweener) {
+    bottomFollower?.cancel()
+    bottomTweener?.cancel()
+    bottomFollower = createDampedFollower(el)
+    bottomTweener = createTweenScroller(el)
+    followerContainer = el
   }
+  return el
+}
 
+// scrollHeight 必须在 DOM 落定后读取，沿用原有的 rAF + nextTick 两段延迟。
+const scheduleScroll = (run: () => void) => {
+  if (pendingScrollFrame !== null) window.cancelAnimationFrame(pendingScrollFrame)
   pendingScrollFrame = window.requestAnimationFrame(() => {
     pendingScrollFrame = null
     void nextTick(() => {
-      const messagesElement = messagesRef.value
-      if (!viewActive || !messagesElement) return
-
-      messagesElement.scrollTo({
-        top: messagesElement.scrollHeight,
-        behavior
-      })
+      if (!viewActive || !messagesRef.value) return
+      run()
     })
   })
+}
+
+/** 立刻贴底，不做动画。 */
+const snapToBottom = () => {
+  scheduleScroll(() => {
+    if (!ensureScrollers()) return
+    bottomTweener?.cancel()
+    bottomFollower?.snap()
+  })
+}
+
+/** 带缓动贴底（回到底部按钮）。 */
+const smoothToBottom = () => {
+  scheduleScroll(() => {
+    const el = ensureScrollers()
+    if (!el) return
+    bottomFollower?.cancel()
+    bottomTweener?.scrollTo(el.scrollHeight, { duration: 360 })
+  })
+}
+
+/** 流式跟随时请求贴底；已在跟随中不会重复启动。 */
+const followToBottom = () => {
+  if (!viewActive || !ensureScrollers()) return
+  bottomTweener?.cancel()
+  bottomFollower?.follow()
+}
+
+const scrollToBottom = (behavior: ScrollBehavior = 'auto') => {
+  if (behavior === 'smooth') {
+    smoothToBottom()
+    return
+  }
+  snapToBottom()
 }
 
 const handleScrollToBottom = () => {
@@ -2144,7 +2198,8 @@ watch(
     const isUserMessage = latest?.role === 'user'
 
     if (isNearBottom.value || isUserMessage) {
-      scrollToBottom()
+      // 新消息整体落位：一次性跳转用 snap，不做动画。
+      snapToBottom()
       return
     }
 
@@ -2164,7 +2219,8 @@ const tailGrowthSignature = computed(() => {
 })
 
 watch(tailGrowthSignature, () => {
-  if (isNearBottom.value) scrollToBottom()
+  // 流式增长：阻尼跟随，而不是每帧硬贴底。
+  if (isNearBottom.value) followToBottom()
 }, { flush: 'post' })
 
 // 跟随迟滞：只有用户主动上滚才脱离跟随，只有真正触底才恢复；
@@ -2177,12 +2233,30 @@ const checkScrollState = () => {
     scrollHeight - clientHeight - scrollTop)
   lastMessagesScrollTop = scrollTop
   if (isNearBottom.value) pendingMessageCount.value = 0
+  // 用户一旦脱离底部，立刻停掉阻尼跟随，别跟用户抢滚动条。
+  if (!isNearBottom.value) {
+    bottomFollower?.cancel()
+    bottomTweener?.cancel()
+  }
+}
+
+// 滚轮/触摸/键盘意图比 scroll 事件更早到达，先一步停掉动画，手感才跟手。
+const cancelScrollAnimations = () => {
+  bottomFollower?.cancel()
+  bottomTweener?.cancel()
 }
 
 const bindMessagesScroll = () => {
   if (!messagesRef.value) return
-  messagesRef.value.removeEventListener('scroll', checkScrollState)
-  messagesRef.value.addEventListener('scroll', checkScrollState)
+  const el = messagesRef.value
+  el.removeEventListener('scroll', checkScrollState)
+  el.addEventListener('scroll', checkScrollState)
+  el.removeEventListener('wheel', cancelScrollAnimations)
+  el.addEventListener('wheel', cancelScrollAnimations, { passive: true })
+  el.removeEventListener('touchstart', cancelScrollAnimations)
+  el.addEventListener('touchstart', cancelScrollAnimations, { passive: true })
+  el.removeEventListener('keydown', cancelScrollAnimations)
+  el.addEventListener('keydown', cancelScrollAnimations)
   checkScrollState()
 }
 
@@ -2439,6 +2513,8 @@ onDeactivated(() => {
   stopContextPanelResize()
   if (pendingScrollFrame !== null) window.cancelAnimationFrame(pendingScrollFrame)
   pendingScrollFrame = null
+  bottomFollower?.cancel()
+  bottomTweener?.cancel()
   cancelAnimationFrame(heroSettleFrame)
   if (heroSettleTimer) clearTimeout(heroSettleTimer)
 })
@@ -2480,8 +2556,14 @@ onUnmounted(() => {
   pendingScrollFrame = null
   workflowProgressState.reset()
   invalidateWorkflowResultRequest()
+  bottomFollower?.cancel()
+  bottomTweener?.cancel()
   if (messagesRef.value) {
-    messagesRef.value.removeEventListener('scroll', checkScrollState)
+    const el = messagesRef.value
+    el.removeEventListener('scroll', checkScrollState)
+    el.removeEventListener('wheel', cancelScrollAnimations)
+    el.removeEventListener('touchstart', cancelScrollAnimations)
+    el.removeEventListener('keydown', cancelScrollAnimations)
   }
 })
 </script>

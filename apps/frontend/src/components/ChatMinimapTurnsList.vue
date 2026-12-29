@@ -1,7 +1,10 @@
 <!-- 对话历史列表：编号轮次、提问与回答提纲，点击跳转。复刻 pi-web ChatMinimapTurnsList -->
 <template>
   <div class="chat-minimap-list">
-    <div v-if="nodes.length === 0 && emptyLabel" class="chat-minimap-list__empty">{{ emptyLabel }}</div>
+    <div v-if="nodes.length === 0 && (loading || emptyLabel)" class="chat-minimap-list__empty" role="status">
+      <BrandLoader v-if="loading" :size="44" compact :title="emptyLabel || '正在加载…'" />
+      <BrandEmpty v-else :size="56" compact :text="emptyLabel" />
+    </div>
     <div
       v-for="node in nodes"
       :key="node.index"
@@ -63,6 +66,8 @@
 </template>
 
 <script setup lang="ts">
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
+import BrandLoader from '@/components/common/BrandLoader.vue'
 import type { MinimapNode } from '@/features/chat/useChatMinimap'
 import type { TurnOutlineEntry } from '@/features/chat/turns'
 
@@ -70,9 +75,11 @@ withDefaults(defineProps<{
   nodes: readonly MinimapNode[]
   locatedIndex?: number | null
   emptyLabel?: string
+  loading?: boolean
 }>(), {
   locatedIndex: null,
-  emptyLabel: ''
+  emptyLabel: '',
+  loading: false
 })
 
 const emit = defineEmits<{

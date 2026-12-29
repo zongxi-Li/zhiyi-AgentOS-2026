@@ -1,6 +1,7 @@
 import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import type { Message } from './message'
 import { buildChatTurns, type ChatTurn } from './turns'
+import { createTweenScroller } from '@/utils/smooth-scroll'
 
 /** Width of the minimap rail, reserved on the right of the transcript. */
 export const CHAT_MINIMAP_WIDTH = 30
@@ -118,6 +119,8 @@ export function useChatMinimap(messages: () => readonly Message[], messagesRef: 
   let measureTimer: number | null = null
   let scrollFallback: number | null = null
   let boundEl: HTMLElement | null = null
+  /** 跳转用补间滚动器：原生 smooth 的时长随距离增长，长距离跳转会拖沓。 */
+  let tweenScroller: ReturnType<typeof createTweenScroller> | null = null
   let resizeObserver: ResizeObserver | null = null
   let observedChild: Element | null = null
 
@@ -253,6 +256,7 @@ export function useChatMinimap(messages: () => readonly Message[], messagesRef: 
     if (flashTimer !== null) window.clearTimeout(flashTimer)
     if (measureTimer !== null) window.clearTimeout(measureTimer)
     if (scrollFallback !== null) window.clearTimeout(scrollFallback)
+    tweenScroller?.cancel()
     flashTimer = null
     measureTimer = null
     scrollFallback = null
@@ -277,16 +281,21 @@ export function useChatMinimap(messages: () => readonly Message[], messagesRef: 
       scrollFallback = null
     }
     if (behavior !== 'smooth' || Math.abs(targetTop - container.scrollTop) < 2) {
+      tweenScroller?.cancel()
       container.scrollTo({ top: targetTop, behavior })
       return
     }
-    // A hidden/minimized window does not run the smooth animation; land the
-    // jump once the 140ms grace passes without any movement (as the old rail did).
+
+    // 补间滚动：固定时长 + easeOutCubic，长距离跳转不会像原生 smooth 那样越远越慢。
+    if (!tweenScroller) tweenScroller = createTweenScroller(container)
     const start = container.scrollTop
-    container.scrollTo({ top: targetTop, behavior })
+    tweenScroller.scrollTo(targetTop, { duration: 420 })
+
+    // rAF 在隐藏/最小化窗口里不跑；宽限期内毫无位移就直接落位。
     scrollFallback = window.setTimeout(() => {
       scrollFallback = null
       if (Math.abs(container.scrollTop - targetTop) > 4 && Math.abs(container.scrollTop - start) < 2) {
+        tweenScroller?.cancel()
         container.scrollTo({ top: targetTop, behavior: 'auto' })
       }
     }, 140)

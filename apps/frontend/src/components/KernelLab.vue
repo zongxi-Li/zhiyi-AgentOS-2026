@@ -3,6 +3,7 @@ import KernelLive from './KernelLive.vue'
 import KernelAcgP16Panel from './KernelAcgP16Panel.vue'
 import { computed, ref, watchEffect } from 'vue'
 import { Cpu, Download, Operation, Files, Key, Monitor, DataAnalysis } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { Message } from '@/stores/chat'
 import { projectKernelTrace, kernelTraceStatus } from '@/features/chat/kernelTrace'
 import { archive, median, rows, type Row } from '@/features/chat/kernelLab/archive'
@@ -148,7 +149,7 @@ function download(key: keyof typeof archive) {
     </article>
     <article v-if="mode !== 'acg'">
       <header><b>当前会话 · {{ index === 5 ? '全部' : ['进程','上下文','文件','Bridge','权限'][index] }}记录</b><button @click="$emit('navigate','kernel')">查看轨迹 ↗</button></header>
-      <p v-if="!session.length">本次对话暂无相关 Guest 回执。</p>
+      <BrandEmpty v-if="!session.length" class="session-empty" :size="36" compact text="本次对话暂无相关 Guest 回执。" />
       <header v-for="e in session.slice(-4)" :key="e.id">{{ e.label }}<small>{{ kernelTraceStatus(e.item).label }}</small></header>
       <p>在已包含测试程序的 Guest 中手动验证</p>
       <header><code>{{ command }}</code><button @click="$emit('navigate','terminal')">打开终端 →</button></header>
@@ -187,6 +188,7 @@ label+.label,label+label { margin-top:8px }
 summary { cursor:pointer }
 .sample,code { overflow-wrap:anywhere; font:11px/1.7 monospace;user-select:text }
 .sample { padding:8px 0;border-bottom:1px solid var(--border-light) }
+.session-empty { padding: 12px 8px; }
 .export {width:100%}
 em {font-style:normal;color:#39ad99}
 </style>

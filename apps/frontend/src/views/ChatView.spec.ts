@@ -750,11 +750,13 @@ describe('ChatView ACG progress integration', () => {
     await flushPromises()
     expect(wrapper.get('[data-testid="chat-scroll-to-bottom"]').text()).toContain('1')
 
-    // 点击回底：平滑滚动到最新消息
+    // 点击回底：滚动到最新消息。
+    // 该 spec 全局把 matchMedia 打成 matches:true（减少动态效果），因此补间直接落位，
+    // 不做逐帧动画。补间会把目标钳到最大可滚动量（3000 - 600），避免滚过头。
     await wrapper.get('[data-testid="chat-scroll-to-bottom"]').trigger('click')
     await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
     await flushPromises()
-    expect(element.scrollTo).toHaveBeenLastCalledWith({ top: 3000, behavior: 'smooth' })
+    expect(element.scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 2400 }))
     wrapper.unmount()
   })
 
@@ -1155,7 +1157,9 @@ describe('ChatView ACG progress integration', () => {
     const { wrapper } = await mountPage('?workspace=agent&runId=run_retry')
     await flushPromises()
 
-    expect(wrapper.get('.workflow-history-loading').text()).toContain('任务详情暂时未能加载')
+    expect(wrapper.find('.workflow-history-loading').text()).toContain('重新加载')
+    expect(wrapper.findComponent({ name: 'BrandEmpty' }).props('title')).toBe('任务详情暂时未能加载')
+    expect(wrapper.findComponent({ name: 'BrandLoader' }).exists()).toBe(false)
     expect(wrapper.text()).not.toContain('正在恢复任务详情')
 
     vi.mocked(agentosApi.getWorkflowRun).mockResolvedValue(run('run_retry'))

@@ -117,7 +117,7 @@
                   </button>
                 </div>
 
-                <div v-if="conversationListLoading && !workspaceHistoryCount" class="chat-submenu-loading" role="status">正在加载…</div>
+                <BrandLoader v-if="conversationListLoading && !workspaceHistoryCount" class="chat-submenu-loading" :size="36" compact role="status" title="正在加载…" />
                 <div v-if="conversationListError" class="chat-submenu-empty">
                   <span role="status">{{ workspaceHistoryCount ? '对话记录更新失败' : '对话记录加载失败' }}</span>
                   <button class="chat-submenu-action" type="button" @click="loadRecentConversations">重试</button>
@@ -155,9 +155,7 @@
                     </div>
                   </div>
                 </div>
-                <div v-else-if="!conversationListLoading && !conversationListError" class="chat-submenu-empty">
-                  暂无历史对话
-                </div>
+                <BrandEmpty v-else-if="!conversationListLoading && !conversationListError" class="chat-submenu-empty" :size="150" compact text="暂无历史对话" />
 
                 <button class="chat-submenu-action history-action" type="button" @click="openWorkspaceHistory">
                   <span class="history-action__icon" aria-hidden="true">
@@ -284,6 +282,7 @@ import { FolderOpened, Search, Share, Connection } from '@element-plus/icons-vue
 import AppTopBar from '@/components/app/AppTopBar.vue'
 import DesktopRuntimeStatus from '@/components/platform/DesktopRuntimeStatus.vue'
 const DesktopTerminalDock = defineAsyncComponent(() => import('@/components/terminal/DesktopTerminalDock.vue'))
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import BrandLoader from '@/components/common/BrandLoader.vue'
 import { conversationApi, type Conversation } from '@/services/api/conversation'
 import { agentosApi } from '@/services/api/agentos'
@@ -1199,23 +1198,6 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
-/* Sidebar menu scrolling */
-.sidebar-nav::-webkit-scrollbar {
-  width: 4px;
-}
-
-.sidebar-nav::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.sidebar-nav::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: 999px;
-}
-
-.sidebar-nav::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
-}
 
 .sidebar-menu {
   --el-menu-item-font-size: 13px;
@@ -1444,18 +1426,6 @@ onUnmounted(() => {
   overflow-y: auto;
 }
 
-.chat-project-list::-webkit-scrollbar {
-  width: 4px;
-}
-
-.chat-project-list::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.chat-project-list::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: var(--scrollbar-thumb);
-}
 
 .chat-project-row {
   position: relative;
@@ -1705,6 +1675,11 @@ onUnmounted(() => {
   padding: 8px 9px;
   color: var(--text-disabled);
   font-size: 11px;
+}
+
+.chat-submenu-loading.brand-loader,
+.chat-submenu-empty.brand-empty {
+  padding: 20px 8px;
 }
 
 .history-action {
@@ -2064,23 +2039,6 @@ onUnmounted(() => {
   overflow-y: auto;
 }
 
-/* Responsive optimization */
-.app-main::-webkit-scrollbar {
-  width: 4px;
-}
-
-.app-main::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.app-main::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: 10px;
-}
-
-.app-main::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
-}
 
 /* Screenshot refinement: make the shell read as one calm, layered workbench. */
 .app-sidebar {

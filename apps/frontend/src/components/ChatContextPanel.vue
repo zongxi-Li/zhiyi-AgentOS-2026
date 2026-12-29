@@ -60,7 +60,7 @@
             </span>
           </button>
         </div>
-        <p v-else class="ctx-panel__empty">发送消息后按类别估算占用</p>
+        <BrandEmpty v-else class="ctx-panel__empty" :size="32" compact text="发送消息后按类别估算占用" />
       </div>
     </div>
 
@@ -111,7 +111,7 @@
           <span>{{ footRight }}</span>
         </footer>
       </div>
-      <p v-else class="ctx-panel__empty">还没有助手回复</p>
+      <BrandEmpty v-else class="ctx-panel__empty" :size="32" compact text="还没有助手回复" />
       <p class="ctx-panel__hint">{{ timelineHint }}</p>
     </div>
 
@@ -219,6 +219,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { ContextComposition } from '@zhiyi/shared/chat-stream'
 import type { Message } from '@/features/chat/message'
 import ChatContextIcon from '@/components/ChatContextIcon.vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import {
   CONTEXT_MAP_HEIGHT, CONTEXT_MAP_WIDTH, contextIconName, contextPanelModel, contextTimeline, formatContextUnits,
   layoutContextMap, shareLabel,

@@ -89,16 +89,21 @@
         </details>
       </div>
     </template>
-    <div v-else class="kernel-trace__empty" role="status">
-      <strong>{{ isLocal ? '等待执行记录' : '等待内核执行记录' }}</strong>
-      <p>{{ isLocal ? '在本机工作区对话中调用工具后，这里会展示真实调用与执行回执。' : '在 rCore Guest 对话中调用内核工具后，这里会展示真实调用与 Monitor 轨迹。' }}</p>
-    </div>
+    <BrandEmpty
+      v-else
+      class="kernel-trace__empty"
+      role="status"
+      :size="72"
+      :title="isLocal ? '等待执行记录' : '等待内核执行记录'"
+      :text="isLocal ? '在本机工作区对话中调用工具后，这里会展示真实调用与执行回执。' : '在 rCore Guest 对话中调用内核工具后，这里会展示真实调用与 Monitor 轨迹。'"
+    />
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, type Component } from 'vue'
 import { Connection, Coordinate, Cpu, Document, InfoFilled, Key, Monitor, Search, Tools } from '@element-plus/icons-vue'
+import BrandEmpty from '@/components/common/BrandEmpty.vue'
 import type { Message } from '@/stores/chat'
 import {
   kernelTraceLanes, kernelTraceStatus, localTraceLanes, projectKernelTrace, projectLocalTrace, traceDuration,
@@ -247,7 +252,6 @@ const formatValue = (value: unknown) => typeof value === 'object' ? JSON.stringi
   padding: 8px 14px 9px;
   overflow-x: auto;
   border-block: 1px solid var(--kt-border);
-  scrollbar-width: thin;
 }
 .kernel-trace__lanes { position: relative; min-width: 100%; width: max-content; }
 .kernel-trace__lane { display: flex; align-items: center; height: 15px; }
@@ -352,7 +356,7 @@ const formatValue = (value: unknown) => typeof value === 'object' ? JSON.stringi
 .kernel-trace__filters button.is-active .el-icon { color: var(--primary-color, #7da6df); }
 
 /* 事件列表：左侧时间轴 + 图标方片 + 单行截断 */
-.kernel-trace__events { flex: 1; min-height: 0; padding: 2px 8px 14px; overflow-y: auto; scrollbar-width: thin; }
+.kernel-trace__events { flex: 1; min-height: 0; padding: 2px 8px 14px; overflow-y: auto;}
 .kernel-trace__event { position: relative; border-radius: 6px; }
 .kernel-trace__event summary {
   position: relative;
@@ -435,8 +439,7 @@ const formatValue = (value: unknown) => typeof value === 'object' ? JSON.stringi
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.kernel-trace__empty { margin: auto 0; padding: 34px 22px; color: var(--text-muted); font-size: 11px; text-align: center; line-height: 1.8; }
-.kernel-trace__empty strong { display: block; margin-bottom: 4px; color: var(--text-secondary); font-weight: 500; }
+.kernel-trace__empty { margin: auto 0; padding: 34px 22px; }
 button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--primary-color, #7da6df); outline-offset: 1px; }
 .kernel-trace__search input:focus-visible { outline: 0; }
 .kernel-trace__only:focus-within { outline: 2px solid var(--primary-color, #7da6df); outline-offset: 1px; }

@@ -9,6 +9,7 @@
       <ChatMinimapTurnsList
         :nodes="nodes"
         :located-index="activeIndex"
+        :loading="loading"
         :empty-label="loading ? '正在加载对话历史…' : '暂无对话历史'"
         @select-turn="(index) => emit('select-turn', index)"
         @select-assistant="(turnIndex, assistantIndex) => emit('select-assistant', turnIndex, assistantIndex)"
@@ -89,7 +90,6 @@ watch(
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
   padding-bottom: 12px;
 }
 </style>
