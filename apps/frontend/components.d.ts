@@ -103,6 +103,7 @@ declare module 'vue' {
     GraphVersionToolbar: typeof import('./src/components/workspace/GraphVersionToolbar.vue')['default']
     GuestFileExplorer: typeof import('./src/components/GuestFileExplorer.vue')['default']
     GuestFileWatch: typeof import('./src/components/GuestFileWatch.vue')['default']
+    GuestTeamTopology: typeof import('./src/components/GuestTeamTopology.vue')['default']
     GuestTerminal: typeof import('./src/components/GuestTerminal.vue')['default']
     HorizontalResizeHandle: typeof import('./src/components/workbench/HorizontalResizeHandle.vue')['default']
     IdentityHealthStrip: typeof import('./src/components/agentos/IdentityHealthStrip.vue')['default']

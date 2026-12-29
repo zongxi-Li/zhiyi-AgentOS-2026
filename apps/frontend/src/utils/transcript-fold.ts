@@ -47,6 +47,11 @@ function sameFoldGroup(a: TranscriptBlock, b: TranscriptBlock): boolean {
 const TOOL_NAMES: Record<string, string> = { read_file: '读取文件', list_files: '浏览目录', write_file: '写入文件',
   patch_file: '修改文件', run_command: '执行命令', terminal: '执行命令', get_command_output: '读取任务输出', cancel_command: '停止后台命令' }
 const KERNEL_TOOL_NAMES: Record<string, string> = {
+  kernel_patrol_start: '监听告警并组队',
+  kernel_team_search: '团队检索',
+  kernel_team_audit: '团队复核',
+  kernel_team_summary: '团队汇总',
+  kernel_team_writer: '团队写入报告',
   kernel_system_ping: '检查 Guest 连接',
   kernel_system_capabilities: '查询内核 ABI',
   kernel_agent_create: '创建 Guest Agent',

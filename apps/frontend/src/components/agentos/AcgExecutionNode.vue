@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Handle, Position } from '@vue-flow/core'
 import { motion, useMotionValueEvent, useSpring } from 'motion-v'
 
-const props = defineProps<{ id: string; name: string; status: string; statusLabel: string; expanded: boolean; hasDetail: boolean }>()
+const props = defineProps<{ id: string; name: string; status: string; statusLabel: string; expanded: boolean; hasDetail: boolean; stacked?: boolean }>()
 const emit = defineEmits<{
   toggle: []
   dimensions: [size: { width: number; height: number }]
@@ -69,7 +69,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="execution-node" :class="[{ 'is-open': progress > 0.01, 'is-flash': flash }, status]"
     :style="{ width: `${width}px`, height: `${height}px`, borderRadius: `${22 - 6 * progress}px` }">
-    <Handle type="target" :position="Position.Left" :connectable="false" />
+    <Handle type="target" :position="stacked ? Position.Top : Position.Left" :connectable="false" />
     <button class="execution-node__capsule" type="button" :title="name" :aria-label="`${name} · ${statusLabel}`"
       :tabindex="hasDetail ? -1 : 0" :aria-hidden="hasDetail"
       :aria-expanded="expanded" :style="{ opacity: Math.max(0, 1 - progress * 5), pointerEvents: progress > 0.01 ? 'none' : 'auto' }"
@@ -83,7 +83,7 @@ onBeforeUnmount(() => {
         <slot />
       </motion.div>
     </div>
-    <Handle type="source" :position="Position.Right" :connectable="false" />
+    <Handle type="source" :position="stacked ? Position.Bottom : Position.Right" :connectable="false" />
   </div>
 </template>
 

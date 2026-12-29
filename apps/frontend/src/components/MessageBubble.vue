@@ -101,7 +101,7 @@
                     </summary>
                     <div v-if="entry.reasoning" class="chat-step-fold__body chat-step-fold__body--reasoning">
                       <div v-for="block in entry.blocks" :key="block.id" class="chat-step-fold__fragment">
-                        <pre>{{ block.text }}</pre>
+                        <pre>{{ formatReasoningText(block.text) }}</pre>
                         <small v-if="block.truncated">展示记录已达到长度上限，后续片段已截断</small>
                       </div>
                     </div>
@@ -129,7 +129,7 @@
                 <pre ref="reasoningContentElement" class="reasoning-content" :class="{ 'is-expanded': reasoningExpanded }"
                   @wheel="reasoningScrollIntent = true" @touchstart="reasoningScrollIntent = true"
                   @pointerdown="reasoningScrollIntent = true" @keydown="reasoningScrollIntent = true"
-                  @scroll="handleReasoningScroll">{{ message.reasoningContent }}</pre>
+                  @scroll="handleReasoningScroll">{{ formattedReasoningContent }}</pre>
                 <p v-if="message.reasoningTruncated" class="thinking-section__note">思考正文超过保存上限，已截断。</p>
               </div>
 
@@ -294,6 +294,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import ImageViewer from '@/components/common/ImageViewer.vue'
 import { apiUrl, localFetch } from '@/platform/api'
 import { renderMarkdown } from '@/utils/markdown'
+import { formatReasoningText } from '@/utils/reasoningText'
 import { copyTextToClipboard } from '@/utils/clipboard'
 import ChatTranscriptBlock from './ChatTranscriptBlock.vue'
 import { foldRepeatedTranscriptBlocks, transcriptFoldGroupLabel, type TranscriptFoldGroup } from '@/utils/transcript-fold'
@@ -530,6 +531,8 @@ const thinkingMetaChips = computed(() => {
   return chips
 })
 
+const formattedReasoningContent = computed(() => formatReasoningText(props.message.reasoningContent || ''))
+
 const reasoningPreview = computed(() => {
   if (hasTranscript.value) return ''
   const text = (props.message.reasoningContent || '').slice(-720).replace(/\s+/g, ' ').trim()
@@ -742,7 +745,7 @@ const formatTime = (date: Date) => {
   }
 
   &[open] > summary::before { transform: rotate(90deg); }
-  &[open] > summary { margin-bottom: 10px; }
+  &[open] > summary { margin-bottom: 8px; }
 
   .chat-step-fold__count {
     padding: 1px 7px;
@@ -767,11 +770,11 @@ const formatTime = (date: Date) => {
   .chat-step-fold__body--reasoning {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
   }
 
   .chat-step-fold__fragment + .chat-step-fold__fragment {
-    padding-top: 10px;
+    padding-top: 6px;
     border-top: 1px dashed color-mix(in srgb, var(--border-light) 45%, transparent);
   }
 
@@ -780,7 +783,7 @@ const formatTime = (date: Date) => {
     margin: 0;
     overflow: auto;
     white-space: pre-wrap;
-    line-height: 1.6;
+    line-height: 1.55;
     font-size: calc(var(--chat-font-size, 16px) * 0.78);
     color: var(--text-secondary);
   }
@@ -1473,7 +1476,7 @@ const formatTime = (date: Date) => {
   tab-size: 2;
   font-family: inherit;
   font-size: calc(var(--chat-font-size, 16px) * 0.84);
-  line-height: 1.65;
+  line-height: 1.55;
   color: var(--text-secondary);
   background: transparent;
   border: 0;

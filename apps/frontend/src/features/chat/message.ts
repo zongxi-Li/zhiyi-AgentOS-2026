@@ -54,6 +54,7 @@ export interface ToolExecutionActivity {
   entryCount?: number
   errorCode?: string
   kernelEvidence?: Record<string, unknown>
+  patrolTopology?: import('./patrolTopology').PatrolTopology
   monitorTrace?: MonitorTrace
 }
 

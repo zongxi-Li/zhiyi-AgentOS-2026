@@ -23,7 +23,7 @@
           <span>{{ conversationInfo.title }}</span>
         </header>
         <div class="messages-shell" ref="messagesShellRef">
-          <div class="messages overlay-scrollbar-host" ref="messagesRef">
+          <div class="messages overlay-scrollbar-host" ref="messagesRef" data-scrollable>
           <div v-if="showHeroMode" class="empty-state">
             <div
               ref="heroLogoFieldRef"
@@ -571,15 +571,21 @@
             <div v-if="chatInfoTab === 'kernel'" class="chat-info-dock__files" role="tabpanel" :aria-label="guestTarget ? '内核轨迹' : '执行轨迹'">
               <KernelTracePanel :key="currentConversationId" :messages="chatStore.messages" :target="chatInfoTarget" />
             </div>
+            <div v-if="guestTarget && chatInfoTab === 'team'" class="chat-info-dock__files" role="tabpanel" aria-label="协作拓扑">
+              <GuestTeamTopology :key="currentConversationId" :messages="chatStore.messages" :streaming="isStreamingChat" />
+            </div>
             <div v-if="guestTarget && chatInfoTab === 'lab'" class="chat-info-dock__files" role="tabpanel" aria-label="内核实验室">
               <KernelLab :messages="chatStore.messages" :p16-probe="p16Probe"
                 @navigate="chatInfoTab = $event" @status="labStatus = $event" @run-probe="runP16GuestProbe" />
             </div>
-            <div v-show="chatInfoTab === 'terminal'" class="chat-info-dock__files" role="tabpanel" :aria-label="guestTarget ? 'rCore 终端' : '终端'">
+            <!-- 切换执行目标时连同异步组件的挂载容器一起替换。切换页签时只隐藏，保留终端会话和文件预览。 -->
+            <div v-show="chatInfoTab === 'terminal'" :key="guestTarget ? 'guest-terminal' : 'local-terminal'"
+              class="chat-info-dock__files" role="tabpanel" :aria-label="guestTarget ? 'rCore 终端' : '终端'">
               <GuestTerminal v-if="guestTarget" :active="chatInfoTab === 'terminal'" />
               <LocalTerminal v-else :active="chatInfoTab === 'terminal'" />
             </div>
-            <div v-show="chatInfoTab === 'files'" class="chat-info-dock__files" role="tabpanel" :aria-label="guestTarget ? 'Guest 文件预览' : '工作区文件预览'">
+            <div v-show="chatInfoTab === 'files'" :key="guestTarget ? 'guest-files' : 'local-files'"
+              class="chat-info-dock__files" role="tabpanel" :aria-label="guestTarget ? 'Guest 文件预览' : '工作区文件预览'">
               <GuestFileExplorer v-if="guestTarget" :active="chatInfoTab === 'files'" :streaming="isStreamingChat" />
               <LocalFileExplorer v-else :active="chatInfoTab === 'files'" :streaming="isStreamingChat" />
             </div>
@@ -651,10 +657,11 @@ import ChatContextPanel from '@/components/ChatContextPanel.vue'
 import ConversationWorkFeed from '@/components/ConversationWorkFeed.vue'
 const KernelLab = defineAsyncComponent(() => import('@/components/KernelLab.vue'))
 const KernelTracePanel = defineAsyncComponent(() => import('@/components/KernelTracePanel.vue'))
-const GuestFileExplorer = defineAsyncComponent(() => import('@/components/GuestFileExplorer.vue'))
-const GuestTerminal = defineAsyncComponent(() => import('@/components/GuestTerminal.vue'))
-const LocalFileExplorer = defineAsyncComponent(() => import('@/components/LocalFileExplorer.vue'))
-const LocalTerminal = defineAsyncComponent(() => import('@/components/LocalTerminal.vue'))
+// 工作区恢复可能早于懒加载结束。让占位节点留在各自的 tabpanel 内，不交给路由级 Suspense。
+const GuestFileExplorer = defineAsyncComponent({ loader: () => import('@/components/GuestFileExplorer.vue'), suspensible: false })
+const GuestTerminal = defineAsyncComponent({ loader: () => import('@/components/GuestTerminal.vue'), suspensible: false })
+const LocalFileExplorer = defineAsyncComponent({ loader: () => import('@/components/LocalFileExplorer.vue'), suspensible: false })
+const LocalTerminal = defineAsyncComponent({ loader: () => import('@/components/LocalTerminal.vue'), suspensible: false })
 import ModelRuntimeControls from '@/components/ModelRuntimeControls.vue'
 import OScodeInbox from '@/components/OScodeInbox.vue'
 import PermissionSelector from '@/components/PermissionSelector.vue'
@@ -663,7 +670,7 @@ import FormalExecutionControls from '@/components/workspace/FormalExecutionContr
 import type { FormalOperationSuccess } from '@/features/acg/formalControl'
 import { conversationWorkbenchTarget, withRunDeliverableIntent } from '@/features/workspace/navigation'
 const FileManager = defineAsyncComponent(() => import('@/components/FileManager.vue').then(module => module.default))
-const AcgTopologyGraph = defineAsyncComponent(() => import('@/components/agentos/AcgTopologyGraph.vue'))
+const GuestTeamTopology = defineAsyncComponent(() => import('@/components/GuestTeamTopology.vue'))
 import WorkflowProgressBar from '@/components/agentos/WorkflowProgressBar.vue'
 const WorkflowReviewPanel = defineAsyncComponent(() => import('@/components/agentos/WorkflowReviewPanel.vue').then(module => module.default))
 import AgentOsRunSummaryCard from '@/components/agentos/AgentOsRunSummaryCard.vue'
@@ -684,8 +691,8 @@ import { useRunDelivery } from '@/composables/useRunDelivery'
 import { useChatWorkflowPresentation } from '@/composables/useChatWorkflowPresentation'
 import { useWorkflowProgress } from '@/composables/useWorkflowProgress'
 import { setConversationWorkspace } from '@/utils/conversationWorkspace'
-import { nextFollowState } from '@/utils/scroll-follow'
-import { createDampedFollower, createTweenScroller } from '@/utils/smooth-scroll'
+import { createTweenScroller } from '@/utils/smooth-scroll'
+import { useAutoScroll } from '@/features/chat/useAutoScroll'
 import { wasErrorUserNotified } from '@/utils/request'
 import { plainMissionTitle } from '@/utils/missionTitle'
 import { loadModelSettings } from '@/config/modelSettings'
@@ -773,7 +780,19 @@ const scheduleHeroScaleMeasure = () => {
     measureHeroScale()
   })
 }
-const isNearBottom = ref(true)
+// —— 自动跟随滚动（OpenCode auto-scroll 同款状态机）——
+// 流式增长时在 ResizeObserver 回调里同帧贴底，看不到「先跳上去再追回来」；
+// 只有用户意图（滚轮上滚、选中文本）才暂停，滚到底自动恢复。
+const autoScroll = useAutoScroll({
+  container: messagesRef,
+  working: () => chatStore.isStreaming,
+  onUserInteracted: () => {
+    // 用户接管：停掉回底补间，并清掉程序化标记（不重新判定，避免在 dispatch 内递归）。
+    bottomTweener?.cancel()
+    autoScroll.clearProgrammatic()
+  }
+})
+const isNearBottom = computed(() => !autoScroll.userScrolled.value)
 const pendingMessageCount = ref(0)
 const WORKFLOW_PANEL_HEIGHT_KEY = 'chat.workflow_panel_height'
 const WORKFLOW_PANEL_OPEN_KEY = 'chat.workflow_panel_open_v2'
@@ -1574,7 +1593,7 @@ const pendingWorkApprovalCount = computed(() => conversationWorkItems.value
 
 // 信息栏顶部选择栏（RuntimeInspector 同款页签）：对话组（信息 / 历史 / 命令与执行 / 文件）
 // 与 Guest 组（内核实验室 / 内核轨迹 / rCore 终端）之间画一条分隔线，避免七个页签平铺成一排。
-type ChatInfoTab = 'info' | 'history' | 'work' | 'files' | 'kernel' | 'terminal' | 'lab'
+type ChatInfoTab = 'info' | 'history' | 'work' | 'files' | 'kernel' | 'terminal' | 'lab' | 'team'
 const chatInfoTarget = computed(() => chatStore.workspaceTarget)
 const guestTarget = computed(() => chatInfoTarget.value === 'rcore')
 const chatInfoTabs = computed<Array<{ id: ChatInfoTab; label: string; group: 'chat' | 'guest'; icon: Component }>>(() => [
@@ -1585,6 +1604,7 @@ const chatInfoTabs = computed<Array<{ id: ChatInfoTab; label: string; group: 'ch
   ...(guestTarget.value
     ? [
         { id: 'lab' as const, label: '内核实验室', group: 'guest' as const, icon: DataAnalysis },
+        { id: 'team' as const, label: '协作拓扑', group: 'guest' as const, icon: Share },
         { id: 'kernel' as const, label: '内核轨迹', group: 'guest' as const, icon: Cpu },
         { id: 'terminal' as const, label: 'rCore 终端', group: 'guest' as const, icon: Monitor }
       ]
@@ -1607,7 +1627,7 @@ watch(chatInfoTarget, target => {
   resetP16Probe()
   // 切到 rCore 时落在文件页签；切回本机保留当前页签，只把面板换成本机视图。
   if (target === 'rcore') chatInfoTab.value = 'files'
-  else if (chatInfoTab.value === 'lab') chatInfoTab.value = 'info'
+  else if (chatInfoTab.value === 'lab' || chatInfoTab.value === 'team') chatInfoTab.value = 'info'
 })
 
 // 有待审批而信息栏收起时自动展开并切到「命令与执行」，避免审批被藏住卡住整轮对话
@@ -2113,23 +2133,20 @@ const handleContextSelectTool = (ref: { callId: string; toolName?: string }) => 
   }
 }
 
-// 滚动分三种场景，各用各的曲线：
-// - snap：首屏/历史切换，立刻落位，不做动画；
-// - smooth：回到底部按钮等离散跳转，固定时长 easeOutCubic；
-// - follow：流式增长，目标持续移动，用指数阻尼逼近，避免每帧硬贴造成的抖动。
-let bottomFollower: ReturnType<typeof createDampedFollower> | null = null
+// 滚动分两种场景：
+// - snap：首屏/历史切换/新消息落位，交给状态机立刻 pin，不做动画；
+// - smooth：回到底部按钮等离散跳转，固定时长 easeOutCubic。
+// 流式增长不再走动画：状态机在 ResizeObserver 回调里同帧贴底（见 useAutoScroll）。
 let bottomTweener: ReturnType<typeof createTweenScroller> | null = null
-let followerContainer: HTMLElement | null = null
+let tweenerContainer: HTMLElement | null = null
 
-const ensureScrollers = () => {
+const ensureTweener = () => {
   const el = messagesRef.value
   if (!el) return null
-  if (followerContainer !== el || !bottomFollower || !bottomTweener) {
-    bottomFollower?.cancel()
+  if (tweenerContainer !== el || !bottomTweener) {
     bottomTweener?.cancel()
-    bottomFollower = createDampedFollower(el)
     bottomTweener = createTweenScroller(el)
-    followerContainer = el
+    tweenerContainer = el
   }
   return el
 }
@@ -2146,30 +2163,25 @@ const scheduleScroll = (run: () => void) => {
   })
 }
 
-/** 立刻贴底，不做动画。 */
+/** 立刻贴底并恢复跟随，不做动画。 */
 const snapToBottom = () => {
   scheduleScroll(() => {
-    if (!ensureScrollers()) return
     bottomTweener?.cancel()
-    bottomFollower?.snap()
+    autoScroll.resume()
   })
 }
 
-/** 带缓动贴底（回到底部按钮）。 */
+/** 带缓动贴底（回到底部按钮）。动画期间标记为程序化滚动，结束后按几何重新判定。 */
 const smoothToBottom = () => {
   scheduleScroll(() => {
-    const el = ensureScrollers()
+    const el = ensureTweener()
     if (!el) return
-    bottomFollower?.cancel()
-    bottomTweener?.scrollTo(el.scrollHeight, { duration: 360 })
+    autoScroll.beginProgrammatic()
+    bottomTweener?.scrollTo(el.scrollHeight, {
+      duration: 360,
+      onDone: () => autoScroll.endProgrammatic()
+    })
   })
-}
-
-/** 流式跟随时请求贴底；已在跟随中不会重复启动。 */
-const followToBottom = () => {
-  if (!viewActive || !ensureScrollers()) return
-  bottomTweener?.cancel()
-  bottomFollower?.follow()
 }
 
 const scrollToBottom = (behavior: ScrollBehavior = 'auto') => {
@@ -2197,6 +2209,9 @@ watch(
     const latest = chatStore.messages[newLen - 1]
     const isUserMessage = latest?.role === 'user'
 
+    // 消息行整体增删：重新观测新的子节点，否则 ResizeObserver 只盯旧节点。
+    autoScroll.reobserve()
+
     if (isNearBottom.value || isUserMessage) {
       // 新消息整体落位：一次性跳转用 snap，不做动画。
       snapToBottom()
@@ -2219,45 +2234,30 @@ const tailGrowthSignature = computed(() => {
 })
 
 watch(tailGrowthSignature, () => {
-  // 流式增长：阻尼跟随，而不是每帧硬贴底。
-  if (isNearBottom.value) followToBottom()
+  // 流式增长：交给状态机在布局后同帧贴底；内容未触发尺寸变化时这里补一次测量。
+  autoScroll.notifyContentGrew()
 }, { flush: 'post' })
 
-// 跟随迟滞：只有用户主动上滚才脱离跟随，只有真正触底才恢复；
-// 流式增长落在滚动事件之间时位置短暂偏离底部，不再误判为「用户已离开」。
-let lastMessagesScrollTop = 0
-const checkScrollState = () => {
-  if (!messagesRef.value) return
-  const { scrollTop, scrollHeight, clientHeight } = messagesRef.value
-  isNearBottom.value = nextFollowState(isNearBottom.value, scrollTop, lastMessagesScrollTop,
-    scrollHeight - clientHeight - scrollTop)
-  lastMessagesScrollTop = scrollTop
-  if (isNearBottom.value) pendingMessageCount.value = 0
-  // 用户一旦脱离底部，立刻停掉阻尼跟随，别跟用户抢滚动条。
-  if (!isNearBottom.value) {
-    bottomFollower?.cancel()
-    bottomTweener?.cancel()
-  }
-}
+// 跟随状态由状态机维护（滚轮上滚 / 选中文本 → 暂停；滚到底 → 恢复）。
+// 这里只负责把「未读计数」和补间动画跟状态对齐。
+watch(autoScroll.userScrolled, scrolled => {
+  if (!scrolled) pendingMessageCount.value = 0
+})
 
-// 滚轮/触摸/键盘意图比 scroll 事件更早到达，先一步停掉动画，手感才跟手。
+// 触摸与键盘意图比 scroll 事件更早到达：先一步停掉回底补间，避免跟用户抢滚动条。
+// 滚轮由状态机自己处理（会顺带暂停跟随）。
 const cancelScrollAnimations = () => {
-  bottomFollower?.cancel()
   bottomTweener?.cancel()
+  autoScroll.clearProgrammatic()
 }
 
 const bindMessagesScroll = () => {
   if (!messagesRef.value) return
   const el = messagesRef.value
-  el.removeEventListener('scroll', checkScrollState)
-  el.addEventListener('scroll', checkScrollState)
-  el.removeEventListener('wheel', cancelScrollAnimations)
-  el.addEventListener('wheel', cancelScrollAnimations, { passive: true })
   el.removeEventListener('touchstart', cancelScrollAnimations)
   el.addEventListener('touchstart', cancelScrollAnimations, { passive: true })
   el.removeEventListener('keydown', cancelScrollAnimations)
   el.addEventListener('keydown', cancelScrollAnimations)
-  checkScrollState()
 }
 
 watch(
@@ -2513,7 +2513,6 @@ onDeactivated(() => {
   stopContextPanelResize()
   if (pendingScrollFrame !== null) window.cancelAnimationFrame(pendingScrollFrame)
   pendingScrollFrame = null
-  bottomFollower?.cancel()
   bottomTweener?.cancel()
   cancelAnimationFrame(heroSettleFrame)
   if (heroSettleTimer) clearTimeout(heroSettleTimer)
@@ -2556,12 +2555,9 @@ onUnmounted(() => {
   pendingScrollFrame = null
   workflowProgressState.reset()
   invalidateWorkflowResultRequest()
-  bottomFollower?.cancel()
   bottomTweener?.cancel()
   if (messagesRef.value) {
     const el = messagesRef.value
-    el.removeEventListener('scroll', checkScrollState)
-    el.removeEventListener('wheel', cancelScrollAnimations)
     el.removeEventListener('touchstart', cancelScrollAnimations)
     el.removeEventListener('keydown', cancelScrollAnimations)
   }

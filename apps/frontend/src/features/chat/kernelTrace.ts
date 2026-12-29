@@ -47,7 +47,7 @@ function laneFor(tool: string): KernelTraceLane {
   if (/^kernel[._]context[._]/.test(tool)) return 'context'
   if (/^kernel[._]capability[._]|^kernel[._]file[._]grant/.test(tool)) return 'capability'
   if (/^kernel[._]file[._]/.test(tool)) return 'file'
-  if (/^kernel[._](agent|domain)[._]/.test(tool)) return 'process'
+  if (/^kernel[._](agent|domain|patrol|team)[._]/.test(tool)) return 'process'
   return 'bridge'
 }
 

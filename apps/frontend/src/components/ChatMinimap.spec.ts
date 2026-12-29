@@ -187,7 +187,8 @@ describe('ChatMinimap', () => {
     expect(root.classes()).not.toContain('is-revealed')
   })
 
-  it('stays revealed while dragging through turns after the pointer leaves the rail', async () => {
+  it('stays revealed while dragging through turns and until the preview closes', async () => {
+    vi.useFakeTimers()
     const mounted = mountMinimap({ activeIndex: 0 })
     const root = mounted.get('.chat-minimap').element
     const rail = mounted.get('.chat-minimap__rail').element
@@ -200,6 +201,13 @@ describe('ChatMinimap', () => {
 
     dispatch(window, 'pointerup')
     await nextTick()
+    // 拖拽结束但预览仍在宽限期内显示时，轨道继续保持可见。
+    expect(mounted.find('.chat-minimap__preview').exists()).toBe(true)
+    expect(mounted.get('.chat-minimap').classes()).toContain('is-revealed')
+
+    await vi.advanceTimersByTimeAsync(250)
+    await nextTick()
+    expect(mounted.find('.chat-minimap__preview').exists()).toBe(false)
     expect(mounted.get('.chat-minimap').classes()).not.toContain('is-revealed')
   })
 

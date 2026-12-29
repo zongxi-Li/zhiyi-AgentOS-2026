@@ -10,6 +10,17 @@ const call = (stage: string, status = 'completed', extra: Partial<ExecutionSumma
 const message = (id: string, executionSummary: ExecutionSummaryItem[]): Pick<Message, 'id' | 'executionSummary'> => ({ id, executionSummary })
 
 describe('KernelTracePanel', () => {
+  it('groups patrol and team receipts with Guest processes', () => {
+    const rows = projectKernelTrace([message('patrol', [
+      call('kernel.patrol.start:p'), call('kernel.team.search:4'), call('kernel.team.audit:5'),
+      call('kernel.team.summary:6'), call('kernel.team.writer:7'),
+    ])])
+    expect(rows.map(row => row.label)).toEqual([
+      '监听告警并组队', '团队检索', '团队复核', '团队汇总', '团队写入报告',
+    ])
+    expect(rows.every(row => row.lane === 'process')).toBe(true)
+  })
+
   it('reconciles live results within one turn and retains reused call IDs across turns', () => {
     const rows = projectKernelTrace([
       message('a', [call('kernel_agent_subject:c', 'running'), call('kernel.agent.subject:c')]),

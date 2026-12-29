@@ -11,6 +11,10 @@
       <div class="head-right">
         <span class="meta" v-if="hasData">{{ stats }}</span>
         <div class="action-group">
+          <template v-if="stacked && hasData">
+            <button class="action-btn" type="button" title="缩小" aria-label="缩小拓扑" @click="zoomGraph(0.86)"><el-icon><Minus /></el-icon></button>
+            <button class="action-btn" type="button" title="放大" aria-label="放大拓扑" @click="zoomGraph(1.16)"><el-icon><Plus /></el-icon></button>
+          </template>
           <button v-if="hasData" class="action-btn" type="button" @click="resetView()" title="复位视图" aria-label="复位拓扑视图">
             <el-icon><RefreshRight /></el-icon>
           </button>
@@ -44,7 +48,7 @@
       <BrandEmpty :size="88" title="暂无拓扑数据" text="启动一个 ACG 引擎工作流后，这里会呈现任务步骤的执行拓扑。" />
     </div>
     <div v-else class="graph-surface">
-      <div class="graph-toolbar" aria-label="拓扑分析视图">
+      <div v-if="!stacked" class="graph-toolbar" aria-label="拓扑分析视图">
         <div class="view-mode">
           <button type="button" :class="{ active: viewMode === 'main' }" @click="setViewMode('main')">主执行链</button>
           <button v-if="!historical" type="button" :class="{ active: viewMode === 'exceptions' }" @click="setViewMode('exceptions')">异常路径</button>
@@ -63,7 +67,7 @@
       </div>
       <div class="graph-stage" :class="{ 'has-detail': detailAsideVisible }">
         <div v-if="focusMainPath && visibleBlueprint" class="graph-canvas">
-          <AcgExecutionFlow ref="executionFlow" :blueprint="visibleBlueprint" :positions="executionPositions"
+          <AcgExecutionFlow ref="executionFlow" :blueprint="visibleBlueprint" :positions="executionPositions" :stacked="stacked"
             :selected-id="detailAsideOpen ? '' : selectedNodeId" :anchor-id="contextAnchorId" :statuses="flowStatuses"
             :difference="difference" :historical="historical" :overview-on-load="useOverviewOnLoad"
             @select="onFlowSelect" @double-click="emit('nodeDoubleClicked', $event)" @zoom="zoomPercent = $event">
@@ -78,7 +82,7 @@
           </header>
           <div class="uml-card__body">
             <p v-if="cardObjective" class="uml-card__objective">{{ cardObjective }}</p>
-            <section v-if="!historical && !selectedRemoved" class="uml-card__section">
+            <section v-if="!historical && !selectedRemoved && (!stacked || runId)" class="uml-card__section">
               <h6>Token 消耗<em v-if="selectedTokenUsage">{{ selectedTokenUsage.calls }} 次调用</em></h6>
               <p v-if="tokenUsageLoading" class="uml-card__empty">正在读取模型调用记录…</p>
               <p v-else-if="!props.runId" class="uml-card__empty">当前视图未关联 Run，无模型调用记录</p>
@@ -94,7 +98,7 @@
                 <p v-if="selectedTokenUsage.models.length" class="uml-card__models">{{ selectedTokenUsage.models.join(' · ') }}</p>
               </template>
             </section>
-            <section v-if="!historical && !selectedRemoved" class="uml-card__section">
+            <section v-if="!historical && !selectedRemoved && (!stacked || selectedStepState?.outputSummary)" class="uml-card__section">
               <h6>产物</h6>
               <p v-if="selectedStepState?.outputSummary">{{ selectedStepState.outputSummary }}</p>
               <p v-else class="uml-card__empty">{{ ['completed'].includes(selectedNodeStatus) ? '暂无产物摘要' : '尚未产出' }}</p>
@@ -208,7 +212,7 @@
           </button>
         </div>
         </aside>
-        <div ref="fabRef" class="graph-fab" :class="{ expanded: controlsExpanded }" :style="!controlsExpanded && fabPos ? { left: `${fabPos.x}px`, top: `${fabPos.y}px`, right: 'auto', bottom: 'auto' } : undefined">
+        <div v-if="!stacked" ref="fabRef" class="graph-fab" :class="{ expanded: controlsExpanded }" :style="!controlsExpanded && fabPos ? { left: `${fabPos.x}px`, top: `${fabPos.y}px`, right: 'auto', bottom: 'auto' } : undefined">
           <div v-if="controlsExpanded" class="graph-fab__panel">
             <div class="legend">
               <div class="legend-group">
@@ -274,6 +278,8 @@ const props = defineProps<{
   stepStates?: AcgStepState[]
   collapsible?: boolean
   workbench?: boolean
+  /** A single ordered chain in a narrow inspector. Keep the normal Workbench layout by default. */
+  stacked?: boolean
   focusNodeId?: string | null
   runtimePhases?: Record<string, string>
   /** 关联的 Run：提供后节点详情卡片可以展示逐节点模型调用与 Token 用量 */
@@ -440,6 +446,7 @@ let executionLayoutKey = ''
 let cachedExecutionPositions = new Map<string, { x: number; y: number }>()
 const executionPositions = computed(() => {
   const nodes = executionBlueprint.value?.nodes || []
+  if (props.stacked) return new Map(nodes.map((node, index) => [node.nodeId, { x: 0, y: index * 88 }]))
   const edges = executionBlueprint.value?.edges || []
   const parents = new Map<string, string>()
   for (const state of props.historical ? [] : props.stepStates || []) {
@@ -1040,6 +1047,10 @@ const render = async (preserveCamera = false) => {
 }
 
 const resetView = (animation = true) => {
+  if (props.stacked) {
+    void showOverview()
+    return
+  }
   placeEndpointsSafely()
   if (focusMainPath.value) actualSize(animation)
   else fitWithSafePadding(animation)

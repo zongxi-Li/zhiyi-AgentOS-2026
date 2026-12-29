@@ -8,7 +8,7 @@
     :open="reasoningOpen" @toggle="reasoningOpen = ($event.target as HTMLDetailsElement).open">
     <summary>{{ block.state === 'streaming' ? '正在思考' : block.state === 'interrupted' ? '思考已中断' : '思考记录' }}</summary>
     <pre ref="reasoningElement" @wheel="markScrollIntent" @pointerdown="markScrollIntent"
-      @keydown="markScrollIntent" @scroll="handleReasoningScroll">{{ block.text }}</pre>
+      @keydown="markScrollIntent" @scroll="handleReasoningScroll">{{ reasoningText }}</pre>
     <small v-if="block.truncated">展示记录已达到长度上限，后续片段已截断</small>
   </details>
   <details v-else-if="block.kind === 'tool'" class="chat-step" :data-call-id="block.callId || undefined"
@@ -24,6 +24,7 @@ import { computed, ref, watch } from 'vue'
 import type { TranscriptBlock } from '@zhiyi/shared/chat-stream'
 import type { ExecutionSummaryItem } from '@/stores/chat'
 import { renderMarkdown } from '@/utils/markdown'
+import { formatReasoningText } from '@/utils/reasoningText'
 import { transcriptBlockLabel } from '@/utils/transcript-fold'
 import ConversationWorkFeed from './ConversationWorkFeed.vue'
 
@@ -45,6 +46,7 @@ watch([() => props.block.text, reasoningElement], ([, element]) => {
 }, { flush: 'post' })
 const item = computed(() => props.item)
 const html = computed(() => props.block.kind === 'text' ? (props.renderText || renderMarkdown)(props.block.text || '') : '')
+const reasoningText = computed(() => formatReasoningText(props.block.text || ''))
 const running = computed(() => ['streaming', 'running', 'approval_required'].includes(props.block.state))
 const label = computed(() => transcriptBlockLabel(props.block, item.value))
 </script>
@@ -56,8 +58,8 @@ const label = computed(() => transcriptBlockLabel(props.block, item.value))
 .chat-step summary { display: flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; list-style: none; }
 .chat-step summary::before { content: '›'; font-size: calc(var(--chat-font-size, 16px) * 1.1); transition: transform 140ms; }
 .chat-step[open] > summary::before { transform: rotate(90deg); }
-.chat-step[open] > summary { margin-bottom: 10px; }
-.chat-step pre { max-height: 240px; overflow: auto; white-space: pre-wrap; line-height: 1.6; margin-left: 16px; }
+.chat-step[open] > summary { margin-bottom: 8px; }
+.chat-step pre { max-height: 240px; overflow: auto; white-space: pre-wrap; line-height: 1.55; margin-left: 16px; }
 .chat-step__duration { color: var(--text-disabled); font-size: calc(var(--chat-font-size, 16px) * 0.72); }
 .chat-step__signal { width: 6px; height: 6px; border-radius: 50%; background: var(--text-disabled); }
 .chat-step__signal.active { background: var(--primary-color); animation: breathe 1.2s ease-in-out infinite; }

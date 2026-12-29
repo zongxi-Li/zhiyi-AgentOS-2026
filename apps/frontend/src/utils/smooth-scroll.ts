@@ -1,9 +1,9 @@
 /**
- * 平滑滚动工具：给「瞬移」和「每帧硬贴底」换成带缓动的滚动。
+ * 平滑滚动工具：给「瞬移」换成带缓动的滚动。
  *
- * 两类场景需要不同的曲线：
- * - 离散跳转（回到底部、minimap 定位）：固定时长 + easeOutCubic，到点即止。
- * - 流式跟随：目标持续移动，用指数阻尼（damped follow）逼近，目标变了也不用重启动画。
+ * 只服务离散跳转（回到底部按钮、minimap 定位）：固定时长 + easeOutCubic，到点即止。
+ * 流式跟随不走动画 —— 由 features/chat/useAutoScroll 的状态机在
+ * ResizeObserver 回调里同帧贴底（OpenCode 方案），看不到二次运动。
  */
 
 /** 标准 easeOutCubic：起步快、收尾稳，适合离散跳转。 */
@@ -25,6 +25,8 @@ export interface TweenScrollOptions {
   easing?: (t: number) => number
   /** 距离小于该值就直接落位，避免为 1px 启动动画。默认 2。 */
   minDistance?: number
+  /** 落位完成时回调（直接落位与动画结束都会触发；被 cancel 打断不触发）。 */
+  onDone?: () => void
 }
 
 /**
@@ -61,6 +63,7 @@ export function createTweenScroller(container: HTMLElement) {
 
     if (prefersReducedMotion() || Math.abs(distance) < minDistance) {
       setScrollTop(container, target)
+      options.onDone?.()
       return
     }
 
@@ -71,72 +74,16 @@ export function createTweenScroller(container: HTMLElement) {
     const step = (now: number) => {
       const progress = Math.min(1, (now - startedAt) / duration)
       setScrollTop(container, start + distance * easing(progress))
-      frame = progress < 1 ? window.requestAnimationFrame(step) : null
+      if (progress < 1) {
+        frame = window.requestAnimationFrame(step)
+        return
+      }
+      frame = null
+      options.onDone?.()
     }
 
     frame = window.requestAnimationFrame(step)
   }
 
   return { scrollTo, cancel }
-}
-
-export interface DampedFollowerOptions {
-  /**
-   * 每帧逼近比例（0-1）。越大跟得越紧，0.18 左右是「看得出缓动但不拖沓」的范围。
-   */
-  factor?: number
-  /** 距离小于该值就直接贴底并停止。默认 0.5。 */
-  settleThreshold?: number
-}
-
-/**
- * 流式跟随器：目标持续移动时，用指数阻尼逼近而不是每帧硬贴。
- *
- * 与补间不同，它不关心「动画进行到哪」，只关心「当前离目标多远」，
- * 所以流式输出时目标一路变远也无需重启，天然连续。
- */
-export function createDampedFollower(container: HTMLElement, options: DampedFollowerOptions = {}) {
-  const factor = options.factor ?? 0.18
-  const settleThreshold = options.settleThreshold ?? 0.5
-
-  let frame: number | null = null
-
-  const cancel = () => {
-    if (frame !== null) {
-      window.cancelAnimationFrame(frame)
-      frame = null
-    }
-  }
-
-  const step = () => {
-    const target = container.scrollHeight - container.clientHeight
-    const distance = target - container.scrollTop
-
-    if (Math.abs(distance) < settleThreshold) {
-      setScrollTop(container, target)
-      frame = null
-      return
-    }
-
-    setScrollTop(container, container.scrollTop + distance * factor)
-    frame = window.requestAnimationFrame(step)
-  }
-
-  /** 请求贴底。已在跟随中则不重复启动 —— 目标变化由每帧重读自然吸收。 */
-  const follow = () => {
-    if (prefersReducedMotion()) {
-      setScrollTop(container, container.scrollHeight)
-      return
-    }
-    if (frame !== null) return
-    frame = window.requestAnimationFrame(step)
-  }
-
-  /** 立刻贴底，不做动画（首屏加载、历史切换用）。 */
-  const snap = () => {
-    cancel()
-    setScrollTop(container, container.scrollHeight)
-  }
-
-  return { follow, snap, cancel, get active() { return frame !== null } }
 }

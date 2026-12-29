@@ -730,14 +730,23 @@ describe('ChatView ACG progress integration', () => {
   it('shows the scroll-to-bottom button when scrolled away and jumps to the latest message on click', async () => {
     chatStoreMock.messages = [{ id: 'm-1', role: 'assistant', content: '第一条回复' }]
     const { wrapper } = await mountPage('?workspace=chat&contextId=conversation_1')
+    // 挂载时会排一次 rAF 的初始贴底（snapToBottom）。先把它放完，
+    // 否则它会在我们模拟用户上滚之后才触发，把「已接管」重新恢复成跟随。
+    await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
+    await flushPromises()
     const feed = wrapper.get('.messages')
     const element = feed.element as HTMLElement
+    // 状态机（与 OpenCode 原版一致）在 handleScroll / pin 入口检查 isConnected，
+    // shallowMount 的根节点默认不在 document 里；整棵子树挂上去，保持 Vue patch 的父子关系。
+    document.body.appendChild(wrapper.element)
     const defineMetric = (key: string, value: number) => Object.defineProperty(element, key, { configurable: true, value })
     defineMetric('scrollHeight', 3000)
     defineMetric('clientHeight', 600)
 
-    // 初始贴底：按钮不出现
-    defineMetric('scrollTop', 2000)
+    // 初始贴底：按钮不出现。
+    // 新语义（OpenCode 状态机）下「是否贴底」按几何判定：maxScroll = 3000 - 600 = 2400，
+    // 任何不在底部的 scroll 事件都算用户接管，所以初始必须真的停在底部。
+    defineMetric('scrollTop', 2400)
     await feed.trigger('scroll')
     expect(wrapper.find('[data-testid="chat-scroll-to-bottom"]').exists()).toBe(false)
 
@@ -757,6 +766,7 @@ describe('ChatView ACG progress integration', () => {
     await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
     await flushPromises()
     expect(element.scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 2400 }))
+    wrapper.element.remove()
     wrapper.unmount()
   })
 
@@ -910,6 +920,11 @@ describe('ChatView ACG progress integration', () => {
       {id:'tool:a',kind:'tool',callId:'a',toolName:'get_command_output',state:'background'}]}]
     const {wrapper}=await mountPage('?workspace=chat')
     const scroller=wrapper.get('.messages').element as HTMLElement & {scrollTo: (options:{top:number}) => void}
+    // 状态机只在容器真的可滚动、且已挂进 document 时才贴底；jsdom 默认两者都不满足。
+    document.body.appendChild(wrapper.element)
+    Object.defineProperty(scroller,'scrollHeight',{configurable:true,value:3000})
+    Object.defineProperty(scroller,'clientHeight',{configurable:true,value:600})
+    Object.defineProperty(scroller,'scrollTop',{configurable:true,value:1000})
     const scrollTo=vi.fn(scroller.scrollTo.bind(scroller))
     scroller.scrollTo=scrollTo
     chatStoreMock.messages[0]!.transcript!.push(
@@ -920,6 +935,7 @@ describe('ChatView ACG progress integration', () => {
     expect(scrollTo).toHaveBeenCalled()
     const lastCall=scrollTo.mock.calls.at(-1)![0] as {top?:number}
     expect(typeof lastCall.top).toBe('number')
+    wrapper.element.remove()
     wrapper.unmount()
   })
 
@@ -968,7 +984,10 @@ describe('ChatView ACG progress integration', () => {
 
     chatStoreMock.workspaceTarget = 'rcore'
     await flushPromises()
-    expect(labels()).toEqual(['信息', '历史', '命令与执行', '文件', '内核实验室', '内核轨迹', 'rCore 终端'])
+    expect(labels()).toEqual(['信息', '历史', '命令与执行', '文件', '内核实验室', '协作拓扑', '内核轨迹', 'rCore 终端'])
+    await tab('协作拓扑').trigger('click')
+    expect(wrapper.get('[role="tabpanel"][aria-label="协作拓扑"]').isVisible()).toBe(true)
+    await tab('文件').trigger('click')
     // 对话组与 Guest 组之间有一条分隔线；实验室页签带采样状态点。
     expect(wrapper.findAll('.chat-info-dock__tab-divider')).toHaveLength(1)
     expect(wrapper.find('.chat-info-dock__tab-dot').exists()).toBe(true)
@@ -978,6 +997,19 @@ describe('ChatView ACG progress integration', () => {
     expect(mounted('LocalFileExplorer').exists()).toBe(false)
     expect(mounted('GuestTerminal').exists()).toBe(true)
     expect(mounted('LocalTerminal').exists()).toBe(false)
+    const guestFiles = wrapper.get<HTMLElement>('[role="tabpanel"][aria-label="Guest 文件预览"]')
+    const guestTerminal = wrapper.get<HTMLElement>('[role="tabpanel"][aria-label="rCore 终端"]')
+    const visiblePanels = () => [guestFiles, guestTerminal].filter(panel => panel.element.style.display !== 'none')
+      .map(panel => panel.attributes('aria-label'))
+    const terminalNode = mounted('GuestTerminal').element
+    expect(guestFiles.element.contains(mounted('GuestFileExplorer').element)).toBe(true)
+    expect(guestTerminal.element.contains(terminalNode)).toBe(true)
+    expect(visiblePanels()).toEqual(['Guest 文件预览'])
+    await tab('rCore 终端').trigger('click')
+    expect(visiblePanels()).toEqual(['rCore 终端'])
+    await tab('文件').trigger('click')
+    expect(mounted('GuestTerminal').element).toBe(terminalNode)
+    expect(visiblePanels()).toEqual(['Guest 文件预览'])
     await tab('内核轨迹').trigger('click')
     expect(wrapper.get('[aria-label="内核轨迹"]').isVisible()).toBe(true)
     expect(mounted('KernelTracePanel').attributes('target')).toBe('rcore')

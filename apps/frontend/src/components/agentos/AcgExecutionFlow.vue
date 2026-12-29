@@ -16,6 +16,7 @@ const props = defineProps<{
   difference?: GraphDifference | null
   historical?: boolean
   overviewOnLoad?: boolean
+  stacked?: boolean
 }>()
 const emit = defineEmits<{ select: [id: string]; doubleClick: [id: string]; zoom: [percent: number] }>()
 const flow = useVueFlow()
@@ -138,6 +139,9 @@ watch([() => props.blueprint.graphId, () => props.blueprint.graphVersion], () =>
 })
 watch(() => props.selectedId, id => { expandedId.value = id; placeNodes() })
 watch(() => [props.blueprint, props.positions, props.statuses, props.difference, props.historical], placeNodes, { immediate: true, deep: true })
+watch(() => props.blueprint.nodes.length, () => {
+  if (props.stacked && !props.selectedId) void initialView()
+})
 watch(() => props.anchorId, id => {
   // Explicit node selection owns its own camera request. Execution advancing
   // without a selection follows the new active node once, not on every poll.
@@ -145,7 +149,7 @@ watch(() => props.anchorId, id => {
 })
 watch(() => [flow.dimensions.value.width, flow.dimensions.value.height], ([width, height], [oldWidth, oldHeight]) => {
   if (width <= 0 || height <= 0) return
-  if (focusRequest || oldWidth <= 0 || oldHeight <= 0) {
+  if (focusRequest || oldWidth <= 0 || oldHeight <= 0 || props.stacked) {
     if (props.overviewOnLoad && !focusRequest && !props.selectedId) void initialView()
     else void actualSize(focusRequest?.id || props.selectedId || props.anchorId, 0)
     return
@@ -179,7 +183,7 @@ defineExpose({ actualSize, overview, zoomBy, close })
     @nodes-initialized="onNodesInitialized"
     @node-double-click="emit('doubleClick', $event.node.id)" @pane-click="close">
     <template #node-execution="{ id, data }">
-      <AcgExecutionNode :id="id" :name="data.name" :status="data.status" :status-label="data.label"
+      <AcgExecutionNode :id="id" :name="data.name" :status="data.status" :status-label="data.label" :stacked="stacked"
         :expanded="expandedId === id" :has-detail="selectedId === id" @toggle="toggle(id)"
         @dimensions="onDimensions(id, $event)" @collapsed="collapsed(id)">
         <slot v-if="selectedId === id" name="detail" />
