@@ -18,7 +18,7 @@ import { useWorkflowRunsStore } from '@/stores/workflowRuns'
 import { conversationApi } from '@/services/api/conversation'
 import { getConversationWorkspace, setConversationWorkspace, type ConversationWorkspaceMode } from '@/utils/conversationWorkspace'
 import { conversationBindings, mergeDraftBindings, isActiveRunStatus } from '@/features/workspace/session'
-import { toolDescription, applyTranscript, appendContextStep, createStreamBatcher, mergeResponseTimings, workingContext, contextUsage, contextComposition, type ContextComposition, type ContextUsage } from '@zhiyi/shared/chat-stream'
+import { toolDescription, applyTranscript, appendContextStep, mergeResponseTimings, workingContext, contextUsage, contextComposition, type ContextComposition, type ContextUsage } from '@zhiyi/shared/chat-stream'
 
 import {
   restoreMessageMetadata, type ChatApproval, type CompactionStatus, type ExecutionSummaryItem,
@@ -824,7 +824,6 @@ export const useChatStore = defineStore('chat', () => {
     }
 
     const streamController = new AbortController()
-    let batcher: ReturnType<typeof createStreamBatcher<ChatStreamEvent>> | undefined
     activeStreamController = streamController
     activeRequestId = null
     let stopRequested = false
@@ -861,9 +860,7 @@ export const useChatStore = defineStore('chat', () => {
           return
         }
       }
-      batcher = createStreamBatcher(applyStreamEvent)
       for await (const event of followChatExecution(execution.chatExecutionId, streamController.signal, () => {
-        batcher?.flush()
         const message = ownedMessage()
         if (message) { message.streamActivity = 'waiting'; message.streamPhase = '连接已断开，正在恢复进度' }
       })) {
@@ -873,9 +870,9 @@ export const useChatStore = defineStore('chat', () => {
           streamMessage.responseTimings = mergeResponseTimings({...streamMessage.responseTimings},
             {browserFirstReceiveMs: performance.now() - browserStartedAt})
         }
-        batcher.accept(event)
+        // 文本增量已由服务端按帧合并；这里直接应用，避免再叠加一层定时器导致掉帧和额外延迟。
+        applyStreamEvent(event)
       }
-      batcher.flush()
       if (terminal === 'done') {
         if (!streamMessage.content) {
           failStream('AI 返回了空响应，请重试')
@@ -887,15 +884,12 @@ export const useChatStore = defineStore('chat', () => {
         failStream('流式响应意外结束，请重试')
       }
     } catch (e) {
-      batcher?.flush()
       if ((e as Error).name === 'AbortError') {
         failStream('已停止生成', 'cancelled')
       } else {
         failStream('流式请求失败: ' + (e as Error).message)
       }
     } finally {
-      batcher?.flush()
-      batcher?.dispose()
       const message = ownedMessage()
       if (message) message.streamActivity = 'complete'
       if (message?.thinkingState === 'thinking') {
