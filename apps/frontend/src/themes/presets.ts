@@ -1,4 +1,4 @@
-export type ColorSchemeId = 'codex-dark' | 'one-dark-modern' | 'claude-warm' | 'tea-green' | 'blue-purple'
+export type ColorSchemeId = 'codex-dark' | 'one-dark-modern' | 'catppuccin-mocha' | 'claude-warm' | 'tea-green' | 'blue-purple'
 
 export interface ColorScheme {
   id: ColorSchemeId
@@ -249,6 +249,135 @@ const oneDarkModern: ColorScheme = {
   },
 }
 
+// Catppuccin Mocha — 取自官方调色板（catppuccin/palette），与 Codex 桌面端「Catppuccin +
+// #CBA6F7 强调色」同一套值：强调色 Mauve、背景 Base、前景 Text。
+// 关键差异：Mauve 是浅紫，白字压在上面对比度仅 2.03:1，所以 --on-primary 用 Base 深色（8.08:1）。
+// 另：Codex 的质感是「无辉光」，因此不继承 darkTextPalette 的 --interface-text-glow。
+const catppuccinMocha: ColorScheme = {
+  id: 'catppuccin-mocha',
+  name: '奶咖紫',
+  nameEn: 'Catppuccin Mocha',
+  previewColor: '#CBA6F7',
+  bodyBackground: 'none',
+  variables: {
+    '--text-primary': '#CDD6F4',
+    '--text-regular': '#BAC2DE',
+    '--text-secondary': '#A6ADC8',
+    '--text-muted': '#9399B2',
+    '--text-disabled': '#6C7086',
+    '--app-topbar-text': 'var(--text-regular)',
+    '--app-topbar-muted': 'var(--text-muted)',
+    '--el-text-color-primary': 'var(--text-primary)',
+    '--el-text-color-regular': 'var(--text-regular)',
+    '--el-text-color-secondary': 'var(--text-secondary)',
+    '--el-text-color-placeholder': 'var(--text-muted)',
+    '--el-text-color-disabled': 'var(--text-disabled)',
+    '--sem-text-1': 'var(--text-primary)',
+    '--sem-text-2': 'var(--text-secondary)',
+    '--sem-text-3': 'var(--text-muted)',
+    '--interface-text-glow': 'none',
+
+    '--primary-color': '#CBA6F7',
+    '--primary-hover': '#D1B1F8',
+    '--primary-active': '#B393DB',
+    '--primary-fade': 'rgba(203, 166, 247, 0.18)',
+    '--primary-line': 'rgba(203, 166, 247, 0.45)',
+
+    '--accent-color': '#CBA6F7',
+    '--accent-fade': 'rgba(203, 166, 247, 0.14)',
+
+    // Base / Mantle / Surface0 — Codex 的层次极浅，卡片只比画布亮一档
+    '--bg-app': '#1E1E2E',
+    '--bg-sidebar': '#181825',
+    '--bg-card': '#252636',
+    '--bg-panel': '#313244',
+    '--bg-input': '#181825',
+    '--bg-glass': 'rgba(30, 30, 46, 0.88)',
+    '--surface-solid': 'var(--bg-card)',
+    '--surface-raised': 'color-mix(in srgb, var(--bg-card) 88%, transparent)',
+    '--surface-subtle': 'color-mix(in srgb, var(--bg-panel) 80%, transparent)',
+    '--surface-hover': 'var(--bg-panel)',
+    '--overlay-backdrop': 'rgba(17, 17, 27, 0.72)',
+    '--shadow-color': 'rgba(17, 17, 27, 0.3)',
+    '--on-primary': '#1E1E2E',
+    '--app-layout-bg': 'var(--bg-app)',
+    '--sidebar-bg': 'rgba(24, 24, 37, 0.98)',
+    '--drawer-bg': 'rgba(24, 24, 37, 0.99)',
+    '--sidebar-border': 'rgba(49, 50, 68, 0.9)',
+    '--scrollbar-thumb': 'rgba(205, 214, 244, 0.08)',
+    '--scrollbar-thumb-hover': 'rgba(205, 214, 244, 0.2)',
+
+    '--selection-bg': 'rgba(203, 166, 247, 0.32)',
+    '--selection-text': '#1E1E2E',
+
+    '--app-topbar-bg': '#181825',
+    '--app-topbar-border': '#262637',
+    '--app-topbar-hover': '#252636',
+    '--app-topbar-active': '#313244',
+    '--app-topbar-focus-ring': 'rgba(203, 166, 247, 0.34)',
+    '--app-topbar-focus-border': '#CBA6F7',
+    '--app-topbar-input-bg': '#252636',
+    '--app-topbar-input-bg-hover': '#313244',
+    '--app-topbar-input-border': '#313244',
+    '--app-topbar-kbd-bg': '#313244',
+    '--app-topbar-logo-bg': '#252636',
+
+    '--border-light': '#313244',
+    '--border-hover': '#45475A',
+    '--border-focus': 'rgba(203, 166, 247, 0.68)',
+    '--border-color': 'var(--border-light)',
+    '--color-primary': 'var(--primary-color)',
+
+    '--success': '#A6E3A1',
+    '--warning': '#F9E2AF',
+    '--danger': '#F38BA8',
+    '--info': '#89B4FA',
+    '--success-fade': 'color-mix(in srgb, var(--success) 12%, transparent)',
+    '--warning-fade': 'color-mix(in srgb, var(--warning) 12%, transparent)',
+    '--danger-fade': 'color-mix(in srgb, var(--danger) 12%, transparent)',
+    '--info-fade': 'color-mix(in srgb, var(--info) 12%, transparent)',
+
+    '--shadow-sm': '0 1px 2px rgba(17, 17, 27, 0.45)',
+    '--shadow-md': '0 10px 26px rgba(17, 17, 27, 0.5)',
+    '--shadow-lg': '0 20px 52px rgba(17, 17, 27, 0.6)',
+    '--shadow-glow': '0 10px 24px rgba(203, 166, 247, 0.22)',
+
+    '--el-color-primary': '#CBA6F7',
+    '--el-color-primary-light-3': '#D1B1F8',
+    '--el-color-primary-light-5': '#DBC1F9',
+    '--el-color-primary-light-7': '#52476A',
+    '--el-color-primary-light-8': '#443C5A',
+    '--el-color-primary-light-9': '#36314A',
+    '--el-color-primary-dark-2': '#A285C6',
+    '--el-bg-color': '#1E1E2E',
+    '--el-bg-color-page': '#181825',
+    '--el-bg-color-overlay': '#313244',
+    '--el-fill-color-blank': '#252636',
+    '--el-fill-color': '#313244',
+    '--el-fill-color-light': '#3A3B52',
+    '--el-fill-color-lighter': '#45475A',
+    '--el-fill-color-extra-light': '#4E5068',
+    '--el-fill-color-dark': '#181825',
+    '--el-fill-color-darker': '#11111B',
+    '--el-fill-color-disabled': '#252636',
+    '--el-border-color': '#313244',
+    '--el-border-color-light': '#3A3B52',
+    '--el-border-color-lighter': '#35364A',
+    '--el-border-color-extra-light': '#2E2F41',
+    '--el-border-color-dark': '#45475A',
+    '--el-border-color-darker': '#585B70',
+    '--el-mask-color': 'rgba(17, 17, 27, 0.72)',
+    // Semantic status tokens — Catppuccin Mocha 的 Green/Blue/Yellow/Peach/Red/Lavender/Teal。
+    '--sem-success': '#A6E3A1',
+    '--sem-running': '#89B4FA',
+    '--sem-waiting': '#F9E2AF',
+    '--sem-retry': '#FAB387',
+    '--sem-failed': '#F38BA8',
+    '--sem-artifact': '#B4BEFE',
+    '--sem-flow': '#94E2D5',
+  },
+}
+
 const claudeWarm: ColorScheme = {
   id: 'claude-warm',
   name: 'Claude 暖橙',
@@ -459,14 +588,14 @@ const bluePurple: ColorScheme = {
   },
 }
 
-export const colorSchemes: ColorScheme[] = [codexDark, oneDarkModern, claudeWarm, bluePurple, teaGreen]
+export const colorSchemes: ColorScheme[] = [codexDark, oneDarkModern, catppuccinMocha, claudeWarm, bluePurple, teaGreen]
 
 export function getColorScheme(id: ColorSchemeId): ColorScheme {
   return colorSchemes.find((s) => s.id === id) || codexDark
 }
 
 // 深色方案名单：主题应用（useTheme）与品牌标浅色反相（useBrand）共用这一个口径。
-export const DARK_COLOR_SCHEMES: ColorSchemeId[] = ['codex-dark', 'one-dark-modern']
+export const DARK_COLOR_SCHEMES: ColorSchemeId[] = ['codex-dark', 'one-dark-modern', 'catppuccin-mocha']
 
 export function isDarkColorScheme(id: string): boolean {
   return DARK_COLOR_SCHEMES.includes(id as ColorSchemeId)

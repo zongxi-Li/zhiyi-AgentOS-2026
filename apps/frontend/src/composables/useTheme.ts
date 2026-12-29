@@ -1,12 +1,42 @@
 import { ref } from 'vue'
 import { getColorScheme, isDarkColorScheme, type ColorSchemeId } from '@/themes/presets'
 
+export type ColorMode = 'light' | 'system' | 'dark'
+
 const currentScheme = ref<ColorSchemeId>('codex-dark')
+const currentColorMode = ref<ColorMode>('dark')
 const CODEX_DARK_MIGRATION_KEY = 'theme.codex_dark_v1'
 const PUBLIC_LIGHT_SCHEME_KEY = 'theme.public_light_scheme'
+const PUBLIC_LAST_DARK_SCHEME_KEY = 'theme.public_last_dark_scheme'
 
 function isColorSchemeId(value: unknown): value is ColorSchemeId {
-  return value === 'codex-dark' || value === 'one-dark-modern' || value === 'claude-warm' || value === 'tea-green' || value === 'blue-purple'
+  return value === 'codex-dark' || value === 'one-dark-modern' || value === 'catppuccin-mocha' || value === 'claude-warm' || value === 'tea-green' || value === 'blue-purple'
+}
+
+export function isColorMode(value: unknown): value is ColorMode {
+  return value === 'light' || value === 'system' || value === 'dark'
+}
+
+function savedSchemeForTone(dark: boolean): ColorSchemeId {
+  try {
+    const saved = localStorage.getItem(dark ? PUBLIC_LAST_DARK_SCHEME_KEY : PUBLIC_LIGHT_SCHEME_KEY)
+    if (isColorSchemeId(saved) && isDarkColorScheme(saved) === dark) return saved
+  } catch {
+    // 存储不可用时回退默认方案。
+  }
+  return dark ? 'codex-dark' : 'blue-purple'
+}
+
+function systemPrefersDark(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true
+  return window.matchMedia('(prefers-color-scheme: dark)').matches
+}
+
+/** 把颜色模式（含跟随系统）解析成同明暗阵营里最近使用的具体方案。 */
+export function resolveSchemeForColorMode(mode: ColorMode, preferred?: ColorSchemeId): ColorSchemeId {
+  const dark = mode === 'system' ? systemPrefersDark() : mode === 'dark'
+  if (preferred && isDarkColorScheme(preferred) === dark) return preferred
+  return savedSchemeForTone(dark)
 }
 
 export function applyFontSize(fontSize: number): void {
@@ -58,9 +88,10 @@ function applySchemeVariables(schemeId: ColorSchemeId): void {
   root.style.setProperty('--surface-raised', 'color-mix(in srgb, var(--bg-card) 88%, transparent)')
   root.style.setProperty('--surface-subtle', 'color-mix(in srgb, var(--bg-panel) 80%, transparent)')
   root.style.setProperty('--surface-hover', 'var(--bg-panel)')
-  root.style.setProperty('--overlay-backdrop', isDark ? 'rgba(8, 9, 18, 0.72)' : 'rgba(31, 30, 29, 0.42)')
-  root.style.setProperty('--shadow-color', isDark ? 'rgba(8, 9, 18, 0.22)' : 'rgba(31, 30, 29, 0.08)')
-  root.style.setProperty('--on-primary', '#FFFFFF')
+  root.style.setProperty('--overlay-backdrop', scheme.variables['--overlay-backdrop'] ?? (isDark ? 'rgba(8, 9, 18, 0.72)' : 'rgba(31, 30, 29, 0.42)'))
+  root.style.setProperty('--shadow-color', scheme.variables['--shadow-color'] ?? (isDark ? 'rgba(8, 9, 18, 0.22)' : 'rgba(31, 30, 29, 0.08)'))
+  // 浅色强调色（如 Catppuccin Mauve）配白字对比度不足，方案自带 --on-primary 时以方案为准。
+  root.style.setProperty('--on-primary', scheme.variables['--on-primary'] ?? '#FFFFFF')
   root.style.setProperty('--border-color', 'var(--border-light)')
   root.style.setProperty('--color-primary', 'var(--primary-color)')
   root.style.setProperty('--success-fade', 'color-mix(in srgb, var(--success) 12%, transparent)')
@@ -103,20 +134,51 @@ function applySchemeVariables(schemeId: ColorSchemeId): void {
   }
   // 弈章等主题变体资产由 useBrand 监听 data-color-scheme 即时换图，这里只负责写属性。
   root.dataset.colorScheme = scheme.id
+  // 明暗阵营统一由 useTheme 声明，组件派生阴影/高光时不再按主题 ID 分别硬编码。
+  root.dataset.colorTone = isDark ? 'dark' : 'light'
   root.style.colorScheme = isDark ? 'dark' : 'light'
   document.body.style.backgroundImage = scheme.bodyBackground
   document.body.style.backgroundColor = scheme.variables['--bg-app']
-  if (!isDark) localStorage.setItem(PUBLIC_LIGHT_SCHEME_KEY, scheme.id)
+  // 记住明暗两个阵营各自最后使用的方案，颜色模式切换时零丢失去回切。
+  try {
+    localStorage.setItem(isDark ? PUBLIC_LAST_DARK_SCHEME_KEY : PUBLIC_LIGHT_SCHEME_KEY, scheme.id)
+  } catch {
+    // 存储不可用时仅影响跨明暗模式的记忆，不影响当前主题应用。
+  }
   currentScheme.value = scheme.id
+}
+
+let systemThemeMedia: MediaQueryList | null = null
+
+function ensureSystemThemeListener(): void {
+  if (systemThemeMedia || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+  systemThemeMedia = window.matchMedia('(prefers-color-scheme: dark)')
+  const handleSystemChange = (): void => {
+    if (currentColorMode.value !== 'system') return
+    applySchemeVariables(resolveSchemeForColorMode('system'))
+  }
+  if (typeof systemThemeMedia.addEventListener === 'function') {
+    systemThemeMedia.addEventListener('change', handleSystemChange)
+  } else if (typeof systemThemeMedia.addListener === 'function') {
+    systemThemeMedia.addListener(handleSystemChange)
+  }
 }
 
 export function useTheme() {
   function applyColorScheme(schemeId: ColorSchemeId): void {
+    currentColorMode.value = isDarkColorScheme(schemeId) ? 'dark' : 'light'
     applySchemeVariables(schemeId)
   }
 
-  function setPersistedColorScheme(schemeId: ColorSchemeId): void {
+  function setColorMode(mode: ColorMode, preferred?: ColorSchemeId): ColorSchemeId {
+    currentColorMode.value = mode
+    const schemeId = resolveSchemeForColorMode(mode, preferred ?? currentScheme.value)
     applySchemeVariables(schemeId)
+    return schemeId
+  }
+
+  function setPersistedColorScheme(schemeId: ColorSchemeId): void {
+    applyColorScheme(schemeId)
 
     let settings: Record<string, unknown> = {}
     const saved = localStorage.getItem('appSettings')
@@ -129,46 +191,56 @@ export function useTheme() {
       }
     }
     settings.colorScheme = schemeId
+    settings.colorMode = isDarkColorScheme(schemeId) ? 'dark' : 'light'
     localStorage.setItem('appSettings', JSON.stringify(settings))
   }
 
   function toggleColorScheme(): void {
-    if (currentScheme.value === 'codex-dark') {
-      const savedLightScheme = localStorage.getItem(PUBLIC_LIGHT_SCHEME_KEY)
-      const nextLightScheme = isColorSchemeId(savedLightScheme) && savedLightScheme !== 'codex-dark'
-        ? savedLightScheme
-        : 'blue-purple'
-      setPersistedColorScheme(nextLightScheme)
-      return
-    }
-    setPersistedColorScheme('codex-dark')
+    const nextIsDark = !isDarkColorScheme(currentScheme.value)
+    setPersistedColorScheme(savedSchemeForTone(nextIsDark))
   }
 
-  return { currentScheme, applyColorScheme, setPersistedColorScheme, toggleColorScheme }
+  return {
+    currentScheme,
+    currentColorMode,
+    applyColorScheme,
+    setColorMode,
+    setPersistedColorScheme,
+    toggleColorScheme
+  }
 }
 
 export function initTheme(): void {
   const saved = localStorage.getItem('appSettings')
   if (!saved) {
     localStorage.setItem(CODEX_DARK_MIGRATION_KEY, '1')
+    currentColorMode.value = 'dark'
     applySchemeVariables('codex-dark')
     applyFontSize(14)
+    ensureSystemThemeListener()
     return
   }
   try {
     const parsed = JSON.parse(saved)
     if (!localStorage.getItem(CODEX_DARK_MIGRATION_KEY)) {
       parsed.colorScheme = 'codex-dark'
+      parsed.colorMode = 'dark'
       localStorage.setItem('appSettings', JSON.stringify(parsed))
       localStorage.setItem(CODEX_DARK_MIGRATION_KEY, '1')
     }
-    const schemeId: ColorSchemeId = parsed.colorScheme || 'codex-dark'
-    applySchemeVariables(schemeId)
+    const savedScheme: ColorSchemeId = isColorSchemeId(parsed.colorScheme) ? parsed.colorScheme : 'codex-dark'
+    const savedMode: ColorMode = isColorMode(parsed.colorMode)
+      ? parsed.colorMode
+      : isDarkColorScheme(savedScheme) ? 'dark' : 'light'
+    currentColorMode.value = savedMode
+    applySchemeVariables(resolveSchemeForColorMode(savedMode, savedScheme))
     applyFontSize(Number(parsed.fontSize) || 14)
   } catch {
+    currentColorMode.value = 'dark'
     applySchemeVariables('codex-dark')
     applyFontSize(14)
   }
+  ensureSystemThemeListener()
 }
 
 export { type ColorSchemeId }

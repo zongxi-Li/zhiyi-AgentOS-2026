@@ -435,7 +435,8 @@ html, body, #app {
 .el-button--primary:not(.composer-send) {
   background: var(--primary-color) !important;
   border-color: var(--primary-color) !important;
-  color: #fff !important;
+  /* 走 --on-primary 而非硬编码白字：浅色强调色（如 Catppuccin Mauve）配白字对比度不足 */
+  color: var(--on-primary) !important;
   box-shadow: none;
 }
 
@@ -490,17 +491,20 @@ html, body, #app {
 
 /* Codex Dark — shared component surfaces */
 html[data-color-scheme='codex-dark'] body,
+html[data-color-scheme='catppuccin-mocha'] body,
 html[data-color-scheme='one-dark-modern'] body {
   background-color: var(--bg-app);
   text-shadow: var(--interface-text-glow, none);
 }
 
 html[data-color-scheme='codex-dark'] :is(.cm-editor, .xterm, pre, code),
+html[data-color-scheme='catppuccin-mocha'] :is(.cm-editor, .xterm, pre, code),
 html[data-color-scheme='one-dark-modern'] :is(.cm-editor, .xterm, pre, code) {
   text-shadow: none;
 }
 
 html[data-color-scheme='codex-dark'] ::selection,
+html[data-color-scheme='catppuccin-mocha'] ::selection,
 html[data-color-scheme='one-dark-modern'] ::selection {
   color: var(--selection-text);
   background: var(--selection-bg);
@@ -510,20 +514,35 @@ html[data-color-scheme='one-dark-modern'] ::selection {
    不要在这里按 color-scheme 硬写 background：那样会盖掉「默认透明、hover 才显形」的行为。 */
 
 html[data-color-scheme='codex-dark'] .el-button,
+html[data-color-scheme='catppuccin-mocha'] .el-button,
 html[data-color-scheme='one-dark-modern'] .el-button,
+html[data-color-scheme='catppuccin-mocha'] .el-button,
 html[data-color-scheme='codex-dark'] .el-card,
+html[data-color-scheme='catppuccin-mocha'] .el-card,
 html[data-color-scheme='one-dark-modern'] .el-card,
+html[data-color-scheme='catppuccin-mocha'] .el-card,
 html[data-color-scheme='codex-dark'] .el-dialog,
+html[data-color-scheme='catppuccin-mocha'] .el-dialog,
 html[data-color-scheme='one-dark-modern'] .el-dialog,
+html[data-color-scheme='catppuccin-mocha'] .el-dialog,
 html[data-color-scheme='codex-dark'] .el-drawer,
+html[data-color-scheme='catppuccin-mocha'] .el-drawer,
 html[data-color-scheme='one-dark-modern'] .el-drawer,
+html[data-color-scheme='catppuccin-mocha'] .el-drawer,
 html[data-color-scheme='codex-dark'] .el-message-box,
+html[data-color-scheme='catppuccin-mocha'] .el-message-box,
 html[data-color-scheme='one-dark-modern'] .el-message-box,
+html[data-color-scheme='catppuccin-mocha'] .el-message-box,
 html[data-color-scheme='codex-dark'] .el-popover.el-popper,
+html[data-color-scheme='catppuccin-mocha'] .el-popover.el-popper,
 html[data-color-scheme='one-dark-modern'] .el-popover.el-popper,
+html[data-color-scheme='catppuccin-mocha'] .el-popover.el-popper,
 html[data-color-scheme='codex-dark'] .el-select__popper.el-popper,
+html[data-color-scheme='catppuccin-mocha'] .el-select__popper.el-popper,
 html[data-color-scheme='one-dark-modern'] .el-select__popper.el-popper,
+html[data-color-scheme='catppuccin-mocha'] .el-select__popper.el-popper,
 html[data-color-scheme='codex-dark'] .el-dropdown__popper.el-popper,
+html[data-color-scheme='catppuccin-mocha'] .el-dropdown__popper.el-popper,
 html[data-color-scheme='one-dark-modern'] .el-dropdown__popper.el-popper {
   color: var(--text-regular);
   background: var(--bg-card);
@@ -531,10 +550,15 @@ html[data-color-scheme='one-dark-modern'] .el-dropdown__popper.el-popper {
 }
 
 html[data-color-scheme='codex-dark'] .el-input__wrapper,
+html[data-color-scheme='catppuccin-mocha'] .el-input__wrapper,
 html[data-color-scheme='one-dark-modern'] .el-input__wrapper,
+html[data-color-scheme='catppuccin-mocha'] .el-input__wrapper,
 html[data-color-scheme='codex-dark'] .el-textarea__inner,
+html[data-color-scheme='catppuccin-mocha'] .el-textarea__inner,
 html[data-color-scheme='one-dark-modern'] .el-textarea__inner,
+html[data-color-scheme='catppuccin-mocha'] .el-textarea__inner,
 html[data-color-scheme='codex-dark'] .el-select__wrapper,
+html[data-color-scheme='catppuccin-mocha'] .el-select__wrapper,
 html[data-color-scheme='one-dark-modern'] .el-select__wrapper {
   color: var(--text-primary) !important;
   background: var(--bg-input) !important;
@@ -542,15 +566,21 @@ html[data-color-scheme='one-dark-modern'] .el-select__wrapper {
 }
 
 html[data-color-scheme='codex-dark'] .el-input__inner,
+html[data-color-scheme='catppuccin-mocha'] .el-input__inner,
 html[data-color-scheme='one-dark-modern'] .el-input__inner,
+html[data-color-scheme='catppuccin-mocha'] .el-input__inner,
 html[data-color-scheme='codex-dark'] .el-textarea__inner,
+html[data-color-scheme='catppuccin-mocha'] .el-textarea__inner,
 html[data-color-scheme='one-dark-modern'] .el-textarea__inner,
+html[data-color-scheme='catppuccin-mocha'] .el-textarea__inner,
 html[data-color-scheme='codex-dark'] .el-select__selected-item,
+html[data-color-scheme='catppuccin-mocha'] .el-select__selected-item,
 html[data-color-scheme='one-dark-modern'] .el-select__selected-item {
   color: var(--text-primary) !important;
 }
 
 html[data-color-scheme='codex-dark'] .el-popper__arrow::before,
+html[data-color-scheme='catppuccin-mocha'] .el-popper__arrow::before,
 html[data-color-scheme='one-dark-modern'] .el-popper__arrow::before {
   background: var(--bg-card) !important;
   border-color: var(--border-light) !important;
@@ -558,6 +588,7 @@ html[data-color-scheme='one-dark-modern'] .el-popper__arrow::before {
 
 /* Element Plus Tooltip uses .el-popper.is-dark rather than .el-popover. */
 html[data-color-scheme='codex-dark'] .el-popper.is-dark,
+html[data-color-scheme='catppuccin-mocha'] .el-popper.is-dark,
 html[data-color-scheme='one-dark-modern'] .el-popper.is-dark {
   color: var(--text-primary) !important;
   background: var(--bg-card) !important;
@@ -565,33 +596,47 @@ html[data-color-scheme='one-dark-modern'] .el-popper.is-dark {
 }
 
 html[data-color-scheme='codex-dark'] .el-popper.is-dark > .el-popper__arrow::before,
+html[data-color-scheme='catppuccin-mocha'] .el-popper.is-dark > .el-popper__arrow::before,
 html[data-color-scheme='one-dark-modern'] .el-popper.is-dark > .el-popper__arrow::before {
   background: var(--bg-card) !important;
   border-color: var(--border-light) !important;
 }
 
 html[data-color-scheme='codex-dark'] .el-select-dropdown__item,
+html[data-color-scheme='catppuccin-mocha'] .el-select-dropdown__item,
 html[data-color-scheme='one-dark-modern'] .el-select-dropdown__item,
+html[data-color-scheme='catppuccin-mocha'] .el-select-dropdown__item,
 html[data-color-scheme='codex-dark'] .el-dropdown-menu__item,
+html[data-color-scheme='catppuccin-mocha'] .el-dropdown-menu__item,
 html[data-color-scheme='one-dark-modern'] .el-dropdown-menu__item {
   color: var(--text-regular);
 }
 
 html[data-color-scheme='codex-dark'] .el-select-dropdown__item.is-hovering,
+html[data-color-scheme='catppuccin-mocha'] .el-select-dropdown__item.is-hovering,
 html[data-color-scheme='one-dark-modern'] .el-select-dropdown__item.is-hovering,
+html[data-color-scheme='catppuccin-mocha'] .el-select-dropdown__item.is-hovering,
 html[data-color-scheme='codex-dark'] .el-dropdown-menu__item:not(.is-disabled):focus,
+html[data-color-scheme='catppuccin-mocha'] .el-dropdown-menu__item:not(.is-disabled):focus,
 html[data-color-scheme='one-dark-modern'] .el-dropdown-menu__item:not(.is-disabled):focus {
   color: var(--text-primary);
   background: var(--bg-panel);
 }
 
 html[data-color-scheme='codex-dark'] .el-collapse,
+html[data-color-scheme='catppuccin-mocha'] .el-collapse,
 html[data-color-scheme='one-dark-modern'] .el-collapse,
+html[data-color-scheme='catppuccin-mocha'] .el-collapse,
 html[data-color-scheme='codex-dark'] .el-collapse-item__header,
+html[data-color-scheme='catppuccin-mocha'] .el-collapse-item__header,
 html[data-color-scheme='one-dark-modern'] .el-collapse-item__header,
+html[data-color-scheme='catppuccin-mocha'] .el-collapse-item__header,
 html[data-color-scheme='codex-dark'] .el-collapse-item__wrap,
+html[data-color-scheme='catppuccin-mocha'] .el-collapse-item__wrap,
 html[data-color-scheme='one-dark-modern'] .el-collapse-item__wrap,
+html[data-color-scheme='catppuccin-mocha'] .el-collapse-item__wrap,
 html[data-color-scheme='codex-dark'] .el-tabs__nav-wrap::after,
+html[data-color-scheme='catppuccin-mocha'] .el-tabs__nav-wrap::after,
 html[data-color-scheme='one-dark-modern'] .el-tabs__nav-wrap::after {
   color: var(--text-regular);
   background: transparent;
@@ -599,6 +644,7 @@ html[data-color-scheme='one-dark-modern'] .el-tabs__nav-wrap::after {
 }
 
 html[data-color-scheme='codex-dark'] .el-overlay,
+html[data-color-scheme='catppuccin-mocha'] .el-overlay,
 html[data-color-scheme='one-dark-modern'] .el-overlay {
   background: rgba(8, 9, 18, 0.72);
 }
@@ -648,21 +694,143 @@ html[data-color-scheme='one-dark-modern'] .el-overlay {
   --borderColor-done-emphasis: var(--sem-artifact);
   --focus-outlineColor: var(--primary-color);
 }
-/* 聊天气泡里 GitHub 的 2em 一级标题过大，标题档位整体压一档；
-   文档视图有自己的标题覆盖，不受影响。 */
-.markdown-body h1 { font-size: 1.5em; }
-.markdown-body h2 { font-size: 1.3em; }
-.markdown-body h3 { font-size: 1.15em; }
+/* 排版层：GitHub 只提供元素骨架，间距/描边/底色按产品「安静画廊」语言重做。
+   字号与行高一律 em/inherit，容器给多少就是多少（聊天 15.5px、任务对话 13px、时间线 12px）。 */
+.markdown-body { --md-line: color-mix(in srgb, var(--border-light) 62%, transparent); }
+
+/* 标题：字重收敛到 600，档位整体压一档；h2 以下不再加下划线，避免与表格线打架 */
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
 .markdown-body h4,
 .markdown-body h5,
-.markdown-body h6 { font-size: 1em; }
-/* renderMarkdown 以 .markdown-table-wrap 包裹表格；GitHub 让表格按内容收缩，
-   窄栏横向滚动由包装层兜底。 */
-.markdown-body .markdown-table-wrap {
-  width: 100%;
-  margin: 16px 0;
-  overflow-x: auto;
+.markdown-body h6 {
+  margin: 1.5em 0 0.55em;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
 }
+.markdown-body > :first-child { margin-top: 0; }
+.markdown-body > :last-child { margin-bottom: 0; }
+.markdown-body h1 { font-size: 1.42em; }
+.markdown-body h2 { font-size: 1.24em; }
+.markdown-body h3 { font-size: 1.08em; }
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 { font-size: 1em; color: var(--text-secondary); }
+
+/* 段落与列表：行距靠容器 line-height，块间距统一 0.9em */
+.markdown-body p { margin: 0 0 0.9em; }
+.markdown-body ul,
+.markdown-body ol { margin: 0.7em 0 0.95em; padding-left: 1.45em; }
+.markdown-body li { margin: 0.32em 0; }
+.markdown-body li::marker { color: var(--text-muted); }
+.markdown-body ol > li::marker { font-variant-numeric: tabular-nums; }
+
+/* 表格：GitHub 的全边框网格 + 斑马纹在暗色下过于笨重。
+   改成「表头一条实线 + 行间发丝线」，外框圆角描边，按内容收缩不拉满。 */
+.markdown-body .markdown-table-wrap {
+  width: fit-content;
+  max-width: 100%;
+  margin: 1.1em 0;
+  overflow-x: auto;
+  border: 1px solid var(--md-line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-input) 55%, transparent);
+}
+.markdown-body table {
+  display: table;
+  width: auto;
+  border-collapse: collapse;
+  border-spacing: 0;
+  font-size: 0.93em;
+  font-variant-numeric: tabular-nums;
+}
+.markdown-body thead th {
+  padding: 9px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--border-hover);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-secondary);
+  font-size: 0.86em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  white-space: nowrap;
+}
+.markdown-body tbody td {
+  padding: 9px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--md-line);
+  background: transparent;
+  color: var(--text-primary);
+}
+.markdown-body tbody tr,
+.markdown-body tbody tr:nth-child(2n) { background: transparent; border-top: 0; }
+.markdown-body tbody tr:last-child td { border-bottom: 0; }
+.markdown-body tbody tr:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+
+/* 代码：行内收成描边胶囊，块级圆角描边 + 内嵌底色（原先无边框会融进气泡背景） */
+.markdown-body :not(pre) > code {
+  padding: 0.12em 0.42em;
+  border: 1px solid var(--md-line);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  color: var(--accent-color);
+  font-family: var(--font-mono);
+  font-size: 0.87em;
+}
+.markdown-body pre {
+  margin: 1em 0;
+  padding: 13px 15px;
+  overflow-x: auto;
+  border: 1px solid var(--md-line);
+  border-radius: 10px;
+  background: var(--bg-input);
+  font-size: 0.86em;
+  line-height: 1.65;
+}
+.markdown-body pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-regular);
+  font-size: inherit;
+}
+
+/* 引用：左侧色条 + 淡底，替代 GitHub 的裸竖线 */
+.markdown-body blockquote {
+  margin: 1em 0;
+  padding: 0.55em 1em;
+  border-left: 2px solid var(--primary-color);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--primary-color) 7%, transparent);
+  color: var(--text-secondary);
+}
+.markdown-body blockquote > :last-child { margin-bottom: 0; }
+
+/* 任务清单：renderMarkdown 输出 .markdown-task-item，去掉列表符号并给复选框留间距 */
+.markdown-body li.markdown-task-item { margin-left: -1.2em; list-style: none; }
+.markdown-body li.markdown-task-item input[type='checkbox'] {
+  margin: 0 0.55em 0 0;
+  vertical-align: -1px;
+  accent-color: var(--primary-color);
+}
+
+/* 链接用下划线偏移表达可点击，分隔线收成一条发丝线 */
+.markdown-body a {
+  color: var(--accent-color);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-color) 35%, transparent);
+}
+.markdown-body a:hover { border-bottom-color: var(--accent-color); }
+.markdown-body hr { height: 1px; margin: 1.6em 0; border: 0; background: var(--md-line); }
+.markdown-body hr::before,
+.markdown-body hr::after { display: none; }
+.markdown-body strong { color: var(--text-primary); font-weight: 600; }
 
 /* Workbench status bar — spans the viewport edge-to-edge when present.
    The bar fixes itself to the bottom; the shell reserves its row so the icon
@@ -1901,6 +2069,7 @@ html[data-workbench-status-bar='on'] .app-shell-body {
 }
 
 html[data-color-scheme='codex-dark'] .agent-panel .card,
+html[data-color-scheme='catppuccin-mocha'] .agent-panel .card,
 html[data-color-scheme='one-dark-modern'] .agent-panel .card {
   background: var(--bg-panel) !important;
   border-color: var(--border-color) !important;
