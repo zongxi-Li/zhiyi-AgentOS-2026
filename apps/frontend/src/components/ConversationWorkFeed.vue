@@ -10,48 +10,64 @@
           v-for="item in approvalActivities"
           :key="`approval-${item.approval?.approvalId}`"
           class="approval-work__card"
-          :class="{ 'is-resolved': item.approval?.status !== 'pending' }"
+          :class="[approvalStatusClass(item.approval?.status), { 'is-open': isExpanded(item.approval) }]"
         >
-          <div class="approval-work__title">
-            {{ item.approval?.status === 'approved' ? '审批已允许' : item.approval?.status === 'denied' ? '审批已拒绝' : item.approval?.status === 'expired' ? '审批已过期' : item.approval?.operation === 'Run command' ? '需要确认命令执行' : '需要确认文件操作' }}
+          <span v-if="item.approval?.status !== 'pending'" class="approval-work__sr-only">{{ approvalTitle(item.approval) }}</span>
+          <button
+            v-if="item.approval?.status !== 'pending'"
+            type="button"
+            class="approval-work__head approval-work__head--toggle"
+            :aria-expanded="isExpanded(item.approval)"
+            @click="toggleApproval(item.approval)"
+          >
+            <span class="approval-work__resolved">{{ approvalResolutionText(item.approval?.status) }}</span>
+            <span
+              class="approval-work__preview"
+              :class="{ 'is-command': item.approval?.command }"
+              :title="approvalPreview(item.approval)"
+            >{{ approvalPreview(item.approval) }}</span>
+            <span class="approval-work__chevron" aria-hidden="true" />
+          </button>
+          <div v-else class="approval-work__head">
+            <span class="approval-work__title">{{ approvalTitle(item.approval) }}</span>
           </div>
-          <div class="approval-work__summary">{{ item.approval?.operationSummary }}</div>
-          <div v-if="item.approval?.command" class="approval-work__command">
-            <code>$ {{ item.approval.command }}</code>
-          </div>
-          <div v-if="item.approval?.cwd" class="approval-work__cwd">
-            cwd: <code>{{ item.approval.cwd }}</code>
-          </div>
-          <div v-if="item.approval?.riskNotice" class="approval-work__risk">
-            {{ item.approval.riskNotice }}
-          </div>
-          <div class="approval-work__scope">
-            <code>{{ item.approval?.capabilityId }}</code>
-            <code v-if="item.approval?.relativePath">{{ item.approval.relativePath }}</code>
-          </div>
-          <div v-if="item.approval?.status === 'pending'" class="approval-work__actions">
-            <button
-              type="button"
-              class="approval-work__button is-primary"
-              :disabled="approvalBusy[item.approval.approvalId]"
-              @click="resolveApproval(item, 'allow_once')"
-            >允许一次</button>
-            <button
-              v-if="item.approval?.capabilityId !== 'shell.exec'"
-              type="button"
-              class="approval-work__button"
-              :disabled="approvalBusy[item.approval.approvalId]"
-              @click="resolveApproval(item, 'allow_session')"
-            >本次会话允许</button>
-            <button
-              type="button"
-              class="approval-work__button is-danger"
-              :disabled="approvalBusy[item.approval.approvalId]"
-              @click="resolveApproval(item, 'deny')"
-            >拒绝</button>
-          </div>
-          <div v-else class="approval-work__resolved">
-            {{ item.approval?.status === 'approved' ? '已允许' : item.approval?.status === 'denied' ? '已拒绝' : item.approval?.status === 'expired' ? '已过期' : '已失效' }}
+
+          <div v-if="isExpanded(item.approval)" class="approval-work__body">
+            <div v-if="approvalSummary(item.approval)" class="approval-work__summary">
+              {{ approvalSummary(item.approval) }}
+            </div>
+            <pre v-if="item.approval?.command" class="approval-work__command"><code><span class="approval-work__prompt">$</span> {{ item.approval.command }}</code></pre>
+            <div v-if="showCwd(item.approval?.cwd)" class="approval-work__cwd">
+              cwd: <code>{{ item.approval?.cwd }}</code>
+            </div>
+            <div v-if="item.approval?.riskNotice" class="approval-work__risk">
+              {{ item.approval.riskNotice }}
+            </div>
+            <div v-if="item.approval?.capabilityId || showPath(item.approval?.relativePath)" class="approval-work__scope">
+              <code v-if="item.approval?.capabilityId">{{ item.approval.capabilityId }}</code>
+              <code v-if="showPath(item.approval?.relativePath)">{{ item.approval?.relativePath }}</code>
+            </div>
+            <div v-if="item.approval?.status === 'pending'" class="approval-work__actions">
+              <button
+                type="button"
+                class="approval-work__button is-primary"
+                :disabled="approvalBusy[item.approval.approvalId]"
+                @click="resolveApproval(item, 'allow_once')"
+              >允许一次</button>
+              <button
+                v-if="item.approval?.capabilityId !== 'shell.exec'"
+                type="button"
+                class="approval-work__button"
+                :disabled="approvalBusy[item.approval.approvalId]"
+                @click="resolveApproval(item, 'allow_session')"
+              >本次会话允许</button>
+              <button
+                type="button"
+                class="approval-work__button is-danger"
+                :disabled="approvalBusy[item.approval.approvalId]"
+                @click="resolveApproval(item, 'deny')"
+              >拒绝</button>
+            </div>
           </div>
         </article>
       </section>
@@ -231,7 +247,57 @@ interface Props {
 const props = defineProps<Props>()
 const approvalBusy = ref<Record<string, boolean>>({})
 const approvalOutcomes = ref<Record<string, string>>({})
+const expandedApprovals = ref<Record<string, boolean>>({})
 const approvalKey = (approval: ChatApproval) => JSON.stringify([approval.sessionId, approval.approvalId])
+
+const approvalStatusClass = (status?: string) => `is-${status || 'unknown'}`
+const approvalTitle = (approval?: ChatApproval) => {
+  const status = approval?.status
+  if (status === 'approved') return '审批已允许'
+  if (status === 'denied') return '审批已拒绝'
+  if (status === 'expired') return '审批已过期'
+  if (status === 'pending') {
+    return approval?.operation === 'Run command' ? '需要确认命令执行' : '需要确认文件操作'
+  }
+  return '审批已失效'
+}
+const approvalResolutionText = (status?: string) => {
+  if (status === 'approved') return '已允许'
+  if (status === 'denied') return '已拒绝'
+  if (status === 'expired') return '已过期'
+  return '已失效'
+}
+const approvalPreview = (approval?: ChatApproval) => {
+  if (!approval) return ''
+  return approval.command?.trim() || approval.operationSummary?.trim() || approval.operation || '未命名操作'
+}
+const approvalSummary = (approval?: ChatApproval) => {
+  const summary = approval?.operationSummary?.trim()
+  if (!summary) return ''
+  const command = approval?.command?.trim()
+  if (command && (summary === command || summary.includes(command) || /^Run command:?/i.test(summary))) return ''
+  // 预览已展示摘要时，展开区不再重复同一行；待审批卡片仍需完整摘要。
+  if (!command && approval?.status !== 'pending' && summary === approvalPreview(approval)) return ''
+  return summary
+}
+const showCwd = (cwd?: string) => {
+  const value = cwd?.trim()
+  return Boolean(value && value !== '.' && value !== './')
+}
+const showPath = (path?: string) => {
+  const value = path?.trim()
+  return Boolean(value && value !== '.' && value !== './')
+}
+const isExpanded = (approval?: ChatApproval) => {
+  if (!approval) return false
+  if (approval.status === 'pending') return true
+  return Boolean(expandedApprovals.value[approvalKey(approval)])
+}
+const toggleApproval = (approval?: ChatApproval) => {
+  if (!approval || approval.status === 'pending') return
+  const key = approvalKey(approval)
+  expandedApprovals.value = { ...expandedApprovals.value, [key]: !expandedApprovals.value[key] }
+}
 const workItems = computed(() => normalizeExecutionSummary(props.items).map(item => {
   const approval = item.approval
   const status = approval && approvalOutcomes.value[approvalKey(approval)]
@@ -337,94 +403,283 @@ const resolveApproval = async (item: WorkFeedItem, decision: ChatApprovalDecisio
 .approval-work {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .approval-work__card {
-  padding: 10px 12px 11px;
-  border: 1px solid color-mix(in srgb, var(--warning) 38%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--warning) 7%, var(--bg-panel));
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border-light) 58%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-panel) 38%, transparent);
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-.approval-work__card.is-resolved {
-  border-color: color-mix(in srgb, var(--border-light) 70%, transparent);
-  background: var(--bg-panel);
-  opacity: 0.86;
+.approval-work__card.is-pending {
+  padding: 10px 11px 11px;
+  border-color: color-mix(in srgb, var(--warning) 32%, var(--border-light));
+  background: color-mix(in srgb, var(--warning) 5%, var(--bg-panel));
+}
+
+.approval-work__card.is-approved,
+.approval-work__card.is-denied,
+.approval-work__card.is-expired,
+.approval-work__card.is-unknown {
+  padding: 0;
+}
+
+.approval-work__card:not(.is-pending):hover {
+  border-color: color-mix(in srgb, var(--border-light) 82%, transparent);
+  background: color-mix(in srgb, var(--bg-panel) 58%, transparent);
+}
+
+.approval-work__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.approval-work__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 31px;
+  padding: 6px 9px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.approval-work__head--toggle {
+  cursor: pointer;
+}
+
+.approval-work__head--toggle:focus-visible {
+  border-radius: 8px;
+  outline: 1px solid color-mix(in srgb, var(--primary-color) 65%, transparent);
+  outline-offset: -2px;
+}
+
+.approval-work__card.is-pending .approval-work__head {
+  min-height: 0;
+  padding: 0;
 }
 
 .approval-work__title {
   color: var(--text-primary);
   font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
-.approval-work__summary,
-.approval-work__command,
-.approval-work__cwd,
-.approval-work__risk,
-.approval-work__scope,
 .approval-work__resolved {
-  margin-top: 6px;
-  color: var(--text-regular);
-  font-size: 12px;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--border-light) 48%, transparent);
+  font-size: 10.5px;
+  font-weight: 600;
   line-height: 1.5;
+}
+
+.approval-work__card.is-approved .approval-work__resolved {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+}
+
+.approval-work__card.is-denied .approval-work__resolved {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 13%, transparent);
+}
+
+.approval-work__preview {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-regular);
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.approval-work__preview.is-command {
+  color: var(--text-secondary);
+  font: 11px/1.5 var(--font-mono, monospace);
+}
+
+.approval-work__chevron {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin: 0 2px 2px;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: rotate(45deg);
+  transition: transform 140ms ease;
+}
+
+.approval-work__card.is-open .approval-work__chevron {
+  margin-top: 3px;
+  margin-bottom: 0;
+  transform: rotate(-135deg);
+}
+
+.approval-work__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 10px 10px;
+}
+
+.approval-work__card.is-pending .approval-work__body {
+  padding: 7px 1px 0;
+}
+
+.approval-work__summary {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
-.approval-work__command,
+.approval-work__command {
+  max-height: 168px;
+  margin: 0;
+  padding: 7px 9px;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--border-light) 52%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg-input) 55%, transparent);
+  color: var(--text-regular);
+  font: 11px/1.55 var(--font-mono, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.approval-work__command code {
+  color: inherit;
+  font: inherit;
+}
+
+.approval-work__prompt {
+  color: var(--text-muted);
+  user-select: none;
+}
+
 .approval-work__cwd {
-  font-family: var(--font-mono, monospace);
-  font-size: 11.5px;
+  color: var(--text-muted);
+  font: 10.5px/1.5 var(--font-mono, monospace);
+  overflow-wrap: anywhere;
+}
+
+.approval-work__cwd code {
+  color: var(--text-secondary);
 }
 
 .approval-work__risk {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 5px 8px;
+  border-left: 2px solid color-mix(in srgb, var(--warning) 70%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--warning) 7%, transparent);
+  color: color-mix(in srgb, var(--warning) 58%, var(--text-regular));
+  font-size: 11px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.approval-work__risk::before {
+  content: '!';
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--warning) 18%, transparent);
   color: var(--warning);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .approval-work__scope {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 
 .approval-work__scope code {
-  padding: 2px 6px;
-  border: 1px solid color-mix(in srgb, var(--border-light) 70%, transparent);
-  border-radius: 5px;
-  color: var(--text-secondary);
-  font-size: 11px;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--border-light) 55%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg-input) 28%, transparent);
+  color: var(--text-muted);
+  font: 10.5px/1.55 var(--font-mono, monospace);
 }
 
 .approval-work__actions {
   display: flex;
-  gap: 8px;
-  margin-top: 9px;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
 }
 
 .approval-work__button {
   padding: 4px 10px;
   border: 1px solid color-mix(in srgb, var(--border-light) 75%, transparent);
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-regular);
-  font-size: 12px;
+  font-size: 11.5px;
+  line-height: 1.5;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
+.approval-work__button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--border-light) 90%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+
 .approval-work__button.is-primary {
-  border-color: color-mix(in srgb, var(--primary-color) 45%, transparent);
-  color: var(--primary-color);
+  border-color: transparent;
+  background: var(--primary-color);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+.approval-work__button.is-primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--primary-color);
+  filter: brightness(1.06);
 }
 
 .approval-work__button.is-danger {
-  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  border-color: transparent;
   color: var(--danger);
 }
 
+.approval-work__button.is-danger:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
 .approval-work__button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
