@@ -186,6 +186,7 @@ CAPABILITY_BY_TOOL: Mapping[str, str] = {
     "kernel.capability.next": "rcore.read",
     "kernel.request.reconcile": "rcore.read",
     "kernel.agent.create": "rcore.mutate",
+    "kernel.patrol.start": "rcore.mutate",
     "kernel.agent.programs": "rcore.read",
     "kernel.agent.subject": "rcore.read",
     "kernel.agent.worker_receipt": "rcore.read",
@@ -227,6 +228,12 @@ def _operation_summary(
     relative_path: str | None,
     arguments: Mapping[str, Any] | None = None,
 ) -> str:
+    if tool_name == "kernel.patrol.start":
+        plan = arguments or {}
+        target = ("启动临时 Docker Guest 并写入六个样本版本，结束后移除实例"
+                  if plan.get("demo") else "监听当前 Guest 的已有文件，不修改源文件")
+        return (f"{target}。文件 {plan['name']}，字段 {plan['field']}。最多监听 120 秒，"
+                "组队最多两次，每次新建一份报告。宿主模型仅接收任务字段，报告回读到对话。")
     if tool_name == "kernel.shell.run" and isinstance((arguments or {}).get("command"), str):
         return f"在 rCore Guest Shell 执行 {(arguments or {})['command']}"
     if tool_name == "kernel.file.grant_read":

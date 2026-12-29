@@ -499,6 +499,13 @@ async def _guest_workspace_error(request: ChatRequest) -> str | None:
 @router.post("/chat/text", response_model=ChatResponse)
 async def chat_text(request: ChatRequest):
     """文本对话"""
+    if request.workspace_target == "rcore" and request.tool_mode == "auto":
+        from app.tools.guest_patrol import parse_patrol
+        try:
+            if parse_patrol(request.text):
+                raise HTTPException(409, detail="巡检任务需要流式对话以完成审批和回收")
+        except ValueError as exc:
+            raise HTTPException(400, detail=str(exc)) from exc
     if message := await _guest_workspace_error(request):
         raise HTTPException(503, detail={"code": "GUEST_WORKSPACE_UNAVAILABLE", "message": message})
     requested_thinking_mode = request.resolved_thinking_mode()

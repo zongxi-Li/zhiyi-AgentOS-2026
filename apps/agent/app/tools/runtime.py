@@ -1267,6 +1267,10 @@ class AgentsToolRuntime:
         return {"call_model_input_filter": projection}
 
     async def run(self, text, **kwargs):
+        if getattr(self.catalog, "is_guest_workspace", False) and self.allowed_tools:
+            from app.tools.guest_patrol import parse_patrol
+            if parse_patrol(text):
+                raise ValueError("巡检任务需要流式对话以完成审批和回收")
         from app.llm.chat_session import open_chat_session
         if not any(kwargs.get(k) for k in ('model', 'base_url', 'api_key')):
             kwargs['model'], kwargs['base_url'], kwargs['api_key'] = resolve_system_runtime_config()
@@ -1458,6 +1462,26 @@ class AgentsToolRuntime:
         )
         if _expected_workspace is not None and context.catalog._binding() != _expected_workspace:
             raise PermissionError('INBOX_WORKSPACE_CHANGED')
+        if getattr(context.catalog, "is_guest_workspace", False) and context.allowed_tools:
+            from contextlib import aclosing
+            from app.tools.guest_patrol import parse_patrol
+            from app.tools.patrol_stream import stream_patrol
+            try:
+                plan = parse_patrol(text)
+                if plan and not set(ChatToolCatalog.KERNEL_TOOL_NAMES).issubset(context.allowed_tools):
+                    raise ValueError("当前工具范围不允许巡检组队")
+            except ValueError as exc:
+                yield ChatStreamEvent(event=ChatStreamEventType.ERROR, request_id=request_id,
+                    sequence=1, data={"code": "PATROL_INVALID", "message": str(exc)})
+                yield ChatStreamEvent(event=ChatStreamEventType.DONE, request_id=request_id,
+                    sequence=2, data={"status": "failed"})
+                return
+            if plan:
+                config = {"model": model, "base_url": base_url, "api_key": api_key}
+                async with aclosing(stream_patrol(plan, context, config, _session, text)) as events:
+                    async for event in events:
+                        yield event
+                return
         context.protocol_session = _session
         if hasattr(context.catalog, 'prepare_session'):
             await context.catalog.prepare_session(_session)

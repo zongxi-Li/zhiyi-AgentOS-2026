@@ -23,6 +23,8 @@ _BOUND_METHODS = {
     "terminal.open", "terminal.exchange",
     "shell.start", "shell.poll",
     "watch.start", "watch.status", "watch.cancel",
+    "patrol.start", "patrol.poll", "patrol.cancel",
+    "team.start", "team.poll", "team.reply", "team.cancel",
 }
 
 
