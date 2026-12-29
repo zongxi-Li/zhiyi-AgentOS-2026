@@ -1,11 +1,5 @@
 import { extractMath } from './math'
-
-const escapeHtml = (raw: string) => raw
-  .replace(/&/g, '&amp;')
-  .replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;')
-  .replace(/'/g, '&#39;')
+import { escapeHtml } from './escape'
 
 const isSafeUrl = (url: string) => /^(https?:\/\/|mailto:|\/)/i.test(url)
 
@@ -38,14 +32,20 @@ const isTableDivider = (line: string) => {
  * Render the Markdown subset emitted by workflow reports without trusting raw HTML.
  * All source text is escaped before inline formatting is applied.
  */
-export const renderMarkdown = (raw: string): string => {
-  if (!raw) return ''
+export const renderMarkdown = (raw: string): string => renderMarkdownBlocks(raw).join('\n')
+
+// Each entry is one complete top-level block. Compare the rendered blocks, not
+// source lines: closing a fence or formula can change previously parsed lines.
+export const renderMarkdownBlocks = (raw: string): string[] => {
+  if (!raw) return []
+  // Reserve NUL for internal tokens, normalizing it as in HTML text input.
+  raw = raw.replace(/\0/g, '\uFFFD')
 
   const codeBlocks: string[] = []
   const stripped = raw.replace(/```([a-zA-Z0-9_-]+)?\n?([\s\S]*?)```/g, (_match, lang, code) => {
     const language = String(lang || '').trim()
     const className = language ? ` class="language-${escapeHtml(language)}"` : ''
-    const token = `@@CODE_BLOCK_${codeBlocks.length}@@`
+    const token = `\x00B${codeBlocks.length}\x00`
     codeBlocks.push(`<pre><code${className}>${escapeHtml(String(code || '').replace(/\n$/, ''))}</code></pre>`)
     return token
   })
@@ -53,7 +53,7 @@ export const renderMarkdown = (raw: string): string => {
   const inlineCodes: string[] = []
   const withInlineCode = stripped.replace(/`([^`\n]+)`/g, (_match, code) => {
     inlineCodes.push(`<code>${escapeHtml(String(code))}</code>`)
-    return `@@INLINE_CODE_${inlineCodes.length - 1}@@`
+    return `\x00I${inlineCodes.length - 1}\x00`
   })
 
   const mathPass = extractMath(withInlineCode)
@@ -64,15 +64,18 @@ export const renderMarkdown = (raw: string): string => {
   // 重试续写偶尔会把同一标题连续写入文档两次；逐字相同的连续标题只保留第一个。
   let previousHeading: string | null = null
 
+  let listStart = 0
   const closeList = () => {
     if (!listType) return
     output.push(`</${listType}>`)
+    output.push(output.splice(listStart).join('\n'))
     listType = null
   }
 
   const openList = (type: 'ul' | 'ol') => {
     if (listType === type) return
     closeList()
+    listStart = output.length
     output.push(`<${type}>`)
     listType = type
   }
@@ -91,7 +94,7 @@ export const renderMarkdown = (raw: string): string => {
       continue
     }
 
-    if (/^@@CODE_BLOCK_\d+@@$/.test(trimmed)) {
+    if (/^\x00B\d+\x00$/.test(trimmed)) {
       closeParagraph()
       closeList()
       previousHeading = null
@@ -111,13 +114,13 @@ export const renderMarkdown = (raw: string): string => {
         index += 1
       }
       index -= 1
-      output.push(
+      output.push([
         '<div class="markdown-table-wrap"><table><thead><tr>',
         ...headers.map(cell => `<th>${renderInline(cell)}</th>`),
         '</tr></thead><tbody>',
         ...rows.map(row => `<tr>${headers.map((_, cellIndex) => `<td>${renderInline(row[cellIndex] || '')}</td>`).join('')}</tr>`),
         '</tbody></table></div>'
-      )
+      ].join('\n'))
       continue
     }
 
@@ -183,15 +186,10 @@ export const renderMarkdown = (raw: string): string => {
 
   closeParagraph()
   closeList()
-  let html = output.join('\n')
-  html = mathPass.restore(html)
-  // 依次恢复公式、行内代码、围栏代码块：后恢复的内容不经过先前的 replace 扫描，
-  // 字面量占位符不会被误替换；用函数替换避免 KaTeX 输出里的 $ 序列被解释。
-  inlineCodes.forEach((block, index) => {
-    html = html.replace(`@@INLINE_CODE_${index}@@`, () => block)
+  return output.map(block => {
+    const html = mathPass.restore(block)
+    if (!inlineCodes.length && !codeBlocks.length) return html
+    return html.replace(/\x00([IB])(\d+)\x00/g, (match, kind, index) =>
+      (kind === 'I' ? inlineCodes : codeBlocks)[Number(index)] ?? match)
   })
-  codeBlocks.forEach((block, index) => {
-    html = html.replace(`@@CODE_BLOCK_${index}@@`, () => block)
-  })
-  return html
 }
