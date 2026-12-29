@@ -272,8 +272,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { loadMissionWorkspace, preloadRoute, scheduleDesktopPreload } from '@/router/preload'
 import {
   ChatDotRound, ChatLineRound, Delete, Edit, EditPen,
-  Clock, Setting, SwitchButton, User,
-  Monitor
+  Clock, Setting, SwitchButton, User
 } from '@element-plus/icons-vue'
 import WorkspaceModeSwitch from '@/components/workspace/WorkspaceModeSwitch.vue'
 import { workspaceShellKey, type WorkspaceSurface, type WorkbenchSidebar } from '@/features/workspace/shell'

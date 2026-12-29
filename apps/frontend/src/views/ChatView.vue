@@ -627,7 +627,6 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowDown,
-  ArrowDownBold,
   ArrowUp,
   Clock,
   Cpu,
@@ -674,7 +673,6 @@ const GuestTeamTopology = defineAsyncComponent(() => import('@/components/GuestT
 import WorkflowProgressBar from '@/components/agentos/WorkflowProgressBar.vue'
 const WorkflowReviewPanel = defineAsyncComponent(() => import('@/components/agentos/WorkflowReviewPanel.vue').then(module => module.default))
 import AgentOsRunSummaryCard from '@/components/agentos/AgentOsRunSummaryCard.vue'
-const RuntimeAuditTimeline = defineAsyncComponent(() => import('@/components/agentos/RuntimeAuditTimeline.vue').then(module => module.default))
 const GenericArtifactPanel = defineAsyncComponent(() => import('@/features/acg/GenericArtifactPanel.vue').then(module => module.default))
 import {
   agentosApi,
@@ -682,7 +680,6 @@ import {
   type WorkflowRun
 } from '@/services/api/agentos'
 import type { WorkflowProgress } from '@/services/api/workflow'
-import { workflowApi } from '@/services/api/workflow'
 import { conversationApi, type Conversation } from '@/services/api/conversation'
 import { useChatStore, type ChatWorkflowBinding, type Message } from '@/stores/chat'
 import { conversationCacheMetric } from '@/features/chat/cacheMetrics'
@@ -696,7 +693,7 @@ import { useAutoScroll } from '@/features/chat/useAutoScroll'
 import { wasErrorUserNotified } from '@/utils/request'
 import { plainMissionTitle } from '@/utils/missionTitle'
 import { loadModelSettings } from '@/config/modelSettings'
-import { belongsToConversation, contextQuery, conversationBindings, isTerminalRunStatus, runMatchesSelection, selectSessionRun } from '@/features/workspace/session'
+import { belongsToConversation, contextQuery, conversationBindings, runMatchesSelection, selectSessionRun } from '@/features/workspace/session'
 import { useBrand } from '@/features/brand/useBrand'
 import { useP16GuestProbe } from '@/features/chat/kernelLab/useP16GuestProbe'
 
@@ -794,15 +791,6 @@ const autoScroll = useAutoScroll({
 })
 const isNearBottom = computed(() => !autoScroll.userScrolled.value)
 const pendingMessageCount = ref(0)
-const WORKFLOW_PANEL_HEIGHT_KEY = 'chat.workflow_panel_height'
-const WORKFLOW_PANEL_OPEN_KEY = 'chat.workflow_panel_open_v2'
-const WORKFLOW_PANEL_DEFAULT_HEIGHT = 280
-const WORKFLOW_PANEL_MIN_HEIGHT = 180
-const CONTEXT_PANEL_HEIGHT_KEY = 'chat.context_panel_height'
-const CONTEXT_PANEL_OPEN_KEY = 'chat.context_panel_open'
-const CONTEXT_PANEL_DEFAULT_HEIGHT = 250
-const CONTEXT_PANEL_MIN_HEIGHT = 170
-const CONTEXT_PANEL_MAX_HEIGHT = 420
 // —— Chat 模式右侧停靠信息栏（ZCode/DSH 式：拖宽 + 收起 + 持久化）——
 // v2：登录默认收起；只有用户显式开关才落盘（待审批自动展开不写偏好）。
 const CHAT_INFO_COLLAPSED_KEY = 'chat.chat_info_collapsed.v2'
@@ -827,24 +815,6 @@ const chatInfoResizing = ref(false)
 const chatInfoViewportWidth = ref(window.innerWidth)
 const chatInfoMainWidth = ref(0)
 let chatInfoResizeObserver: ResizeObserver | null = null
-const storedWorkflowPanelHeight = Number(localStorage.getItem(WORKFLOW_PANEL_HEIGHT_KEY))
-const workflowPanelHeight = ref(
-  Number.isFinite(storedWorkflowPanelHeight) && storedWorkflowPanelHeight >= WORKFLOW_PANEL_MIN_HEIGHT
-    ? storedWorkflowPanelHeight
-    : WORKFLOW_PANEL_DEFAULT_HEIGHT
-)
-const workflowPanelResizing = ref(false)
-const workflowPanelOpen = ref(localStorage.getItem(WORKFLOW_PANEL_OPEN_KEY) === '1')
-const storedContextPanelHeight = Number(localStorage.getItem(CONTEXT_PANEL_HEIGHT_KEY))
-const contextPanelHeight = ref(
-  Number.isFinite(storedContextPanelHeight) && storedContextPanelHeight >= CONTEXT_PANEL_MIN_HEIGHT && storedContextPanelHeight <= CONTEXT_PANEL_MAX_HEIGHT
-    ? storedContextPanelHeight
-    : CONTEXT_PANEL_DEFAULT_HEIGHT
-)
-const contextPanelOpen = ref(localStorage.getItem(CONTEXT_PANEL_OPEN_KEY) === '1')
-const contextPanelClosing = ref(false)
-const contextPanelResizing = ref(false)
-const contextPanelTab = ref<'lineage' | 'nodes' | 'steps'>('lineage')
 const activeWorkflowRunId = ref('')
 const activeWorkflowBinding = ref<ChatWorkflowBinding | null>(null)
 const activeWorkflowRun = ref<WorkflowRun | null>(null)
@@ -940,7 +910,6 @@ const workflowProgressState = useWorkflowProgress({
   onProgressChanged: handleWorkflowProgressChanged,
   onTerminal: handleWorkflowTerminal
 })
-const hasActiveWorkflow = computed(() => Boolean(activeWorkflowRunId.value))
 const showWorkflowHistoryDetail = computed(() => Boolean(activeWorkflowRunId.value) && chatStore.messages.length === 0)
 const showHeroMode = computed(() => {
   return chatStore.messages.length === 0
@@ -958,11 +927,6 @@ const composerReservedSpace = computed(() => {
   const dockHeight = 0
   return Math.ceil(composerHeight.value + dockHeight + 24)
 })
-let workflowPanelResizeStartY = 0
-let workflowPanelResizeStartHeight = WORKFLOW_PANEL_DEFAULT_HEIGHT
-let workflowPanelResizeMaxHeight = Number.MAX_SAFE_INTEGER
-let contextPanelResizeStartY = 0
-let contextPanelResizeStartHeight = CONTEXT_PANEL_DEFAULT_HEIGHT
 let workflowResultController: AbortController | null = null
 let workflowResultGeneration = 0
 let workflowResultInFlight: { runId: string; promise: Promise<boolean> } | null = null
@@ -974,13 +938,7 @@ const workflowResultCache = new Map<string, WorkflowResultCacheEntry>()
 let composerResizeObserver: ResizeObserver | undefined
 
 const {
-  displayAcgBlueprint,
-  displayCompletedStepIds,
   activeAcgAuditEvents,
-  contextNodes,
-  contextEdges,
-  contextStepNodes,
-  contextObjective,
   workflowHistoryInput,
   workflowHistoryTitle,
   workflowHistoryStepOutputs,
@@ -988,18 +946,13 @@ const {
   workflowHistoryFinalReport,
   lifecycle,
   activeWorkflowStatus,
-  activeWorkflowStatusLabel,
-  contextTabs,
-  contextNodeLabel,
-  contextEdgeLabel,
-  contextNodeTypeLabel
+  activeWorkflowStatusLabel
 } = useChatWorkflowPresentation({
   activeWorkflowRun,
   activeAcgView,
   activeWorkflowRunId,
   progress: workflowProgressState.progress,
-  expectedMissionId: computed(() => activeWorkflowBinding.value?.missionId || activeWorkflowRun.value?.missionId || ''),
-  messages: computed(() => chatStore.messages)
+  expectedMissionId: computed(() => activeWorkflowBinding.value?.missionId || activeWorkflowRun.value?.missionId || '')
 })
 // —— 信息栏停靠宽度：拖拽/键盘/双击复位，镜像 agent-panel 的交互 ——
 const chatInfoResizeStartX = ref(0)
@@ -1152,171 +1105,6 @@ const handleChatInfoViewportResize = () => {
 }
 watch([chatInfoViewportWidth, chatInfoMainWidth], syncChatInfoWithViewport)
 
-const getWorkflowPanelHardMaxHeight = () => {
-  const panelHeight = chatPanelRef.value?.clientHeight || window.innerHeight
-  const topPanelHeight = contextPanelOpen.value ? contextPanelHeight.value : 30
-  // The composer is absolutely positioned and follows the ACG panel edge,
-  // so reserving its height here prevents the panel from ever reaching the top.
-  const availableHeight = Math.max(0, panelHeight - topPanelHeight)
-  return Math.max(WORKFLOW_PANEL_MIN_HEIGHT, Math.floor(availableHeight))
-}
-
-const clampWorkflowPanelHeight = (height: number, maxHeight = getWorkflowPanelHardMaxHeight()) => {
-  const safeMaxHeight = Math.max(WORKFLOW_PANEL_MIN_HEIGHT, maxHeight)
-  return Math.min(safeMaxHeight, Math.max(WORKFLOW_PANEL_MIN_HEIGHT, Math.round(height)))
-}
-
-const handleWorkflowPanelViewportResize = () => {
-  const nextHeight = clampWorkflowPanelHeight(workflowPanelHeight.value)
-  if (nextHeight !== workflowPanelHeight.value) workflowPanelHeight.value = nextHeight
-}
-
-const persistWorkflowPanelHeight = () => {
-  localStorage.setItem(WORKFLOW_PANEL_HEIGHT_KEY, String(workflowPanelHeight.value))
-}
-
-const handleWorkflowPanelResizeMove = (event: PointerEvent) => {
-  if (!workflowPanelResizing.value) return
-  workflowPanelHeight.value = clampWorkflowPanelHeight(
-    workflowPanelResizeStartHeight + workflowPanelResizeStartY - event.clientY,
-    workflowPanelResizeMaxHeight
-  )
-}
-
-const stopWorkflowPanelResize = () => {
-  if (!workflowPanelResizing.value) return
-  workflowPanelResizing.value = false
-  persistWorkflowPanelHeight()
-  document.body.style.cursor = ''
-  document.body.style.userSelect = ''
-  window.removeEventListener('pointermove', handleWorkflowPanelResizeMove)
-  window.removeEventListener('pointerup', stopWorkflowPanelResize)
-  window.removeEventListener('pointercancel', stopWorkflowPanelResize)
-}
-
-const startWorkflowPanelResize = (event: PointerEvent) => {
-  if (event.button !== 0) return
-  event.preventDefault()
-  workflowPanelResizeStartY = event.clientY
-  workflowPanelResizeStartHeight = workflowPanelHeight.value
-  workflowPanelResizeMaxHeight = getWorkflowPanelHardMaxHeight()
-  workflowPanelResizing.value = true
-  document.body.style.cursor = 'row-resize'
-  document.body.style.userSelect = 'none'
-  window.addEventListener('pointermove', handleWorkflowPanelResizeMove)
-  window.addEventListener('pointerup', stopWorkflowPanelResize)
-  window.addEventListener('pointercancel', stopWorkflowPanelResize)
-}
-
-const resetWorkflowPanelHeight = () => {
-  workflowPanelHeight.value = clampWorkflowPanelHeight(WORKFLOW_PANEL_DEFAULT_HEIGHT)
-  persistWorkflowPanelHeight()
-}
-
-const setWorkflowPanelOpen = (open: boolean) => {
-  workflowPanelOpen.value = open
-  localStorage.setItem(WORKFLOW_PANEL_OPEN_KEY, open ? '1' : '0')
-}
-
-const toggleWorkflowPanel = () => {
-  const open = !workflowPanelOpen.value
-  setWorkflowPanelOpen(open)
-  if (open && activeWorkflowRunId.value) void loadActiveAcgView(activeWorkflowRunId.value)
-}
-
-const handleWorkflowPanelResizeKeydown = (event: KeyboardEvent) => {
-  const step = event.shiftKey ? 24 : 8
-  if (event.key === 'Home') {
-    workflowPanelHeight.value = WORKFLOW_PANEL_MIN_HEIGHT
-  } else if (event.key === 'End') {
-    workflowPanelHeight.value = getWorkflowPanelHardMaxHeight()
-  } else if (event.key === 'ArrowUp') {
-    workflowPanelHeight.value = clampWorkflowPanelHeight(
-      workflowPanelHeight.value + step,
-      getWorkflowPanelHardMaxHeight()
-    )
-  } else if (event.key === 'ArrowDown') {
-    workflowPanelHeight.value = clampWorkflowPanelHeight(workflowPanelHeight.value - step)
-  } else {
-    return
-  }
-  event.preventDefault()
-  persistWorkflowPanelHeight()
-}
-
-const clampContextPanelHeight = (height: number) => {
-  return Math.min(CONTEXT_PANEL_MAX_HEIGHT, Math.max(CONTEXT_PANEL_MIN_HEIGHT, Math.round(height)))
-}
-
-const persistContextPanelHeight = () => {
-  localStorage.setItem(CONTEXT_PANEL_HEIGHT_KEY, String(contextPanelHeight.value))
-}
-
-const handleContextPanelResizeMove = (event: PointerEvent) => {
-  if (!contextPanelResizing.value) return
-  contextPanelHeight.value = clampContextPanelHeight(
-    contextPanelResizeStartHeight + event.clientY - contextPanelResizeStartY
-  )
-}
-
-const stopContextPanelResize = () => {
-  if (!contextPanelResizing.value) return
-  contextPanelResizing.value = false
-  persistContextPanelHeight()
-  document.body.style.cursor = ''
-  document.body.style.userSelect = ''
-  window.removeEventListener('pointermove', handleContextPanelResizeMove)
-  window.removeEventListener('pointerup', stopContextPanelResize)
-  window.removeEventListener('pointercancel', stopContextPanelResize)
-}
-
-const startContextPanelResize = (event: PointerEvent) => {
-  if (event.button !== 0) return
-  event.preventDefault()
-  contextPanelResizeStartY = event.clientY
-  contextPanelResizeStartHeight = contextPanelHeight.value
-  contextPanelResizing.value = true
-  document.body.style.cursor = 'row-resize'
-  document.body.style.userSelect = 'none'
-  window.addEventListener('pointermove', handleContextPanelResizeMove)
-  window.addEventListener('pointerup', stopContextPanelResize)
-  window.addEventListener('pointercancel', stopContextPanelResize)
-}
-
-const resetContextPanelHeight = () => {
-  contextPanelHeight.value = CONTEXT_PANEL_DEFAULT_HEIGHT
-  persistContextPanelHeight()
-}
-
-const setContextPanelOpen = (open: boolean) => {
-  if (open && activeWorkflowRunId.value && !activeAcgView.value) void loadActiveAcgView(activeWorkflowRunId.value)
-  if (open) contextPanelClosing.value = false
-  else if (contextPanelOpen.value) contextPanelClosing.value = true
-  contextPanelOpen.value = open
-  localStorage.setItem(CONTEXT_PANEL_OPEN_KEY, open ? '1' : '0')
-}
-
-const finishContextPanelClose = () => {
-  contextPanelClosing.value = false
-}
-
-const handleContextPanelResizeKeydown = (event: KeyboardEvent) => {
-  const step = event.shiftKey ? 24 : 8
-  if (event.key === 'Home') {
-    contextPanelHeight.value = CONTEXT_PANEL_MIN_HEIGHT
-  } else if (event.key === 'End') {
-    contextPanelHeight.value = CONTEXT_PANEL_MAX_HEIGHT
-  } else if (event.key === 'ArrowUp') {
-    contextPanelHeight.value = clampContextPanelHeight(contextPanelHeight.value - step)
-  } else if (event.key === 'ArrowDown') {
-    contextPanelHeight.value = clampContextPanelHeight(contextPanelHeight.value + step)
-  } else {
-    return
-  }
-  event.preventDefault()
-  persistContextPanelHeight()
-}
-
 const invalidateWorkflowResultRequest = (preserveResult = false) => {
   workflowResultGeneration += 1
   workflowResultController?.abort()
@@ -1451,8 +1239,6 @@ function handleWorkflowProgressChanged(current: WorkflowProgress, previous: Work
 
   const phaseChanged = previous?.phase !== current.phase
   if (current.phase === 'review' && phaseChanged) {
-    void loadActiveAcgView(current.runId)
-  } else if (workflowPanelOpen.value && phaseChanged && current.phase === 'executing') {
     void loadActiveAcgView(current.runId)
   }
 }
@@ -1736,14 +1522,6 @@ const runCompactCommand = () => {
   return sendMessage()
 }
 const isWorkflowTerminal = computed(() => lifecycle.value.isTerminal)
-const isWorkflowUnavailable = computed(() =>
-  workflowProgressState.syncError.value === '该运行记录不存在或当前账户无权访问'
-)
-const isWorkflowUpgradeDisabled = computed(() =>
-  isSubmittingWorkflow.value
-  || (Boolean(activeWorkflowRunId.value) && !isWorkflowTerminal.value && !isWorkflowUnavailable.value)
-  || !inputText.value.trim()
-)
 
 const resetWorkspace = async () => {
   ++composerGeneration
@@ -2007,14 +1785,6 @@ watch(currentConversationId, id => {
   } catch (error) { workflowStartError.value = workflowStartErrorMessage(error) }
 }, { immediate: true })
 
-const startVoiceInput = () => {
-  isRecording.value = true
-}
-
-const stopVoiceInput = () => {
-  isRecording.value = false
-}
-
 const inboxRef = ref<InstanceType<typeof OScodeInbox> | null>(null)
 const refreshQueuedExecution = async () => {
   const context = chatStore.contextId
@@ -2200,11 +1970,7 @@ const handleScrollToBottom = () => {
 watch(
   () => chatStore.messages.length,
   (newLen, oldLen) => {
-    if (newLen === 0) {
-      setContextPanelOpen(false)
-      setWorkflowPanelOpen(false)
-      return
-    }
+    if (newLen === 0) return
     if (newLen <= oldLen) return
     const latest = chatStore.messages[newLen - 1]
     const isUserMessage = latest?.role === 'user'
@@ -2446,29 +2212,22 @@ onUnmounted(() => {
 
 const attachViewEvents = () => {
   window.addEventListener('chat-new-conversation', handleNewConversation)
-  window.addEventListener('resize', handleWorkflowPanelViewportResize)
   window.addEventListener('resize', handleChatInfoViewportResize)
   window.addEventListener('pointerdown', handleComposerOutsideClick)
 }
 const detachViewEvents = () => {
   window.removeEventListener('chat-new-conversation', handleNewConversation)
-  window.removeEventListener('resize', handleWorkflowPanelViewportResize)
   window.removeEventListener('resize', handleChatInfoViewportResize)
   window.removeEventListener('pointerdown', handleComposerOutsideClick)
 }
 onMounted(async () => {
   attachViewEvents()
-  if (showHeroMode.value) {
-    setContextPanelOpen(false)
-    setWorkflowPanelOpen(false)
-  }
   // Measure available space without replacing the user's shared dock preference.
   handleChatInfoViewportResize()
   if (typeof ResizeObserver !== 'undefined' && chatMainRef.value) {
     chatInfoResizeObserver = new ResizeObserver(handleChatInfoViewportResize)
     chatInfoResizeObserver.observe(chatMainRef.value)
   }
-  workflowPanelHeight.value = clampWorkflowPanelHeight(workflowPanelHeight.value)
 
   if (composerRef.value) {
     composerResizeObserver = new ResizeObserver(entries => {
@@ -2509,8 +2268,6 @@ onDeactivated(() => {
   cancelAnimationFrame(heroScaleFrame)
   heroScaleFrame = 0
   stopChatInfoResize()
-  stopWorkflowPanelResize()
-  stopContextPanelResize()
   if (pendingScrollFrame !== null) window.cancelAnimationFrame(pendingScrollFrame)
   pendingScrollFrame = null
   bottomTweener?.cancel()
@@ -2549,8 +2306,6 @@ onUnmounted(() => {
   heroScaleObserver = null
   cancelAnimationFrame(heroScaleFrame)
   heroScaleFrame = 0
-  stopWorkflowPanelResize()
-  stopContextPanelResize()
   if (pendingScrollFrame !== null) window.cancelAnimationFrame(pendingScrollFrame)
   pendingScrollFrame = null
   workflowProgressState.reset()

@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useChatWorkflowPresentation } from '@/composables/useChatWorkflowPresentation'
 import { capabilitiesFixture } from '@/test/fixtures/runCapabilities'
 import { describe, it, expect } from 'vitest'
@@ -72,8 +72,7 @@ describe('shared lifecycle authority', () => {
   it('ignores cached message and AcgView status when the authoritative Run disagrees', () => {
     const detail = run('running'); detail.actionCapabilities = capabilitiesFixture('r','m','running',4)
     const state = useChatWorkflowPresentation({ activeWorkflowRun:ref(detail), activeWorkflowRunId:ref('r'),
-      activeAcgView:ref({ status:'failed' } as any), progress:ref(null), expectedMissionId:ref('m'),
-      messages:computed(() => [{ workflowRunId:'r',workflowStatus:'completed' }] as any) })
+      activeAcgView:ref({ status:'failed' } as any), progress:ref(null), expectedMissionId:ref('m') })
     expect(state.activeWorkflowStatus.value).toBe('running')
     expect(state.lifecycle.value.synchronizationState).toBe('SYNCED')
   })

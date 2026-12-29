@@ -176,12 +176,6 @@ const selectedReasoningOption = computed(() => {
   return selected || { value: reasoningSelection.value, label: String(reasoningSelection.value),
     shortLabel: String(reasoningSelection.value) }
 })
-const reasoningIndex = computed(() => {
-  const option = selectedReasoningOption.value
-  if (!option) return 0
-  const index = reasoningOptions.value.findIndex(item => String(item.value) === String(option.value))
-  return Math.max(0, index)
-})
 const REASONING_LABELS: Record<string, string> = {
   disabled: '关闭',
   low: '轻度',
