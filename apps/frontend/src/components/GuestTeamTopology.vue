@@ -22,8 +22,10 @@ const live = computed(() => props.streaming && run.value === latest.value && run
 const view = computed(() => run.value && patrolGraph(run.value, team.value, live.value))
 const ipc = computed(() => team.value?.edges.find(edge => edge.message_id))
 const released = computed(() => team.value?.members.filter(m => m.released).length ?? 0)
+const targets = { files: '文件检索', alerts: '告警复核', summary: '告警统计', report: '保存报告' }
 const status = computed(() => live.value ? '实时' : run.value?.status === 'failed' ? '未完成'
-  : snapshot.value?.listener.reaped ? '监听已回收' : '最后回执')
+  : snapshot.value?.listener?.reaped ? '监听已回收'
+  : snapshot.value?.result && run.value?.status === 'completed' ? '团队已回收' : '最后回执')
 </script>
 
 <template>
@@ -33,12 +35,13 @@ const status = computed(() => live.value ? '实时' : run.value?.status === 'fai
         <strong :class="{ live }">{{ status }}</strong>
         <span>{{ snapshot.demo === undefined ? 'Guest' : snapshot.demo ? '演示 Guest' : '常驻 Guest' }}</span>
         <span v-if="snapshot.field">{{ snapshot.field }}</span>
-        <select v-if="runs.length > 1" v-model="selectedRun" aria-label="选择巡检任务">
-          <option value="">最新巡检</option>
-          <option v-for="(item, i) in runs.slice(0, -1)" :key="item.id" :value="item.id">巡检 {{ i + 1 }}</option>
+        <select v-if="runs.length > 1" v-model="selectedRun" aria-label="选择协作任务">
+          <option value="">最新任务</option>
+          <option v-for="(item, i) in runs.slice(0, -1)" :key="item.id" :value="item.id">{{ i + 1 }} · {{ item.topology.result ? targets[item.topology.result] : '巡检' }}</option>
         </select>
       </header>
-      <nav v-if="team" aria-label="选择巡检团队">
+      <div v-if="snapshot.result && team">{{ targets[snapshot.result] }} · 团队 {{ team.team }} · 计划 {{ snapshot.roles?.length }} 个角色</div>
+      <nav v-else-if="team" aria-label="选择巡检团队">
         <button v-for="(t, index) in snapshot.teams" :key="t.team" type="button" :aria-pressed="t === team"
           @click="selectedTeam = t.team">第 {{ index + 1 }} 轮 · 团队 {{ t.team }}<template v-if="t.version"> · v{{ t.version }}</template></button>
       </nav>
@@ -52,12 +55,12 @@ const status = computed(() => live.value ? '实时' : run.value?.status === 'fai
           <span v-if="ipc">检索 → 复核 <b>IPC #{{ ipc.message_id }}</b></span>
           <span v-if="team.report">已回读 <b>{{ team.report.name }}</b></span>
         </div>
-        <p v-else>文件 #{{ snapshot.listener.file_id }} · v{{ snapshot.listener.version }} · {{ snapshot.listener.status }} · 暂无团队回执</p>
+        <p v-else-if="snapshot.listener">文件 #{{ snapshot.listener.file_id }} · v{{ snapshot.listener.version }} · {{ snapshot.listener.status }} · 暂无团队回执</p>
         <p>{{ run.legacy ? '旧版回执仅保留了部分连线。' : '' }}箭头表示执行依赖。点击节点查看实例、代次和退出状态。</p>
         <code>Boot {{ snapshot.boot_id }}</code>
       </footer>
     </template>
-    <BrandEmpty v-else :size="62" title="等待巡检回执" text="在 rCore Guest 对话中发送「演示 scheduler 告警巡检并保存报告」，批准后可查看团队组装过程。" />
+    <BrandEmpty v-else :size="62" title="等待协作回执" text="在 rCore Guest 中发送「演示：统计 scheduler 文件里有多少条告警」，批准后可查看团队组装过程。" />
   </section>
 </template>
 

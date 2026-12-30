@@ -14,6 +14,21 @@ const root = { stage: 'tool:kernel.patrol.start:task', status: 'running', descri
   activity: { kind: 'kernel_operation', patrolTopology: topology } }
 
 describe('Guest team projection', () => {
+  it('renders a one-shot team without a patrol listener or trigger edge', () => {
+    const single: PatrolTopology = {
+      boot_id: 'two', result: 'alerts', roles: ['search', 'audit'], teams: topology.teams,
+    }
+    const task = { ...root, stage: 'tool:kernel.team.start:once',
+      activity: { ...root.activity, patrolTopology: single } }
+    const [run] = patrolSnapshots([{ id: 1, executionSummary: [task] }])
+    expect(run.id).toBe('1:once')
+    expect(run.topology.result).toBe('alerts')
+    const { graph, phases } = patrolGraph(run, run.topology.teams[0], true)
+    expect(graph.nodes.map(n => n.nodeId)).toEqual(['4', '5'])
+    expect(graph.edges.map(e => e.edgeId)).toEqual(['4-5'])
+    expect(phases).toEqual({ 4: 'completed', 5: 'running' })
+  })
+
   it('keeps reused PIDs separate and renders only observed members and dependencies', () => {
     const [run] = patrolSnapshots([{ id: 1, executionSummary: [root, root] }])
     const { graph, phases } = patrolGraph(run, run.topology.teams[0], true)

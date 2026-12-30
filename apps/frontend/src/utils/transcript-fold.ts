@@ -48,6 +48,7 @@ const TOOL_NAMES: Record<string, string> = { read_file: '读取文件', list_fil
   patch_file: '修改文件', run_command: '执行命令', terminal: '执行命令', get_command_output: '读取任务输出', cancel_command: '停止后台命令' }
 const KERNEL_TOOL_NAMES: Record<string, string> = {
   kernel_patrol_start: '监听告警并组队',
+  kernel_team_start: '按任务组装团队',
   kernel_team_search: '团队检索',
   kernel_team_audit: '团队复核',
   kernel_team_summary: '团队汇总',
