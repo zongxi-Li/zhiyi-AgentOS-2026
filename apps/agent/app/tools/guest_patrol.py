@@ -9,10 +9,10 @@ from uuid import uuid4
 import anyio
 
 from app.ai_engine.model_runtime import generate_with_runtime_model
+from app.tools.team_planner import ROLES, TeamPlan, TeamRequest, team_request
 
-METHODS = {"patrol.start", "patrol.poll", "patrol.cancel", "team.start",
-           "team.poll", "team.reply", "team.cancel", "file.read_content"}
-ROLES = {"search": "检索", "audit": "复核", "summary": "汇总", "writer": "写入"}
+TEAM_METHODS = {"team.start", "team.poll", "team.reply", "team.cancel"}
+METHODS = TEAM_METHODS | {"patrol.start", "patrol.poll", "patrol.cancel", "file.read_content"}
 ACTIONS = {"search": "keyword", "audit": "field"}
 SAMPLES = ("ready", "ready", "alert", "alert", "ready", "alert")
 WORD = r"[A-Za-z0-9_.-]"
@@ -48,6 +48,10 @@ def parse_patrol(text: str) -> Plan | None:
     return None
 
 
+def parse_guest_task(text: str) -> Plan | TeamRequest | None:
+    return parse_patrol(text) or team_request(text)
+
+
 async def decide(role, field, config):
     key = ACTIONS[role]
     result = await asyncio.wait_for(generate_with_runtime_model(
@@ -73,14 +77,29 @@ def validate_team(state, alarm, plan):
     members = state["members"]
     roles = [m["role"] for m in members if m["exit_code"] == 0]
     failed = [m for m in members if m["exit_code"] != 0]
-    if (roles != list(ROLES) or not all(m["released"] for m in members)
+    expected_roles = plan.roles if isinstance(plan, TeamPlan) else tuple(ROLES)
+    if (tuple(roles) != expected_roles or not all(m["released"] for m in members)
             or len({m["instance"] for m in members}) != len(members)
             or len({m["domain_id"] for m in members}) != len(members)
-            or not state["message_id"]):
-        raise ValueError("缺少四角色、独立域、IPC 或回收证据")
-    if failed and (len(failed) != 1 or failed[0]["role"] != "summary"
+            or ("audit" in expected_roles and not state["message_id"])):
+        raise ValueError("缺少计划角色、独立域、IPC 或回收证据")
+    if failed and ("summary" not in expected_roles or len(failed) != 1 or failed[0]["role"] != "summary"
                    or failed[0]["instance"] != state.get("retried")):
         raise ValueError("存在未恢复的异常退出")
+    if isinstance(plan, TeamPlan):
+        if any(type(m.get(k)) is not int or m[k] <= 0 for m in members
+               for k in ("instance", "pid", "domain_id", "generation")):
+            raise ValueError("团队实例、进程或执行域身份无效")
+        files = state["files"]
+        statuses = {"ready", "alert", "unknown"} if "audit" in expected_roles else {"matched"}
+        if (len(files) > 4 or len({f["file_id"] for f in files}) != len(files)
+                or any(f["status"] not in statuses for f in files)):
+            raise ValueError("文件回执与计划不一致")
+        counts = {s: sum(f["status"] == s for f in files) for s in statuses}
+        if ("summary" in expected_roles and state.get("summary") != counts
+                or bool(state.get("report")) != ("writer" in expected_roles)):
+            raise ValueError("统计或写入回执与计划不一致")
+        return
     expected = {"file_id": alarm["file_id"], "version": alarm["version"],
                 "status": "alert", "name": plan.name}
     if (state["partial"] or state["files"] != [expected] or not state.get("report")
@@ -110,12 +129,16 @@ class Patrol:
         await self.rpc("team.reply", team=self.team, instance=member["instance"],
                        step=1, action=ACTIONS[role], value=value)
 
-    async def run_team(self, alarm):
-        state = await self.rpc("team.start", patrol=self.handle, version=alarm["version"], result="report")
+    async def run_team(self, alarm=None):
+        single = isinstance(self.plan, TeamPlan)
+        result = self.plan.result if single else "report"
+        binding = {} if single else {"patrol": self.handle, "version": alarm["version"]}
+        state = await self.rpc("team.start", result=result, **binding)
         self.team = state["team"]
         initial = {m["instance"]: m["role"] for m in state["members"]}
-        if len(state["members"]) != 2 or list(initial.values()) != ["search", "audit"]:
-            raise ValueError("初始团队角色与巡检任务不符")
+        roles = self.plan.roles if single else tuple(ROLES)
+        if len(state["members"]) != len(initial) or tuple(initial.values()) != roles[:2]:
+            raise ValueError("初始团队角色与计划不符")
         answered, seen = set(), set()
         previous = None
         while True:
@@ -127,7 +150,7 @@ class Patrol:
             pending = []
             for member in state["members"]:
                 key, role = member["instance"], member["role"]
-                if role not in ROLES or initial.get(key, role) != role:
+                if role not in roles or initial.get(key, role) != role:
                     raise ValueError("Guest 返回未预期的角色")
                 if key not in seen:
                     seen.add(key)
@@ -153,14 +176,21 @@ class Patrol:
         validate_team(state, alarm, self.plan)
         self.team = None
         ids = {m["instance"] for m in state["members"]}
-        report = state["report"]
-        if (answered != set(initial) or not answered.issubset(ids) or ids & self.instances or
-                any(r["team"] == state["team"] or r["file_id"] == report["file_id"] for r in self.reports)):
+        if answered != set(initial) or not answered.issubset(ids) or ids & self.instances:
             raise ValueError("缺少模型应答或重复使用团队、实例、报告")
+        if result != "report":
+            self.notify("result", state)
+            return
+        report = state["report"]
+        if any(r["team"] == state["team"] or r["file_id"] == report["file_id"] for r in self.reports):
+            raise ValueError("团队或报告重复")
         data = await self.rpc("file.read_content", file_id=report["file_id"], offset=0, limit=480)
         body = base64.b64decode(data["content_b64"], validate=True).decode()
-        expected = (f"rCore AgentFS audit\nalert=1 ready=0 unknown=0 partial=false\nfield={self.plan.field}\n"
-                    f"{self.plan.name} id={alarm['file_id']} v{alarm['version']} alert\n")
+        counts = state["summary"]
+        expected = (f"rCore AgentFS audit\nalert={counts['alert']} ready={counts['ready']} "
+                    f"unknown={counts['unknown']} partial={str(state['partial']).lower()}\nfield={self.plan.field}\n")
+        expected += "".join(f"{f['name']} id={f['file_id']} v{f['version']} {f['status']}\n"
+                            for f in state["files"])
         if not data["eof"] or body != expected:
             raise ValueError("报告回读内容不匹配")
         self.instances.update(ids)
@@ -182,11 +212,27 @@ class Patrol:
         self.boot = (await self.backend.call("system.ping"))["boot_id"]
         if approved_boot and self.boot != approved_boot:
             raise ValueError("审批后 Guest 已重启，请重新发起任务")
-        needed = METHODS | ({"file.create", "file.write_text"} if self.plan.demo else set())
+        single = isinstance(self.plan, TeamPlan)
+        needed = TEAM_METHODS if single else METHODS
+        if single and self.plan.result == "report":
+            needed = needed | {"file.read_content"}
+        if self.plan.demo:
+            needed = needed | {"file.create", "file.write_text"}
         if not needed.issubset(self.backend.features):
             raise ValueError("Guest 缺少原生巡检或组队接口，请使用支持 P12 的镜像")
         self.notify("boot", {"boot_id": self.boot})
         try:
+            if single:
+                if self.plan.demo:
+                    # The demo always gets its own disposable Guest; no writes on a live search.
+                    other = "unrelated" if self.plan.field != "unrelated" else "other"
+                    for name, field, value in (("alpha", self.plan.field, "ready"),
+                                               ("beta", self.plan.field, "alert"), ("other", other, "alert")):
+                        sample = await self.rpc("file.create", name=name)
+                        await self.rpc("file.write_text", file_id=sample["file_id"], content=f"{field}={value}")
+                async with asyncio.timeout(48):
+                    await self.run_team()
+                return
             async with asyncio.timeout(145):
                 await self.watch()
             async with asyncio.timeout(6):

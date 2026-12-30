@@ -187,6 +187,7 @@ CAPABILITY_BY_TOOL: Mapping[str, str] = {
     "kernel.request.reconcile": "rcore.read",
     "kernel.agent.create": "rcore.mutate",
     "kernel.patrol.start": "rcore.mutate",
+    "kernel.team.start": "rcore.mutate",
     "kernel.agent.programs": "rcore.read",
     "kernel.agent.subject": "rcore.read",
     "kernel.agent.worker_receipt": "rcore.read",
@@ -228,6 +229,13 @@ def _operation_summary(
     relative_path: str | None,
     arguments: Mapping[str, Any] | None = None,
 ) -> str:
+    if tool_name == "kernel.team.start":
+        plan = arguments or {}
+        target = ("启动独立 Docker Guest，写入三份演示样本，结束后移除实例"
+                  if plan["demo"] else "查询当前 Guest 的 AgentFS")
+        effect = "新建一份 run-*.txt 报告并回读，不覆盖已有文件" if plan["result"] == "report" else "不写入报告"
+        return (f"{target}。字段 {plan['field']}，角色 {plan['chain']}。"
+                f"最多 4 份匹配文件，{effect}。结果保留在对话中。")
     if tool_name == "kernel.patrol.start":
         plan = arguments or {}
         target = ("启动临时 Docker Guest 并写入六个样本版本，结束后移除实例"

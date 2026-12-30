@@ -500,10 +500,10 @@ async def _guest_workspace_error(request: ChatRequest) -> str | None:
 async def chat_text(request: ChatRequest):
     """文本对话"""
     if request.workspace_target == "rcore" and request.tool_mode == "auto":
-        from app.tools.guest_patrol import parse_patrol
+        from app.tools.guest_patrol import parse_guest_task
         try:
-            if parse_patrol(request.text):
-                raise HTTPException(409, detail="巡检任务需要流式对话以完成审批和回收")
+            if parse_guest_task(request.text):
+                raise HTTPException(409, detail="团队任务需要流式对话以完成审批和回收")
         except ValueError as exc:
             raise HTTPException(400, detail=str(exc)) from exc
     if message := await _guest_workspace_error(request):

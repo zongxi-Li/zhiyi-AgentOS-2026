@@ -1268,9 +1268,9 @@ class AgentsToolRuntime:
 
     async def run(self, text, **kwargs):
         if getattr(self.catalog, "is_guest_workspace", False) and self.allowed_tools:
-            from app.tools.guest_patrol import parse_patrol
-            if parse_patrol(text):
-                raise ValueError("巡检任务需要流式对话以完成审批和回收")
+            from app.tools.guest_patrol import parse_guest_task
+            if parse_guest_task(text):
+                raise ValueError("团队任务需要流式对话以完成审批和回收")
         from app.llm.chat_session import open_chat_session
         if not any(kwargs.get(k) for k in ('model', 'base_url', 'api_key')):
             kwargs['model'], kwargs['base_url'], kwargs['api_key'] = resolve_system_runtime_config()
@@ -1464,10 +1464,10 @@ class AgentsToolRuntime:
             raise PermissionError('INBOX_WORKSPACE_CHANGED')
         if getattr(context.catalog, "is_guest_workspace", False) and context.allowed_tools:
             from contextlib import aclosing
-            from app.tools.guest_patrol import parse_patrol
-            from app.tools.patrol_stream import stream_patrol
+            from app.tools.guest_patrol import parse_guest_task
+            from app.tools.patrol_stream import stream_guest_task
             try:
-                plan = parse_patrol(text)
+                plan = parse_guest_task(text)
                 if plan and not set(ChatToolCatalog.KERNEL_TOOL_NAMES).issubset(context.allowed_tools):
                     raise ValueError("当前工具范围不允许巡检组队")
             except ValueError as exc:
@@ -1478,7 +1478,7 @@ class AgentsToolRuntime:
                 return
             if plan:
                 config = {"model": model, "base_url": base_url, "api_key": api_key}
-                async with aclosing(stream_patrol(plan, context, config, _session, text)) as events:
+                async with aclosing(stream_guest_task(plan, context, config, _session, text)) as events:
                     async for event in events:
                         yield event
                 return
