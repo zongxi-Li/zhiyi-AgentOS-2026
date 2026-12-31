@@ -56,7 +56,7 @@ export interface SkinManifest {
   id: string
   version: string
   label: string
-  rendererType: 'inline-svg' | 'grok-svg' | 'diy-svg'
+  rendererType: 'inline-svg' | 'grok-svg' | 'diy-svg' | 'brand-svg'
   /** 业务只发 CompanionState，由皮肤自己声明如何映射到具体形象状态。 */
   stateMap: Record<CompanionState, string>
   fallbackSkinId: string | null

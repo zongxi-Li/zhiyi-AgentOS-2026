@@ -46,6 +46,11 @@ function setBrand(id: BrandId): void {
   applyBrandVisuals(getBrandPack(activeBrandId.value))
 }
 
+/** 当前激活品牌标（随品牌与深浅主题变化），供非组件场景（如伙伴渲染器）读取。 */
+export function currentBrandAsset(): string {
+  return resolveThemedPack(getBrandPack(activeBrandId.value), isDarkScheme.value).main
+}
+
 export function useBrand() {
   const activePack = computed(() => resolveThemedPack(getBrandPack(activeBrandId.value), isDarkScheme.value))
   // 设置页 Logo 三选卡用：与 activePack 同口径的主题化预览列表。

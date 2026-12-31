@@ -1,7 +1,7 @@
 import { ref, type Ref } from 'vue'
 import { buildDiySkin, DIY_SKIN_ID, loadCustomization, sanitizeCustomization, saveCustomization, type CustomizationStorage } from './customization'
 import { createRenderer } from './renderers'
-import { COMPANION_SKIN_STORAGE_KEY, SkinRegistry } from './skins'
+import { COMPANION_SKIN_STORAGE_KEY, DEFAULT_COMPANION_SKIN_ID, SkinRegistry } from './skins'
 import { createSwitchGuard } from './switchGuard'
 import type { AvatarRenderer, CompanionCustomization, CompanionState, SkinManifest } from './types'
 
@@ -19,7 +19,7 @@ interface AppearanceOptions {
 export function useCompanionAppearance(options: AppearanceOptions) {
   const customization = ref(loadCustomization(options.storage))
   const registry = options.registry ?? new SkinRegistry()
-  const readSkin = () => { try { return options.storage?.getItem(COMPANION_SKIN_STORAGE_KEY) || 'companion-static' } catch { return 'companion-static' } }
+  const readSkin = () => { try { return options.storage?.getItem(COMPANION_SKIN_STORAGE_KEY) || DEFAULT_COMPANION_SKIN_ID } catch { return DEFAULT_COMPANION_SKIN_ID } }
   const skinId = ref(readSkin())
   const skins = ref(registry.list())
   const editing = ref(false)

@@ -39,12 +39,13 @@ describe('CompanionHost', () => {
     vi.unstubAllGlobals()
   })
 
-  it('mounts a collapsed avatar with the static skin and no network activity', async () => {
+  it('mounts a collapsed avatar with the project brand skin and no network activity', async () => {
     const wrapper = mount(CompanionHost)
     await flushPromises()
 
     expect(query('[data-testid="companion-root"]')).not.toBeNull()
     expect(query('[data-testid="companion-avatar"] svg')).not.toBeNull()
+    expect(query('[data-testid="companion-avatar"] .companion-brand-svg image')?.getAttribute('href')).toBe('/logo.svg')
     expect(query('[data-testid="companion-dialogue"]')).toBeNull()
     expect(query('[data-testid="companion-avatar"]')?.getAttribute('aria-expanded')).toBe('false')
 

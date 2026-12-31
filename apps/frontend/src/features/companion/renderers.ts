@@ -1,5 +1,6 @@
 import type { AvatarRenderer, CompanionState, DiyShape, SkinManifest } from './types'
 import type { GrokCharacterInstance } from '@/lib/grok-character'
+import { currentBrandAsset } from '@/features/brand/useBrand'
 
 const NS = 'http://www.w3.org/2000/svg'
 
@@ -383,7 +384,50 @@ export class GrokRenderer implements AvatarRenderer {
   }
 }
 
+/**
+ * 默认皮肤：直接展示当前项目品牌标（/logo.svg 等），不再绘制蓝色小团子。
+ * 仍保留状态属性与语音标记，方便外层头像继续做呼吸、光环等反馈。
+ */
+export class BrandLogoRenderer implements AvatarRenderer {
+  private svg: SVGSVGElement | null = null
+  private skin: SkinManifest | null = null
+  private state: CompanionState = 'idle'
+
+  mount(el: HTMLElement, skin: SkinManifest): void {
+    this.skin = skin
+    const svg = makeSvgRoot()
+    svg.setAttribute('class', 'companion-brand-svg')
+    const image = createSvg('image')
+    // 品牌原图自带留白，略微放大让三角标在 64px 圆形容器里更清晰。
+    image.setAttribute('x', '-16')
+    image.setAttribute('y', '-16')
+    image.setAttribute('width', '232')
+    image.setAttribute('height', '232')
+    image.setAttribute('preserveAspectRatio', 'xMidYMid meet')
+    image.setAttribute('href', currentBrandAsset())
+    svg.appendChild(image)
+    el.appendChild(svg)
+    this.svg = svg
+    this.setState(this.state)
+  }
+
+  setState(state: CompanionState): void {
+    this.state = state
+    this.svg?.setAttribute('data-companion-state', this.skin?.stateMap[state] ?? state)
+  }
+
+  setSpeaking(on: boolean): void { this.svg?.setAttribute('data-companion-speaking', on ? '1' : '0') }
+  setListening(on: boolean): void { this.svg?.setAttribute('data-companion-listening', on ? '1' : '0') }
+
+  destroy(): void {
+    this.svg?.parentNode?.removeChild(this.svg)
+    this.svg = null
+    this.skin = null
+  }
+}
+
 export function createRenderer(skin: SkinManifest): AvatarRenderer {
+  if (skin.rendererType === 'brand-svg') return new BrandLogoRenderer()
   if (skin.rendererType === 'grok-svg') return new GrokRenderer()
   if (skin.rendererType === 'diy-svg') return new DiySvgRenderer()
   return new InlineSvgRenderer()

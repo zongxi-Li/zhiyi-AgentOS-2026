@@ -128,6 +128,7 @@ import CompanionSettings from './CompanionSettings.vue'
 import { createDesktopPort, type TrayAction } from '@/features/companion/adapters/desktop'
 import { saveCustomization } from '@/features/companion/customization'
 import { useCompanionAppearance } from '@/features/companion/useCompanionAppearance'
+import { useBrand } from '@/features/brand/useBrand'
 import { IdleChoreographer } from '@/features/companion/idleBehavior'
 import {
   IdleFallback, ProactivityQueue, STATE_LABEL, resolveState
@@ -206,6 +207,11 @@ const appearance = useCompanionAppearance({
   state: () => state.value, speaking: () => speaking.value, listening: () => listening.value
 })
 const { customization, skinId, skins, editing: customizerOpen, applySkin } = appearance
+const { activePack } = useBrand()
+// 切换项目品牌或深浅主题时，项目标识皮肤跟随即时刷新。
+watch(() => activePack.value.main, () => {
+  if (skinId.value === 'companion-brand') void applySkin('companion-brand')
+})
 const muted = computed(() => customization.value.voice.muted)
 watch(() => customization.value.voice.voiceURI, () => stopSpeaking())
 watch(muted, value => { if (value) stopSpeaking() })
@@ -842,6 +848,8 @@ onBeforeUnmount(() => {
   animation: companion-bob 3.6s ease-in-out infinite;
 }
 .companion-root.is-expanded .companion-avatar { width: 76px; height: 76px; }
+.companion-avatar :deep(.companion-brand-svg) { display: block; }
+.companion-brand-svg image { pointer-events: none; }
 .companion-root.is-dragging .companion-avatar { cursor: grabbing; animation: none; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16); }
 .companion-root[data-state="error"] .companion-avatar,
 .companion-root[data-state="alert"] .companion-avatar {

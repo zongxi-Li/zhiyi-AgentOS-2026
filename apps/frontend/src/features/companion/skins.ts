@@ -8,7 +8,26 @@ const REQUIRED_STATES: CompanionState[] = ['idle', 'listening', 'thinking', 'wor
  * 业务层只发 8 个语义状态，具体形象状态由 skin.stateMap 声明。
  * DIY 皮肤是占位清单，运行时由 SkinRegistry.upsert() 换成用户配置。
  */
+export const DEFAULT_COMPANION_SKIN_ID = 'companion-brand'
+
 export const BUILTIN_SKINS: SkinManifest[] = [
+  {
+    id: DEFAULT_COMPANION_SKIN_ID,
+    version: '1.0.0',
+    label: '项目标识',
+    rendererType: 'brand-svg',
+    fallbackSkinId: 'companion-static',
+    stateMap: {
+      idle: 'idle',
+      listening: 'listening',
+      thinking: 'thinking',
+      working: 'working',
+      happy: 'happy',
+      alert: 'alert',
+      sleeping: 'sleeping',
+      error: 'error'
+    }
+  },
   {
     id: 'companion-static',
     version: '1.0.0',
@@ -86,4 +105,5 @@ export class SkinRegistry {
 
 export const defaultSkinRegistry = new SkinRegistry()
 
-export const COMPANION_SKIN_STORAGE_KEY = 'companion.skin_id.v1'
+// v2：默认形象改为项目标识；旧版 v1 记录（蓝色小团子等）不再沿用，用户主动重选后仍可保存。
+export const COMPANION_SKIN_STORAGE_KEY = 'companion.skin_id.v2'

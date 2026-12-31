@@ -63,7 +63,7 @@ describe('Companion appearance editing transaction', () => {
     const mounted: string[] = []
     const a = useCompanionAppearance({
       stage: ref(document.createElement('div')), storage: null, state: () => 'idle', speaking: () => false, listening: () => false,
-      registry: new SkinRegistry([BUILTIN_SKINS[0], cyclic, BUILTIN_SKINS[2]]),
+      registry: new SkinRegistry([...BUILTIN_SKINS.slice(0, 3), cyclic, BUILTIN_SKINS[3]]),
       rendererFactory: skin => ({ mount() { mounted.push(skin.id); if (skin.id !== 'companion-static') throw new Error('failed') }, setState() {}, destroy() {} })
     })
     await a.applySkin('companion-loop')
