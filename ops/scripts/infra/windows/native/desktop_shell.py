@@ -15,6 +15,7 @@ docs/开发记录/PR-EL-01 系列报告）：
 """
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[5]
@@ -49,6 +50,25 @@ def window_classes(shell):
     raise RuntimeError(f'Unknown desktop shell {shell!r}')
 
 
+def ensure_desktop_bundle(root):
+    """确保 Electron 主进程产物存在；dist/ 为 .gitignore 产物，缺失时按需构建。"""
+    project = root / 'apps/desktop/electron'
+    if (project / 'dist/main.js').is_file():
+        return
+    build_script = project / 'build.mjs'
+    if not build_script.is_file():
+        raise RuntimeError('Missing Electron host entry dist/main.js; run npm run build in apps/desktop/electron')
+    node = shutil.which('node')
+    if not node:
+        raise RuntimeError('node not found in PATH')
+    result = subprocess.run([node, str(build_script)], cwd=project, capture_output=True,
+                            text=True, encoding='utf-8', errors='replace', timeout=180)
+    if result.returncode != 0 or not (project / 'dist/main.js').is_file():
+        detail = ' '.join((result.stderr or result.stdout or '').strip().splitlines()[-1:])
+        raise RuntimeError('Electron host build failed; run npm run build in apps/desktop/electron'
+                           + (f': {detail}' if detail else ''))
+
+
 def desktop_command(root, shell, dev_server_url, debug_port=REMOTE_DEBUG_PORT):
     """构造桌面壳启动命令；返回 (command, cwd)。
 
@@ -61,6 +81,7 @@ def desktop_command(root, shell, dev_server_url, debug_port=REMOTE_DEBUG_PORT):
         cli = root / 'apps/desktop/electron/node_modules/electron/cli.js'
         if not cli.is_file():
             raise RuntimeError('Missing Electron runtime; run npm install in apps/desktop/electron')
+        ensure_desktop_bundle(root)
         command = [node, str(cli), str(root / 'apps/desktop/electron'),
                    f'--dev-server={dev_server_url}',
                    f'--remote-debugging-port={debug_port}']

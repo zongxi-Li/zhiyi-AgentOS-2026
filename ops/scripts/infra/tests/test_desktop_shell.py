@@ -15,11 +15,14 @@ import desktop_shell  # noqa: E402
 
 
 def make_fake_root(tmp_path):
-    """构造带 Electron CLI 占位文件的假仓库根目录。"""
+    """构造带 Electron CLI 与主进程产物占位文件的假仓库根目录。"""
     root = tmp_path / 'repo'
     cli = root / 'apps/desktop/electron/node_modules/electron/cli.js'
     cli.parent.mkdir(parents=True)
     cli.write_text('// placeholder\n', encoding='utf-8')
+    bundle = root / 'apps/desktop/electron/dist/main.js'
+    bundle.parent.mkdir(parents=True)
+    bundle.write_text('// placeholder\n', encoding='utf-8')
     return root
 
 
@@ -74,6 +77,34 @@ class TestDesktopCommand:
         root = make_fake_root(tmp_path)
         with mock.patch.object(desktop_shell.shutil, 'which', return_value=None):
             with pytest.raises(RuntimeError, match='node'):
+                desktop_shell.desktop_command(root, 'electron', 'http://127.0.0.1:15200')
+
+    def test_missing_bundle_is_built_before_launch(self, tmp_path):
+        root = make_fake_root(tmp_path)
+        project = root / 'apps/desktop/electron'
+        (project / 'dist/main.js').unlink()
+        (project / 'build.mjs').write_text('// placeholder\n', encoding='utf-8')
+
+        def fake_run(command, cwd, **kwargs):
+            assert Path(cwd) == project
+            (project / 'dist/main.js').write_text('// built\n', encoding='utf-8')
+            return mock.Mock(returncode=0, stdout='', stderr='')
+
+        with mock.patch.object(desktop_shell.shutil, 'which', return_value='node.exe'), \
+                mock.patch.object(desktop_shell.subprocess, 'run', side_effect=fake_run) as run:
+            command, _ = desktop_shell.desktop_command(root, 'electron', 'http://127.0.0.1:15200')
+        assert run.call_count == 1
+        assert command[2] == str(project)
+
+    def test_failed_bundle_build_fails_with_hint(self, tmp_path):
+        root = make_fake_root(tmp_path)
+        project = root / 'apps/desktop/electron'
+        (project / 'dist/main.js').unlink()
+        (project / 'build.mjs').write_text('// placeholder\n', encoding='utf-8')
+        failed = mock.Mock(returncode=1, stdout='', stderr='esbuild: boom\n')
+        with mock.patch.object(desktop_shell.shutil, 'which', return_value='node.exe'), \
+                mock.patch.object(desktop_shell.subprocess, 'run', return_value=failed):
+            with pytest.raises(RuntimeError, match='build failed'):
                 desktop_shell.desktop_command(root, 'electron', 'http://127.0.0.1:15200')
 
 
