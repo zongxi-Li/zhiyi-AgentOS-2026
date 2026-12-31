@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Handle, Position } from '@vue-flow/core'
 import { motion, useMotionValueEvent, useSpring } from 'motion-v'
 
-const props = defineProps<{ id: string; name: string; status: string; statusLabel: string; expanded: boolean; hasDetail: boolean; stacked?: boolean }>()
+const props = defineProps<{ id: string; name: string; status: string; statusLabel: string; expanded: boolean; hasDetail: boolean; stacked?: boolean; compact?: boolean }>()
 const emit = defineEmits<{
   toggle: []
   dimensions: [size: { width: number; height: number }]
@@ -28,7 +28,7 @@ watch(() => props.status, (status, previous) => {
   flashTimer = window.setTimeout(() => { flash.value = false }, 900)
 })
 const spring = useSpring(0, { stiffness: 230, damping: 32, mass: 1 })
-const width = computed(() => 320 + 60 * progress.value)
+const width = computed(() => props.compact ? 176 + 204 * progress.value : 320 + 60 * progress.value)
 const height = computed(() => 44 + (contentHeight.value - 44) * progress.value)
 const publish = () => emit('dimensions', { width: width.value, height: height.value })
 useMotionValueEvent(spring, 'change', value => {
@@ -53,6 +53,7 @@ watch(() => props.expanded, async expanded => {
   } else spring.set(expanded ? 1 : 0)
 }, { immediate: true })
 watch(() => props.hasDetail, () => nextTick(measure))
+watch(() => props.compact, publish)
 let observer: ResizeObserver | undefined
 onMounted(() => {
   observer = new ResizeObserver(measure)
@@ -70,11 +71,11 @@ onBeforeUnmount(() => {
   <div class="execution-node" :class="[{ 'is-open': progress > 0.01, 'is-flash': flash }, status]"
     :style="{ width: `${width}px`, height: `${height}px`, borderRadius: `${22 - 6 * progress}px` }">
     <Handle type="target" :position="stacked ? Position.Top : Position.Left" :connectable="false" />
-    <button class="execution-node__capsule" type="button" :title="name" :aria-label="`${name} · ${statusLabel}`"
+    <button class="execution-node__capsule" :class="{ compact }" type="button" :title="name" :aria-label="`${name} · ${statusLabel}`"
       :tabindex="hasDetail ? -1 : 0" :aria-hidden="hasDetail"
       :aria-expanded="expanded" :style="{ opacity: Math.max(0, 1 - progress * 5), pointerEvents: progress > 0.01 ? 'none' : 'auto' }"
       @click.stop="emit('toggle')">
-      <strong>{{ name }}</strong><span class="execution-node__status"><i v-if="status === 'running'" class="execution-node__activity" aria-hidden="true" />{{ statusLabel }}</span>
+      <strong>{{ compact ? name.split(' · ')[0] : name }}</strong><span class="execution-node__status"><i v-if="status === 'running'" class="execution-node__activity" aria-hidden="true" />{{ statusLabel }}</span>
     </button>
     <div ref="content" class="execution-node__measure nodrag nowheel" :aria-hidden="!hasDetail" :style="{ visibility: hasDetail ? 'visible' : 'hidden' }">
       <motion.div :initial="false" :animate="{ opacity: expanded ? 1 : 0, y: expanded ? 0 : 6 }"
@@ -111,6 +112,7 @@ onBeforeUnmount(() => {
 }
 .execution-node__capsule { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 320px; height: 44px; padding: 0 16px; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; }
 .execution-node__capsule strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.execution-node__capsule.compact { width: 176px; padding: 0 12px; }
 .execution-node__capsule span { flex-shrink: 0; color: var(--wb-text-secondary, #66736f); font-size: 11px; }
 .execution-node__status { display: inline-flex; align-items: center; gap: 6px; }
 .running .execution-node__status { color: var(--sem-running, #6ea8fe); font-weight: 600; }

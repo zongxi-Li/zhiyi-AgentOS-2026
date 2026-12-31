@@ -2,7 +2,7 @@ import type { GraphProjection } from '@/services/api/agentos'
 import type { Message } from '@/stores/chat'
 import { normalizeExecutionSummary } from './executionSummary'
 
-const labels = { search: '检索', audit: '复核', summary: '汇总', writer: '写入' }
+export const labels = { search: '检索', audit: '复核', summary: '汇总', counter: '独立计数', writer: '写入' }
 type Member = {
   role: keyof typeof labels
   pid: number
@@ -21,17 +21,77 @@ export type PatrolTeam = {
   members: Member[]
   edges: Edge[]
   report?: { file_id: number; name: string }
+  replan?: {
+    choice: 'pending' | 'count' | 'verify'
+    can_verify: boolean
+    free: number
+    matches: number
+    unknown: number
+  }
+  revision?: {
+    phase: 'checkpoint' | 'waiting' | 'single' | 'serial' | 'parallel'
+    free: number
+    waited: boolean
+    alerts: number
+    min_alerts: number
+    skip_writer: boolean
+  }
+  verified?: boolean
+  retried?: number
 }
+export function replanLabel(offer: NonNullable<PatrolTeam['replan']>, live: boolean) {
+  if (offer.choice === 'pending') {
+    if (!live) return '未确认后续计划'
+    return offer.can_verify ? '宿主模型正在重规划' : '预算仅允许单路汇总'
+  }
+  if (!offer.can_verify) return '预算仅允许单路 · 未调用模型'
+  return offer.choice === 'verify' ? '模型追加独立计数' : '模型保留单路汇总'
+}
+
 export type PatrolTopology = {
+  registry?: {
+    capability: string
+    role: Member['role']
+    inputs: string[]
+    output: string
+    permission: 'index' | 'snapshot' | 'none' | 'new_report'
+    domains: number
+    context_pages: number
+    action: string
+  }[]
+  priority?: string
   boot_id: string
   demo?: boolean
   field?: string
   result?: 'files' | 'alerts' | 'summary' | 'report'
   roles?: Member['role'][]
+  capabilities?: string[]
+  admission?: {
+    mode: 'standard' | 'cross' | 'reduced' | 'blocked_domains' | 'blocked_budget'
+    free: number
+    capacity: number
+    peak: number
+    planned: number
+    budget: number
+    graph?: string
+    serial_edge?: boolean
+    fallback: 'counter' | null
+  }
   listener?: { pid: number; file_id: number; version: number; status: string; reaped: boolean }
   teams: PatrolTeam[]
 }
 type Turn = Pick<Message, 'id' | 'executionSummary' | 'chatExecutionState'>
+export function plannedDependencies(snapshot?: PatrolTopology) {
+  const roles = snapshot?.roles
+  const masks = snapshot?.admission?.graph?.split(',')
+  if (!roles?.length || !masks || masks.length !== roles.length ||
+    masks.some((mask, i) => !/^\d+$/.test(mask) || Number(mask) >= 2 ** i)) return []
+  return roles.flatMap((role, i) => {
+    const parents = roles.filter((_, j) => Number(masks[i]) & (1 << j))
+    return parents.length ? [parents.map(p => labels[p]).join('、') + ' → ' + labels[role]] : []
+  })
+}
+
 type Snapshot = { id: string; topology: PatrolTopology; status: string; legacy: boolean }
 
 // Earlier P12 receipts contained per-role evidence but no full dependency snapshot.
@@ -71,7 +131,7 @@ export function patrolSnapshots(messages: readonly Turn[]): Snapshot[] {
         topology = legacySnapshot(message, match[2], e.boot_id, e as unknown as PatrolTopology['listener'])
       }
       if (!topology || !Array.isArray(topology.teams)) continue
-      if (match[1] === 'patrol' ? !topology.listener : !topology.result || !topology.teams.length) continue
+      if (match[1] === 'patrol' ? !topology.listener : !topology.result || (!topology.teams.length && !topology.admission)) continue
       result.push({ id: message.id + ':' + match[2], topology, status: item.status, legacy: !activity?.patrolTopology })
     }
   }

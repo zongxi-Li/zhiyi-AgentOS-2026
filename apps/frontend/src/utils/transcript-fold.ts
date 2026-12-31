@@ -52,6 +52,7 @@ const KERNEL_TOOL_NAMES: Record<string, string> = {
   kernel_team_search: '团队检索',
   kernel_team_audit: '团队复核',
   kernel_team_summary: '团队汇总',
+  kernel_team_counter: '团队独立计数',
   kernel_team_writer: '团队写入报告',
   kernel_system_ping: '检查 Guest 连接',
   kernel_system_capabilities: '查询内核 ABI',

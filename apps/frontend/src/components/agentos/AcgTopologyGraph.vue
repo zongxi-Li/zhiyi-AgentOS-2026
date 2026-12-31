@@ -278,7 +278,7 @@ const props = defineProps<{
   stepStates?: AcgStepState[]
   collapsible?: boolean
   workbench?: boolean
-  /** A single ordered chain in a narrow inspector. Keep the normal Workbench layout by default. */
+  /** Vertical execution layers in a narrow inspector. */
   stacked?: boolean
   focusNodeId?: string | null
   runtimePhases?: Record<string, string>
@@ -446,7 +446,6 @@ let executionLayoutKey = ''
 let cachedExecutionPositions = new Map<string, { x: number; y: number }>()
 const executionPositions = computed(() => {
   const nodes = executionBlueprint.value?.nodes || []
-  if (props.stacked) return new Map(nodes.map((node, index) => [node.nodeId, { x: 0, y: index * 88 }]))
   const edges = executionBlueprint.value?.edges || []
   const parents = new Map<string, string>()
   for (const state of props.historical ? [] : props.stepStates || []) {
@@ -455,11 +454,12 @@ const executionPositions = computed(() => {
   // Polls replace status snapshots and graph objects. Only layout inputs should
   // rerun crossing minimization; labels, receipts and progress use these positions.
   const key = JSON.stringify([
+    props.stacked,
     nodes.map((node, index) => [node.nodeId, node.display?.displayOrder ?? index, parents.get(node.nodeId) || null]),
     [...new Set(edges.map(edge => JSON.stringify([edge.sourceId, edge.targetId])))].sort(),
   ])
   if (key !== executionLayoutKey) {
-    cachedExecutionPositions = executionLayout(nodes, edges, parents)
+    cachedExecutionPositions = executionLayout(nodes, edges, parents, props.stacked)
     executionLayoutKey = key
   }
   return cachedExecutionPositions

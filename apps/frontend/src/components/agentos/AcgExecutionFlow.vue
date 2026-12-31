@@ -27,23 +27,29 @@ const draggedCenters = new Map<string, { x: number; y: number }>()
 const changes = computed(() => graphDifferenceMaps(props.difference))
 const centerOf = (id: string) => draggedCenters.get(id) || props.positions.get(id) || { x: 0, y: 0 }
 const closedSize = { width: 320, height: 44 }
+const compactSize = { width: 176, height: 44 }
+const isCompact = (id: string) => !!props.stacked && !!props.positions.get(id)?.x
+const sizeOf = (id: string) => sizes.get(id) || (isCompact(id) ? compactSize : closedSize)
 const placeNodes = () => {
   const expandedCenter = centerOf(props.selectedId)
-  const expandedSize = sizes.get(props.selectedId) || closedSize
+  const expandedSize = sizeOf(props.selectedId)
   const extraHalf = Math.max(0, (expandedSize.height - 44) / 2)
   nodes.value = props.blueprint.nodes.map(node => {
     const center = centerOf(node.nodeId)
-    const size = sizes.get(node.nodeId) || closedSize
-    const sameColumn = node.nodeId !== props.selectedId && Math.abs(center.x - expandedCenter.x) < 1
+    const size = sizeOf(node.nodeId)
+    const sameColumn = node.nodeId !== props.selectedId && (props.stacked || Math.abs(center.x - expandedCenter.x) < 1)
     const shift = sameColumn ? Math.sign(center.y - expandedCenter.y) * extraHalf : 0
+    const compact = isCompact(node.nodeId)
+    const siblingShift = props.stacked && center.y === expandedCenter.y && props.selectedId
+      ? Math.sign(center.x - expandedCenter.x) * Math.max(0, expandedSize.width - 176) / 2 : 0
     const change = changes.value.nodes.get(node.nodeId)
     const status = props.historical || change === 'removed' ? { status: 'snapshot', label: '快照' }
       : props.statuses[node.nodeId] || { status: 'pending', label: '待执行' }
     const label = change ? `${graphChangeLabel[change]} · ${status.label}` : status.label
     return {
       id: node.nodeId, type: 'execution',
-      position: { x: center.x - size.width / 2, y: center.y + shift - size.height / 2 },
-      data: { name: node.name || node.nodeId, ...status, label },
+      position: { x: center.x + siblingShift - size.width / 2, y: center.y + shift - size.height / 2 },
+      data: { name: node.name || node.nodeId, ...status, label, compact },
       class: change ? `difference-${change}` : '',
       connectable: false, selectable: false, zIndex: node.nodeId === props.selectedId ? 10 : 0,
       ariaLabel: `${node.name || node.nodeId} · ${label}`
@@ -55,6 +61,7 @@ const onDimensions = (id: string, size: { width: number; height: number }) => {
   if (previous && Math.abs(previous.width - size.width) < 0.01 && Math.abs(previous.height - size.height) < 0.01) return
   sizes.set(id, size)
   placeNodes()
+  if (props.stacked && props.overviewOnLoad && id === props.selectedId) void initialView()
 }
 const edges = computed(() => props.blueprint.edges.map((edge, index) => {
   const emphasized = !props.selectedId || edge.sourceId === props.selectedId || edge.targetId === props.selectedId
@@ -113,7 +120,7 @@ const initialView = async () => {
   const { width, height } = flow.dimensions.value
   if (width <= 0 || height <= 0 || !nodes.value.length) return
   // Planning nodes have deterministic layout bounds before DOM measurement.
-  const bounds = nodes.value.map(node => ({ ...node.position, ...(sizes.get(node.id) || closedSize) }))
+  const bounds = nodes.value.map(node => ({ ...node.position, ...sizeOf(node.id) }))
   const left = Math.min(...bounds.map(node => node.x)), top = Math.min(...bounds.map(node => node.y))
   const right = Math.max(...bounds.map(node => node.x + node.width)), bottom = Math.max(...bounds.map(node => node.y + node.height))
   const zoom = Math.min(1, Math.max(0.08, Math.min(width / (right - left + 80), height / (bottom - top + 80))))
@@ -137,7 +144,11 @@ watch([() => props.blueprint.graphId, () => props.blueprint.graphVersion], () =>
   sizes.clear(); draggedCenters.clear(); expandedId.value = ''; placeNodes()
   void initialView()
 })
-watch(() => props.selectedId, id => { expandedId.value = id; placeNodes() })
+watch(() => props.selectedId, id => {
+  expandedId.value = id
+  placeNodes()
+  if (props.stacked && !id) void initialView()
+})
 watch(() => [props.blueprint, props.positions, props.statuses, props.difference, props.historical], placeNodes, { immediate: true, deep: true })
 watch(() => props.blueprint.nodes.length, () => {
   if (props.stacked && !props.selectedId) void initialView()
@@ -150,7 +161,7 @@ watch(() => props.anchorId, id => {
 watch(() => [flow.dimensions.value.width, flow.dimensions.value.height], ([width, height], [oldWidth, oldHeight]) => {
   if (width <= 0 || height <= 0) return
   if (focusRequest || oldWidth <= 0 || oldHeight <= 0 || props.stacked) {
-    if (props.overviewOnLoad && !focusRequest && !props.selectedId) void initialView()
+    if (props.overviewOnLoad && !focusRequest && (props.stacked || !props.selectedId)) void initialView()
     else void actualSize(focusRequest?.id || props.selectedId || props.anchorId, 0)
     return
   }
@@ -165,11 +176,11 @@ flow.onMoveStart(({ event }) => { if (event) cancelFocus() })
 flow.onViewportChange(viewport => emit('zoom', Math.round(viewport.zoom * 100)))
 flow.onNodeDragStop(({ node }) => {
   cancelFocus()
-  const size = sizes.get(node.id) || closedSize
+  const size = sizeOf(node.id)
   const previous = centerOf(node.id)
   const selected = centerOf(props.selectedId)
   const extraHalf = Math.max(0, ((sizes.get(props.selectedId)?.height || 44) - 44) / 2)
-  const shift = node.id !== props.selectedId && Math.abs(previous.x - selected.x) < 1
+  const shift = node.id !== props.selectedId && (props.stacked || Math.abs(previous.x - selected.x) < 1)
     ? Math.sign(previous.y - selected.y) * extraHalf : 0
   draggedCenters.set(node.id, { x: node.position.x + size.width / 2, y: node.position.y + size.height / 2 - shift })
 })
@@ -183,7 +194,7 @@ defineExpose({ actualSize, overview, zoomBy, close })
     @nodes-initialized="onNodesInitialized"
     @node-double-click="emit('doubleClick', $event.node.id)" @pane-click="close">
     <template #node-execution="{ id, data }">
-      <AcgExecutionNode :id="id" :name="data.name" :status="data.status" :status-label="data.label" :stacked="stacked"
+      <AcgExecutionNode :id="id" :name="data.name" :status="data.status" :status-label="data.label" :stacked="stacked" :compact="data.compact"
         :expanded="expandedId === id" :has-detail="selectedId === id" @toggle="toggle(id)"
         @dimensions="onDimensions(id, $event)" @collapsed="collapsed(id)">
         <slot v-if="selectedId === id" name="detail" />

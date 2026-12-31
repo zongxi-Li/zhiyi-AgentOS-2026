@@ -9,7 +9,7 @@ const ROW_GAP = 160
  * are layout hints only: they never introduce dependencies or execution stages.
  */
 export const executionLayout = (
-  nodes: AcgNode[], edges: AcgEdge[], parentByNode: ReadonlyMap<string, string> = new Map()
+  nodes: AcgNode[], edges: AcgEdge[], parentByNode: ReadonlyMap<string, string> = new Map(), stacked = false
 ) => {
   const ordered = nodes.map((node, index) => ({ node, index })).sort((a, b) =>
     (a.node.display?.displayOrder ?? a.index) - (b.node.display?.displayOrder ?? b.index)
@@ -170,6 +170,11 @@ export const executionLayout = (
   }
   const center = components.length ? (bandTop - ROW_GAP) / 2 : 0
   for (const position of positions.values()) position.y -= center
+  if (stacked) {
+    for (const [id, point] of positions) {
+      positions.set(id, { x: point.y / ROW_GAP * 196, y: point.x / COLUMN_GAP * 88 })
+    }
+  }
   return positions
 }
 
