@@ -30,12 +30,13 @@ async def _docker(*args):
 
 
 @asynccontextmanager
-async def demo_guest():
+async def demo_guest(*, verify=False):
     name = "zhiyi-patrol-" + uuid4().hex
     backend = None
     try:
         await _docker("run", "--pull=never", "--rm", "-d", "--name", name,
-                      "-p", "127.0.0.1::4321", settings.RCORE_PATROL_DEMO_IMAGE)
+                      "-p", "127.0.0.1::4321",
+                      settings.RCORE_VERIFY_DEMO_IMAGE if verify else settings.RCORE_PATROL_DEMO_IMAGE)
         address = await _docker("port", name, "4321/tcp")
         port = int(address.removeprefix("127.0.0.1:"))
         backend = RCoreBackend(lambda: QemuSerialTcpClient("127.0.0.1", port, timeout_seconds=3),

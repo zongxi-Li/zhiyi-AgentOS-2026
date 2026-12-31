@@ -9,9 +9,10 @@ from uuid import uuid4
 import anyio
 
 from app.ai_engine.model_runtime import generate_with_runtime_model
-from app.tools.team_planner import ROLES, TeamPlan, TeamRequest, team_request
+from app.tools.team_planner import MODES, TeamPlan, TeamRequest, discover_team, replan_team, require_available, team_request
 
 TEAM_METHODS = {"team.start", "team.poll", "team.reply", "team.cancel"}
+ROLES = ("search", "audit", "summary", "writer")  # legacy patrol contract
 METHODS = TEAM_METHODS | {"patrol.start", "patrol.poll", "patrol.cancel", "file.read_content"}
 ACTIONS = {"search": "keyword", "audit": "field"}
 SAMPLES = ("ready", "ready", "alert", "alert", "ready", "alert")
@@ -71,14 +72,21 @@ async def decide(role, field, config):
     return answer[key]
 
 
-def validate_team(state, alarm, plan):
+def validate_team(state, alarm, plan, *, dynamic=False):
     if state["state"] != "completed":
+        if isinstance(plan, TeamPlan) and plan.verify and state.get("errno") == -74:
+            raise ValueError("两路统计结果不一致，已阻止报告写入")
         raise ValueError(f"团队执行失败，Guest errno {state.get('errno')}")
     members = state["members"]
     roles = [m["role"] for m in members if m["exit_code"] == 0]
     failed = [m for m in members if m["exit_code"] != 0]
-    expected_roles = plan.roles if isinstance(plan, TeamPlan) else tuple(ROLES)
-    if (tuple(roles) != expected_roles or not all(m["released"] for m in members)
+    expected_roles = plan.roles if isinstance(plan, TeamPlan) else ROLES
+    successful = expected_roles
+    if dynamic and failed:
+        if not plan.fallback or failed[0]["exit_code"] not in (-11, -4, -2):
+            raise ValueError("未授权替代本次失败角色")
+        successful = tuple(plan.fallback if role == "summary" else role for role in expected_roles)
+    if (tuple(roles) != successful or not all(m["released"] for m in members)
             or len({m["instance"] for m in members}) != len(members)
             or len({m["domain_id"] for m in members}) != len(members)
             or ("audit" in expected_roles and not state["message_id"])):
@@ -87,6 +95,9 @@ def validate_team(state, alarm, plan):
                    or failed[0]["instance"] != state.get("retried")):
         raise ValueError("存在未恢复的异常退出")
     if isinstance(plan, TeamPlan):
+        if (bool(state.get("retried")) != bool(failed)
+                or state.get("verified", False) is not plan.verify):
+            raise ValueError("替代记录或交叉核验回执与计划不符")
         if any(type(m.get(k)) is not int or m[k] <= 0 for m in members
                for k in ("instance", "pid", "domain_id", "generation")):
             raise ValueError("团队实例、进程或执行域身份无效")
@@ -107,18 +118,82 @@ def validate_team(state, alarm, plan):
         raise ValueError("报告回执与告警文件、版本或汇总不一致")
 
 
+def validate_revision(state, previous, threshold, verify, initial, answered, serial_edge=False):
+    """Bind the one-shot resume to the released producers and the approved policy."""
+    current = state.get("revision")
+    members = state["members"]
+    if current is None:
+        if previous or (threshold is not None and (state["state"] == "completed" or len(members) > 2)):
+            raise ValueError("缺少复核检查点")
+        return None
+    if (threshold is None or not isinstance(current, dict)
+            or any(type(current.get(k)) is not int for k in ("free", "alerts", "min_alerts"))
+            or type(current.get("waited")) is not bool or current["min_alerts"] != threshold
+            or not 0 <= current["alerts"] <= 4 or current["free"] < 0
+            or current.get("skip_writer") is not (current["alerts"] < threshold)
+            or type(state.get("message_id")) is not int or state["message_id"] <= 0
+            or answered != set(initial) or [m["instance"] for m in members[:2]] != list(initial)
+            or any(m["exit_code"] != 0 or not m["released"] for m in members[:2])):
+        raise ValueError("复核检查点与审批或回收证据不一致")
+    phase, free = current.get("phase"), current["free"]
+    if not previous:
+        if (phase != "checkpoint" or free or current["waited"] or len(members) != 2
+                or state["state"] != "running" or state.get("report")):
+            raise ValueError("未在复核后暂停")
+    else:
+        expected = "serial" if serial_edge or free == 1 else "parallel"
+        if free == 0:
+            expected = "waiting"
+        elif not verify:
+            expected = "single"
+        settled = previous["phase"] not in ("checkpoint", "waiting")
+        changed = any(current[k] != previous[k] for k in ("phase", "free", "waited"))
+        if (phase != expected or state["message_id"] != previous["message_id"]
+                or current["alerts"] != previous["alerts"]
+                or (previous["waited"] and not current["waited"])
+                or (settled and changed)
+                or (phase == "serial" and len(members) >= 4 and not members[2]["released"])
+                or (phase == "waiting" and (not current["waited"] or len(members) != 2))):
+            raise ValueError("复核结果或执行方式发生未授权变化")
+    if current["skip_writer"] and state.get("report"):
+        raise ValueError("未达到写入门槛却收到报告")
+    if state["state"] == "completed" and (
+            phase == "waiting" or state.get("summary", {}).get("alert") != current["alerts"]):
+        raise ValueError("统计结果与复核检查点不符")
+    return {**current, "message_id": state["message_id"]}
+
+
+def validate_replan(state, expected, plan):
+    offer = state.get("replan")
+    if (not isinstance(offer, dict) or set(offer) != {"free", "matches", "unknown", "can_verify", "choice"}
+            or any(type(offer[k]) is not int for k in ("matches", "unknown", "free"))
+            or type(state["partial"]) is not bool or type(offer["can_verify"]) is not bool
+            or not 0 <= offer["unknown"] + state["revision"]["alerts"] <= offer["matches"] <= 4
+            or offer["unknown"] < 0 or offer["free"] < 0):
+        raise ValueError("Guest 重规划统计无效")
+    if expected is None:
+        if offer["choice"] != "pending" or offer["can_verify"] != (len(plan.with_verification().roles) <= plan.limit):
+            raise ValueError("Guest 可选能力与批准的实例预算不符")
+    elif (offer, state["partial"]) != expected:
+        raise ValueError("Guest 重规划回执与选定能力不符")
+    if state["state"] == "completed" and (
+            offer["matches"] != len(state["files"]) or offer["unknown"] != state["summary"]["unknown"]):
+        raise ValueError("最终统计与重规划依据不符")
+
+
 class Patrol:
     def __init__(self, backend, plan, config, notify):
         self.backend, self.plan, self.config, self.notify = backend, plan, config, notify
         self.reports = []
         self.instances = set()
         self.handle = self.team = None
+        self.admitted_params = None
 
     async def rpc(self, method, **params):
         if method.startswith(("patrol.", "team.")):
             params["boot_id"] = self.boot
         response = await self.backend.call(method, params, side_effect=method not in {
-            "patrol.poll", "team.poll", "file.read_content"}, tool_name="kernel." + method)
+            "patrol.poll", "team.plan", "team.admit", "team.graph", "team.poll", "file.read_content"}, tool_name="kernel." + method)
         if response["boot_id"] != self.boot:
             raise ValueError("Guest 已重启，任务绑定失效")
         return response["result"]
@@ -132,25 +207,49 @@ class Patrol:
     async def run_team(self, alarm=None):
         single = isinstance(self.plan, TeamPlan)
         result = self.plan.result if single else "report"
-        binding = {} if single else {"patrol": self.handle, "version": alarm["version"]}
-        state = await self.rpc("team.start", result=result, **binding)
+        dynamic = single and "team.plan" in self.backend.features
+        params = {"needs": ",".join(self.plan.capabilities)} if dynamic else {"result": result}
+        if not single:
+            params.update(patrol=self.handle, version=alarm["version"])
+        state = await self.rpc("team.start", **(self.admitted_params or params))
         self.team = state["team"]
         initial = {m["instance"]: m["role"] for m in state["members"]}
-        roles = self.plan.roles if single else tuple(ROLES)
+        roles = self.plan.roles if single else ROLES
         if len(state["members"]) != len(initial) or tuple(initial.values()) != roles[:2]:
             raise ValueError("初始团队角色与计划不符")
         answered, seen = set(), set()
-        previous = None
+        previous = revision = expected_choice = None
+        threshold = (self.admitted_params or {}).get("min_alerts")
         while True:
             if state["team"] != self.team:
                 raise ValueError("团队标识发生变化")
+            revision = validate_revision(state, revision, threshold, single and self.plan.verify, initial, answered,
+                                         single and self.plan.serial_edge)
+            checkpoint = revision and revision["phase"] == "checkpoint"
+            if checkpoint and revision["skip_writer"]:
+                self.plan = self.plan.without_writer()
+                roles, result = self.plan.roles, self.plan.result
+            if single and self.plan.adaptive and revision:
+                validate_replan(state, expected_choice, self.plan)
+            elif "replan" in state:
+                raise ValueError("收到未授权的重规划回执")
+            allowed = roles
+            if dynamic and state.get("retried"):
+                if not self.plan.fallback or not any(
+                    m["instance"] == state["retried"] and m["role"] == "summary"
+                    and m["exit_code"] in (-11, -4, -2) for m in state["members"]
+                ):
+                    raise ValueError("缺少替代角色的故障证据")
+                allowed = (*roles[:3], self.plan.fallback, *roles[3:])
+            if dynamic and tuple(m["role"] for m in state["members"]) != allowed[:len(state["members"])]:
+                raise ValueError("团队成员与批准的能力计划不一致")
             if state != previous:
                 self.notify("team", state)
                 previous = state
             pending = []
             for member in state["members"]:
                 key, role = member["instance"], member["role"]
-                if role not in roles or initial.get(key, role) != role:
+                if role not in allowed or initial.get(key, role) != role:
                     raise ValueError("Guest 返回未预期的角色")
                 if key not in seen:
                     seen.add(key)
@@ -162,6 +261,19 @@ class Patrol:
                     answered.add(key)
             if state["state"] != "running":
                 break
+            if checkpoint:
+                resume = {"team": self.team, "message_id": state["message_id"]}
+                if self.plan.adaptive:
+                    offer = state["replan"]
+                    choice = await replan_team(self.plan, offer, revision["alerts"], state["partial"], self.config)
+                    expected_choice = ({**offer, "choice": choice}, state["partial"])
+                    if choice == "verify":
+                        self.plan = self.plan.with_verification()
+                        roles = self.plan.roles
+                    state = await self.rpc("team.replan", **resume, choice=choice)
+                else:
+                    state = await self.rpc("team.resume", **resume)
+                continue
             if pending:
                 tasks = [asyncio.create_task(self.answer(m)) for m in pending]
                 try:
@@ -173,7 +285,7 @@ class Patrol:
             else:
                 await asyncio.sleep(.12)
             state = await self.rpc("team.poll", team=self.team)
-        validate_team(state, alarm, self.plan)
+        validate_team(state, alarm, self.plan, dynamic=dynamic)
         self.team = None
         ids = {m["instance"] for m in state["members"]}
         if answered != set(initial) or not answered.issubset(ids) or ids & self.instances:
@@ -208,12 +320,20 @@ class Patrol:
             raise ValueError("团队资源未确认回收")
         return state
 
-    async def run(self, approved_boot):
+    async def run(self, approved_boot, approved_catalog=None):
         self.boot = (await self.backend.call("system.ping"))["boot_id"]
         if approved_boot and self.boot != approved_boot:
             raise ValueError("审批后 Guest 已重启，请重新发起任务")
         single = isinstance(self.plan, TeamPlan)
         needed = TEAM_METHODS if single else METHODS
+        if single and self.plan.graph and not {
+                "team.graph", "team.registry", "team.admit", "team.plan", "team.resume"}.issubset(self.backend.features):
+            raise ValueError("当前 Guest 不支持依赖图，请使用 P14-7 镜像")
+        if single and self.plan.adaptive and not {
+                "team.admit", "team.plan", "team.resume", "team.replan"}.issubset(self.backend.features):
+            raise ValueError("当前 Guest 不支持自主重规划，请使用提供 team.replan 的 P14-5 镜像")
+        if single and self.plan.min_alerts and not {"team.admit", "team.plan", "team.resume"}.issubset(self.backend.features):
+            raise ValueError("当前 Guest 不支持条件写入，请使用提供 team.resume 的 P14-4 镜像")
         if single and self.plan.result == "report":
             needed = needed | {"file.read_content"}
         if self.plan.demo:
@@ -223,6 +343,47 @@ class Patrol:
         self.notify("boot", {"boot_id": self.boot})
         try:
             if single:
+                catalog = await discover_team(self.backend, self.boot)
+                if not self.plan.demo and catalog != approved_catalog:
+                    raise ValueError("审批后 Guest 能力表发生变化，未启动团队")
+                if catalog is not None:
+                    require_available(self.plan, catalog)
+                    if (not set(self.plan.capabilities).issubset(catalog)
+                            or (self.plan.fallback and "verify" not in catalog)):
+                        raise ValueError("审批计划含有 Guest 未注册的能力")
+                    self.notify("registry", list(catalog.values()))
+                if {"team.admit", "team.plan"}.issubset(self.backend.features):
+                    params = {"needs": ",".join(self.plan.capabilities), "budget": self.plan.limit,
+                              "prefer": int(self.plan.prefer)}
+                    if self.plan.graph:
+                        params["graph"] = self.plan.graph
+                        receipt = dict(await self.rpc("team.graph", **params))
+                        if (receipt.pop("graph", None) != self.plan.graph
+                                or receipt.pop("serial_edge", None) is not self.plan.serial_edge):
+                            raise ValueError("Guest 解析的依赖图与审批不一致")
+                    else:
+                        receipt = await self.rpc("team.admit", **params)
+                    selected = self.plan.resolve_admission(receipt)
+                    self.notify("admission", receipt)
+                    if selected is None:
+                        raise ValueError(f"{MODES[receipt['mode']]}，未创建成员或写入样本")
+                    self.admitted_params = {**params, "expected": receipt["mode"]}
+                    if "team.resume" in self.backend.features and "summary" in selected.roles:
+                        self.admitted_params["min_alerts"] = selected.min_alerts
+                        if selected.adaptive:
+                            self.admitted_params["adaptive"] = 1
+                    self.plan = selected
+                elif self.plan.budget is not None or self.plan.prefer:
+                    raise ValueError("当前 Guest 不支持资源预算，请使用提供 team.admit 的 P14-3 镜像")
+                elif "team.plan" in self.backend.features:
+                    preview = await self.rpc("team.plan", needs=",".join(self.plan.capabilities))
+                    if preview != {"roles": list(self.plan.roles), "fallback": self.plan.fallback}:
+                        raise ValueError("Guest 选型与审批范围不一致，未启动团队")
+                    self.notify("plan", preview)
+                elif self.plan.verify:
+                    raise ValueError("当前 Guest 不支持交叉核验，请使用提供 team.plan 的 P14 镜像")
+                else:
+                    self.notify("legacy", {})
                 if self.plan.demo:
                     # The demo always gets its own disposable Guest; no writes on a live search.
                     other = "unrelated" if self.plan.field != "unrelated" else "other"

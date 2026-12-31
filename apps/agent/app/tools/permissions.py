@@ -234,7 +234,12 @@ def _operation_summary(
         target = ("启动独立 Docker Guest，写入三份演示样本，结束后移除实例"
                   if plan["demo"] else "查询当前 Guest 的 AgentFS")
         effect = "新建一份 run-*.txt 报告并回读，不覆盖已有文件" if plan["result"] == "report" else "不写入报告"
-        return (f"{target}。字段 {plan['field']}，角色 {plan['chain']}。"
+        if plan.get("min_alerts"):
+            effect = f"仅当本批告警至少 {plan['min_alerts']} 条时{effect}，否则不创建写入角色"
+        budget = f"最多创建 {plan['budget']} 个实例，含故障接替。" if plan.get("budget") else ""
+        if plan.get("adaptive"):
+            budget = (budget or "最多创建 5 个实例，含故障接替。") + "向宿主模型提供本批统计及资源数量。"
+        return (f"{target}。字段 {plan['field']}，角色 {plan['chain']}。{budget}"
                 f"最多 4 份匹配文件，{effect}。结果保留在对话中。")
     if tool_name == "kernel.patrol.start":
         plan = arguments or {}
