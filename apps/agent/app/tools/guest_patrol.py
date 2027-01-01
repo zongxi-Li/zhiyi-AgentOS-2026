@@ -72,8 +72,35 @@ async def decide(role, field, config, *, checklist=False):
     return answer[key]
 
 
+def mission_receipt(state, plan, previous):
+    """Bind a single negotiation to the approved triage instance and budget."""
+    members = state["members"]
+    receipt = state.get("delegation")
+    if len(members) > plan.limit:
+        raise ValueError("超出团队实例上限")
+    if receipt is None:
+        if previous or len(members) > 3 or state["state"] == "completed":
+            raise ValueError("缺少分诊协商回执")
+        return None
+    if (not isinstance(receipt, dict) or set(receipt) != {"request", "sender", "decision"}
+            or len(members) < 3 or members[2]["role"] != "triage"
+            or type(receipt["sender"]) is not int or receipt["sender"] != members[2]["instance"]
+            or type(receipt["request"]) is not int or receipt["request"] <= 0
+            or receipt["decision"] not in ("accepted", "skipped", "denied")
+            or (previous and previous != receipt)):
+        raise ValueError("分诊协商身份或决策发生变化")
+    if receipt["decision"] == "denied":
+        if plan.limit >= 6 or len(members) > 3 or state.get("report") or state["state"] == "completed":
+            raise ValueError("委派拒绝后的执行越界")
+    elif (receipt["decision"] == "accepted" and plan.limit < 6) or (plan.verify and receipt["decision"] != "accepted"):
+        raise ValueError("委派与核验要求不一致")
+    return receipt
+
+
 def validate_team(state, alarm, plan, *, dynamic=False):
     if state["state"] != "completed":
+        if state.get("delegation", {}).get("decision") == "denied":
+            raise ValueError("分诊请求独立核验，实例预算不足，已停止写入")
         if isinstance(plan, TeamPlan) and plan.verify and state.get("errno") == -74:
             raise ValueError("两路统计结果不一致，已阻止报告写入")
         raise ValueError(f"团队执行失败，Guest errno {state.get('errno')}")
@@ -85,7 +112,7 @@ def validate_team(state, alarm, plan, *, dynamic=False):
     if dynamic and failed:
         if not plan.fallback or failed[0]["exit_code"] not in (-11, -4, -2):
             raise ValueError("未授权替代本次失败角色")
-        successful = tuple(plan.fallback if role == "summary" else role for role in expected_roles)
+        successful = expected_roles if plan.mission else tuple(plan.fallback if role == "summary" else role for role in expected_roles)
     if (tuple(roles) != successful or not all(m["released"] for m in members)
             or len({m["instance"] for m in members}) != len(members)
             or len({m["domain_id"] for m in members}) != len(members)
@@ -108,12 +135,16 @@ def validate_team(state, alarm, plan, *, dynamic=False):
         if (len(files) > 4 or len({f["file_id"] for f in files}) != len(files)
                 or any(f["status"] not in statuses for f in files)):
             raise ValueError("文件回执与计划不一致")
-        if plan.result == "queue":
+        if plan.mission:
+            receipt = mission_receipt(state, plan, None)
+            if (receipt["decision"] == "accepted") != plan.verify or (state.get("queue") and not plan.verify):
+                raise ValueError("缺少必要的独立核验")
+        if plan.result == "queue" or plan.mission:
             queue = state.get("queue")
             expected = [i for status in ("alert", "unknown")
                         for i, row in enumerate(files) if row["status"] == status]
             if (not isinstance(queue, list) or any(type(i) is not int for i in queue)
-                    or queue != expected or "summary" in state or "report" in state):
+                    or queue != expected or (not plan.mission and ("summary" in state or "report" in state))):
                 raise ValueError("分诊队列与复核证据不符")
         elif "queue" in state:
             raise ValueError("未授权的分诊结果")
@@ -229,7 +260,14 @@ class Patrol:
             "patrol.poll", "team.plan", "team.admit", "team.graph", "team.poll", "file.read_content"}, tool_name="kernel." + method)
         if response["boot_id"] != self.boot:
             raise ValueError("Guest 已重启，任务绑定失效")
-        return response["result"]
+        result = response["result"]
+        if isinstance(self.plan, TeamPlan) and self.plan.mission and "members" in result:
+            fields = ("role", "program", "registered", "pid", "instance", "domain_id", "generation",
+                      "requested", "released", "exit_code")
+            if any(not isinstance(row, list) or len(row) != len(fields) for row in result["members"]):
+                raise ValueError("分诊成员回执格式无效")
+            result["members"] = [dict(zip(fields, row)) for row in result["members"]]
+        return result
 
     async def answer(self, member):
         role = member["role"]
@@ -253,7 +291,7 @@ class Patrol:
         if len(state["members"]) != len(initial) or tuple(initial.values()) != roles[:2]:
             raise ValueError("初始团队角色与计划不符")
         answered, seen = set(), set()
-        previous = revision = expected_choice = None
+        previous = revision = expected_choice = delegation = None
         threshold = (self.admitted_params or {}).get("min_alerts")
         while True:
             if state.get("profile") != ("checklist" if checklist else None):
@@ -277,6 +315,13 @@ class Patrol:
                     raise ValueError("缺少汇总后的第二轮检查点")
             elif "replan" in state:
                 raise ValueError("收到未授权的重规划回执")
+            if single and self.plan.mission:
+                delegation = mission_receipt(state, self.plan, delegation)
+                if delegation and delegation["decision"] == "accepted" and not self.plan.verify:
+                    self.plan = self.plan.with_verification()
+                    roles = self.plan.roles
+            elif "delegation" in state:
+                raise ValueError("未授权的任务委派")
             allowed = roles
             if dynamic and state.get("retried"):
                 if not self.plan.fallback or not any(
@@ -284,12 +329,20 @@ class Patrol:
                     and m["exit_code"] in (-11, -4, -2) for m in state["members"]
                 ):
                     raise ValueError("缺少替代角色的故障证据")
-                allowed = (*roles[:3], self.plan.fallback, *roles[3:])
+                if self.plan.mission:
+                    if state["members"][3]["instance"] != state["retried"]:
+                        raise ValueError("替代目标不符")
+                    allowed = (*roles[:4], "summary", *roles[4:])
+                else:
+                    allowed = (*roles[:3], self.plan.fallback, *roles[3:])
             if dynamic and tuple(m["role"] for m in state["members"]) != allowed[:len(state["members"])]:
                 raise ValueError("团队成员与批准的能力计划不一致")
             if self.programs:
-                for member in state["members"]:
-                    if (member["role"] not in self.programs or member.get("program") != self.programs[member["role"]]
+                for index, member in enumerate(state["members"]):
+                    program = self.programs.get(member["role"])
+                    if single and self.plan.mission and index == 4 and state.get("retried"):
+                        program = "ext_tally"
+                    if (not program or member.get("program") != program
                             or type(member.get("registered")) is not bool
                             or ((member["requested"] or state["state"] == "completed") and not member["registered"])):
                         raise ValueError("Guest 成员未注册或程序与能力表不一致")
@@ -359,6 +412,11 @@ class Patrol:
                         f"unknown={counts['unknown']} partial={str(state['partial']).lower()}\nfield={self.plan.field}\n")
         expected += "".join(f"{f['name']} id={f['file_id']} v{f['version']} {f['status']}\n"
                             for f in state["files"])
+        if single and self.plan.mission:
+            for index in state["queue"]:
+                row = state["files"][index]
+                action = "investigate" if row["status"] == "alert" else "check-source"
+                expected += f"{row['file_id']} {action}\n"
         if not data["eof"] or body != expected:
             raise ValueError("报告回读内容不匹配")
         self.instances.update(ids)
@@ -405,7 +463,7 @@ class Patrol:
                 catalog = await discover_team(self.backend, self.boot)
                 if not self.plan.demo and catalog != approved_catalog:
                     raise ValueError("审批后 Guest 能力表发生变化，未启动团队")
-                if self.plan.result == "queue" and ("triage" not in (catalog or {})
+                if (self.plan.result == "queue" or self.plan.mission) and ("triage" not in (catalog or {})
                         or not {"team.admit", "team.plan"}.issubset(self.backend.features)):
                     raise ValueError("当前 Guest 未安装告警分诊能力")
                 provider = select_provider(self.plan.provider, catalog)
@@ -446,7 +504,7 @@ class Patrol:
                     if selected is None:
                         raise ValueError(f"{MODES[receipt['mode']]}，未创建成员或写入样本")
                     self.admitted_params = {**params, "expected": receipt["mode"]}
-                    if "team.resume" in self.backend.features and "summary" in selected.roles:
+                    if not selected.mission and "team.resume" in self.backend.features and "summary" in selected.roles:
                         self.admitted_params["min_alerts"] = selected.min_alerts
                         if selected.adaptive:
                             self.admitted_params["adaptive"] = 2 if selected.two_rounds else 1
@@ -467,7 +525,7 @@ class Patrol:
                     other = "unrelated" if self.plan.field != "unrelated" else "other"
                     field = self.plan.field
                     samples = (("alpha", f"{field}=ready"), ("beta", f"{field}=alert"), ("other", f"{other}=alert"))
-                    if self.plan.result == "queue":
+                    if self.plan.result == "queue" or self.plan.mission:
                         samples = (("alpha", f"{field}=missing"), ("beta", f"{field}=ready"), ("gamma", f"{field}=alert"))
                     if self.plan.checklist:
                         samples = (("release", f"{field}\n- [x] Build\n- [ ] Ship"),

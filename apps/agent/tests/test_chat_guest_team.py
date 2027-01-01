@@ -223,7 +223,9 @@ async def test_preflight_rejects_missing_or_wrong_registry_before_sample_writes(
     ("p14", True, True), ("p14-fault", False, True), ("p14-fault", True, False), ("p14-disagree", True, False),
 ])
 async def test_guest_capability_selection(monkeypatch, image, cross, success):
-    if ENABLE_P1413:
+    if ENABLE_P1417:
+        image = image.replace("p14", "p1417")
+    elif ENABLE_P1413:
         image = image.replace("p14", "p1413")
     elif ENABLE_P1412:
         image = image.replace("p14", "p1412")
@@ -314,7 +316,9 @@ ENABLE_P1410 = os.getenv("ZHIYI_P1410_QEMU_TEST") == "1"
 ENABLE_P1411 = os.getenv("ZHIYI_P1411_QEMU_TEST") == "1"
 ENABLE_P1412 = os.getenv("ZHIYI_P1412_QEMU_TEST") == "1"
 ENABLE_P1413 = os.getenv("ZHIYI_P1413_QEMU_TEST") == "1"
-P1412 = "rcore-oscode-guest:p1413" if ENABLE_P1413 else "rcore-oscode-guest:p1412"
+ENABLE_P1417 = os.getenv("ZHIYI_P1417_QEMU_TEST") == "1"
+P1412 = "rcore-oscode-guest:p1417" if ENABLE_P1417 else (
+    "rcore-oscode-guest:p1413" if ENABLE_P1413 else "rcore-oscode-guest:p1412")
 P1410 = P1412 if ENABLE_P1412 else ("rcore-oscode-guest:p1411" if ENABLE_P1411 else "rcore-oscode-guest:p1410")
 P149 = P1410 if ENABLE_P1410 else "rcore-oscode-guest:p149"
 P148 = P149 if ENABLE_P149 else "rcore-oscode-guest:p148"
@@ -1021,9 +1025,104 @@ async def test_triage_admission_and_empty_queue(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_triage_is_explicit_and_read_only(monkeypatch):
-    for suffix in ("并保存报告", "并交叉核验", "并自主重规划", "并汇总"):
+    for suffix in ("只读并保存报告", "并交叉核验", "并自主重规划", "并汇总"):
         with pytest.raises(ValueError):
             guest.parse_guest_task(TRIAGE + suffix)
     mock_planner(monkeypatch, "triage")
     with pytest.raises(ValueError, match="分诊能力"):
         await planner.plan_team(guest.parse_guest_task("演示：查看 scheduler 告警"), {})
+
+
+MISSION = "演示：对 scheduler 告警分诊并汇总，按需委派核验，保存处理建议报告"
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P1417, reason="requires P14-17")
+@pytest.mark.parametrize("variant,budget,ok", [
+    ("", 7, True), ("-fault", 7, True), ("-fault", 6, False), ("-disagree", 7, False),
+    ("", 5, False), ("", 6, True), ("-minimal", 7, False), ("-readonly", 7, False),
+])
+async def test_mission_delegation(monkeypatch, variant, budget, ok):
+    monkeypatch.setattr(settings, "RCORE_VERIFY_DEMO_IMAGE", P1412 + variant)
+    mock_planner(monkeypatch, "report", capabilities=["triage", "count", "save"])
+    monkeypatch.setattr(guest, "decide", AsyncMock(return_value="scheduler"))
+    events = await execute(make_runtime(monkeypatch), MISSION + f"，最多用{budget}个智能体", ApprovalDecision.ALLOW_ONCE)
+    output = "".join(e.data.get("delta", "") for e in events)
+    assert events[-1].data["status"] == ("completed" if ok else "failed"), output
+    if variant in ("-minimal", "-readonly"):
+        assert "team_search" not in output
+        return
+    team, = events[-1].data["toolExecutions"][-1]["activity"]["patrolTopology"]["teams"]
+    assert len(team["members"]) <= budget and all(m["released"] for m in team["members"]), output
+    assert team["delegation"]["decision"] == ("denied" if budget == 5 else "accepted"), output
+    assert bool(team.get("report")) == any(m["role"] == "writer" for m in team["members"]) == ok
+    if ok:
+        assert team["verified"] and "investigate" in output and "check-source" in output
+        assert bool(team.get("retried")) == (variant == "-fault")
+        assert len(team["members"]) == (7 if variant else 6)
+        assert any(m["program"] == "ext_tally" for m in team["members"]) == bool(variant)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P1417, reason="requires P14-17")
+@pytest.mark.parametrize("mandatory", [True, False])
+async def test_mission_empty_queue(monkeypatch, mandatory):
+    monkeypatch.setattr(settings, "RCORE_VERIFY_DEMO_IMAGE", P1412)
+    async with demo_guest(verify=True) as backend:
+        needs = ["triage", "count", "save"] + (["verify"] if mandatory else [])
+        mock_planner(monkeypatch, "report", capabilities=needs)
+        monkeypatch.setattr(guest, "decide", AsyncMock(return_value="scheduler"))
+        text = MISSION[3:].replace("按需委派核验", "交叉核验" if mandatory else "按需委派核验")
+        events = await execute(make_runtime(monkeypatch, backend), text, ApprovalDecision.ALLOW_ONCE)
+        output = "".join(e.data.get("delta", "") for e in events)
+        assert events[-1].data["status"] == "completed", output
+        team, = events[-1].data["toolExecutions"][-1]["activity"]["patrolTopology"]["teams"]
+        assert team["queue"] == [] and team["report"]
+        assert len(team["members"]) == 5 + mandatory
+        assert team["delegation"]["decision"] == ("accepted" if mandatory else "skipped")
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P1417, reason="requires P14-17")
+async def test_mission_default_recovery_image(monkeypatch):
+    monkeypatch.setattr(settings, "RCORE_VERIFY_DEMO_IMAGE", P1412 + "-fault")
+    monkeypatch.setattr(settings, "RCORE_PATROL_DEMO_IMAGE", P1412 + "-minimal")
+    mock_planner(monkeypatch, "report", capabilities=["triage", "count", "save"])
+    monkeypatch.setattr(guest, "decide", AsyncMock(return_value="scheduler"))
+    events = await execute(make_runtime(monkeypatch), MISSION, ApprovalDecision.ALLOW_ONCE)
+    assert events[-1].data["status"] == "completed"
+    team, = events[-1].data["toolExecutions"][-1]["activity"]["patrolTopology"]["teams"]
+    assert team["retried"] and team["members"][4]["program"] == "ext_tally"
+    assert team["members"][3]["exit_code"] == -11 and team["verified"]
+    assert sum(m["released"] for m in team["members"]) == 7
+
+
+@pytest.mark.asyncio
+async def test_mission_approval_and_denial(monkeypatch):
+    mock_planner(monkeypatch, "report", capabilities=["triage", "count", "save"])
+    docker = AsyncMock()
+    monkeypatch.setattr("app.tools.patrol_guest._docker", docker)
+    events = await execute(make_runtime(monkeypatch), MISSION, ApprovalDecision.DENY)
+    approval, = [e.data["approval"] for e in events if e.event.value == "approval_required"]
+    assert all(x in approval["operationSummary"] for x in ("委派", "7 个实例", "ext_tally", "新建一份"))
+    docker.assert_not_awaited()
+
+
+def test_delegation_identity_budget_and_replay():
+    receipt = dict(request=18, sender=5, decision="accepted")
+    state = {"members": [{}, {}, {"instance": 5, "role": "triage"}], "delegation": receipt, "state": "running"}
+    plan = planner.TeamPlan("scheduler", ("triage", "count", "save"), False)
+    assert guest.mission_receipt(state, plan, None) == receipt
+    for change in (dict(request=0), dict(sender=6), dict(decision="skipped"), dict(request=19)):
+        with pytest.raises(ValueError):
+            guest.mission_receipt(dict(state, delegation={**receipt, **change}), plan, receipt)
+    with pytest.raises(ValueError):
+        guest.mission_receipt(state, planner.TeamPlan("scheduler", plan.capabilities, False, 5), None)
+
+
+def test_mission_natural_intent_preserves_mandatory_verification():
+    goal = "检查 scheduler 相关文件，找出异常，必要时组织其他智能体交叉核验，并生成处理建议报告。"
+    request = guest.parse_guest_task(goal)
+    assert request.triage and request.save and not request.verify and not request.demo
+    assert guest.parse_guest_task(goal.replace("必要时", "必须")).verify
+    assert not guest.parse_guest_task("查看 scheduler 告警，不要生成处理建议报告").save

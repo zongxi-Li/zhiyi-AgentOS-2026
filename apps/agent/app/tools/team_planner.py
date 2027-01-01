@@ -13,10 +13,10 @@ from app.ai_engine.model_runtime import generate_with_runtime_model
 PRODUCERS = {
     "find": ("search", ()),
     "check": ("audit", ("find",)),
+    "triage": ("triage", ("check",)),
     "count": ("summary", ("find", "check")),
     "verify": ("counter", ("check",)),
     "save": ("writer", ("find", "check", "count")),
-    "triage": ("triage", ("check",)),
 }
 OUTPUT = {"triage": "queue", "find": "files", "check": "alerts", "count": "summary", "verify": "summary", "save": "report"}
 ROLES = {"triage": "分诊", "search": "检索", "audit": "复核", "summary": "汇总", "counter": "独立计数", "writer": "写入"}
@@ -27,7 +27,7 @@ VERIFY = re.compile(r"交叉(?:核验|验证|核对|检查|校验|复核)|双(?:
 RESULTS = {"queue": "告警分诊", "files": "文件检索", "alerts": "告警复核", "summary": "告警统计", "report": "保存报告"}
 FIELD = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,65}")
 BUDGET = re.compile(r"(?:最多|至多|不超过|预算(?:为)?|上限(?:为)?)\s*(?:使用|用|创建|启动|分配)?\s*"
-                    r"([0-9]+|[一二两三四五])\s*(?:个|名)?\s*(?:智能体|角色|实例|agents?)", re.I)
+                    r"([0-9]+|[一二两三四五六七])\s*(?:个|名)?\s*(?:智能体|角色|实例|agents?)", re.I)
 CONDITION = re.compile(
     r"(?<![没未不无非])(?:至少\s*(?P<n>[0-9]+|[一二两三四])\s*条\s*(?:告警|警报)|(?:发现|出现|有)(?:告警|警报))"
     r"\s*(?:时才|才|时再|再|时)\s*(?=(?:保存|写入|生成|新建|导出)(?:一份)?(?:报告|报表))")
@@ -107,8 +107,12 @@ class TeamPlan:
     provider: str | None = None
 
     @property
+    def mission(self):
+        return "triage" in self.capabilities and "save" in self.capabilities
+
+    @property
     def limit(self):
-        return self.budget if self.budget is not None else 5
+        return self.budget if self.budget is not None else (7 if self.mission else 5)
 
     @property
     def result(self):
@@ -120,6 +124,8 @@ class TeamPlan:
 
     @property
     def fallback(self):
+        if self.mission:
+            return "ext_tally" if self.limit == 7 else None
         return "counter" if "summary" in self.roles and not self.verify and len(self.roles) < self.limit else None
 
     @property
@@ -142,6 +148,11 @@ class TeamPlan:
 
     @property
     def chain(self):
+        if self.mission:
+            rule = "必须委派独立核验" if self.verify else "待处理队列非空时委派独立核验"
+            reserve = "汇总异常允许 ext_tally 接替一次" if self.fallback else "不重试"
+            return (f"检索 → 复核 → 分诊 → 汇总 → {rule} → 写入建议报告"
+                    f"（上限 {self.limit} 个实例，{reserve}，核验被拒或不一致则停止写入）")
         chain = " → ".join(ROLES[role] for role in self.roles)
         if self.result == "queue":
             chain += "（只读，告警优先，无法判定其次，排除正常项）"
@@ -248,20 +259,30 @@ def team_request(text: str) -> TeamRequest | None:
         if "效率优先" in goal and "可靠性优先" in goal:
             raise ValueError("请只指定一种重规划偏好。")
         adaptive = "speed" if "效率优先" in goal else "accuracy" if "可靠性优先" in goal else "balanced"
-    verify = bool(VERIFY.search(ADAPTIVE.sub("", goal)))
+    triage = "分诊" in goal or (save and "处理建议报告" in goal)
+    verify_goal = goal
+    if triage and save:
+        verify_goal = re.sub(r"(?:必要时|按需)(?:组织其他智能体|委派|进行)?交叉核验", "", goal)
+    verify = bool(VERIFY.search(ADAPTIVE.sub("", verify_goal)))
     if verify and re.search(r"(?:不要|无需|不用|不必|禁止|不需要)\s*(?:交叉|双路|双重|独立)", goal):
         raise ValueError("请移除不需要的核验条件，再发起任务。")
+    if triage and "只读" in goal and SAVE.search(goal):
+        raise ValueError("只读分诊不能同时保存报告")
+    mission = triage and save
+    if mission and re.search(r"不要|禁止|无需|不用|不必|不允许|取消|拒绝|跳过|只用单路|不核验|不委派", goal):
+        raise ValueError("分诊报告不支持跳过必要核验")
     limits = BUDGET.findall(goal)
     if len(limits) > 1 or re.search(r"最多|至多|不超过|上限|预算(?!允许|充足)", BUDGET.sub("", goal)):
         raise ValueError("请明确一个实例上限，例如「最多用 4 个智能体」。")
     budget = None
     if limits:
         number = limits[0].replace("两", "二")
-        budget = int(number) if number.isdigit() else "一二三四五".index(number) + 1
-        if not 1 <= budget <= 5:
-            raise ValueError("实例上限需在 1 至 5 之间。")
-    checks = [] if adaptive else list(VERIFY.finditer(goal))
-    prefer = bool(checks and all(PREFER.search(goal[:m.start()]) for m in checks)
+        budget = int(number) if number.isdigit() else "一二三四五六七".index(number) + 1
+        maximum = 7 if mission else 5
+        if not 1 <= budget <= maximum:
+            raise ValueError(f"实例上限需在 1 至 {maximum} 之间。")
+    checks = [] if adaptive or not verify else list(VERIFY.finditer(verify_goal))
+    prefer = bool(checks and all(PREFER.search(verify_goal[:m.start()]) for m in checks)
                   and not NO_DOWNGRADE.search(goal) and not re.search(r"必须|务必", goal))
     conditions = list(CONDITION.finditer(goal))
     min_alerts = 0
@@ -287,10 +308,10 @@ def team_request(text: str) -> TeamRequest | None:
     checklist = bool(re.search(r"任务清单|待办清单", goal))
     if checklist and (adaptive or min_alerts or re.search("告警|警报", goal)):
         raise ValueError("清单分类请单独发起，支持统计、交叉核验和新建报告。")
-    triage = "分诊" in goal
-    if triage and (save or verify or adaptive or provider or mode or checklist or min_alerts
-                   or re.search("不要分诊|禁止分诊|不分诊|无需分诊|统计|汇总", goal)):
-        raise ValueError("告警分诊只返回待处理队列，请单独发起只读分诊任务。")
+    if triage and (adaptive or provider or mode or checklist or min_alerts or prefer
+                   or re.search("不要分诊|禁止分诊|不分诊|无需分诊", goal)
+                   or (not save and (verify or re.search("统计|汇总|委派", goal)))):
+        raise ValueError("请选择只读分诊，或明确要求分诊并保存报告。")
     return TeamRequest(goal, demo, save, verify, budget, prefer, min_alerts, adaptive, mode, checklist, bool(re.search(r"(?:两轮|多轮)自主", goal) and adaptive), provider, triage)
 
 
@@ -363,6 +384,10 @@ async def discover_team(backend, boot):
             raise ValueError("Guest 分诊契约无效")
         catalog["triage"] = dict(capability="triage", role="triage", inputs=["check"], output="queue",
                                  domains=1, context_pages=4, permission="none", action="", program=program)
+    if "mission_v1" in payload:
+        if payload["mission_v1"] is not True or not {"triage", "count", "save", "verify"} <= catalog.keys():
+            raise ValueError("Guest 协作契约无效")
+        catalog["triage"]["mission_v1"] = True
     return catalog
 
 
@@ -380,6 +405,10 @@ def select_provider(provider, catalog):
 def require_available(request, catalog):
     if catalog is None:
         return
+    mission = request.mission if isinstance(request, TeamPlan) else request.triage and request.save
+    if mission and (not catalog.get("triage", {}).get("mission_v1")
+                    or ((request.budget or 7) == 7 and "ext_tally" not in catalog["count"].get("flags_v1", []))):
+        raise ValueError("当前 Guest 缺少分诊协作契约或接替程序")
     save = request.result == "report" if isinstance(request, TeamPlan) else request.save
     if save and "save" not in catalog:
         raise ValueError("当前 Guest 未注册报告写入能力，未启动团队")
@@ -447,7 +476,12 @@ async def plan_team(request: TeamRequest, config: dict, catalog=None) -> TeamPla
     if len(set(candidates)) > 1 and re.search(r"[a-zA-Z0-9_]\s*(?:和|与|或|、|以及)\s*[a-zA-Z0-9_]", request.goal):
         raise ValueError("本次只能检索一个字段，请分别发起团队任务。")
     policy = POLICY
-    if request.triage:
+    mission = request.triage and request.save
+    if mission:
+        policy = ('本次是告警分诊与处理建议报告。只输出 JSON 对象，键为 capabilities 和 field。'
+                  'field 必须是 candidates 中的字段。capabilities 必须同时包含 triage、count 和 save。'
+                  '仅当 verify_requested 为 true 时加 verify。按需委派由 Guest 在执行时决定。')
+    elif request.triage:
         policy = ('本次仅做只读告警分诊。只输出 JSON，格式为 {"capabilities":["triage"],"field":"字段"}。'
                   '从 candidates 选择一个原始字段。不得增加其他能力、参数或路径。')
     if request.graph_mode:
@@ -474,7 +508,11 @@ async def plan_team(request: TeamRequest, config: dict, catalog=None) -> TeamPla
     if (not isinstance(needs, list) or not 1 <= len(needs) <= len(PRODUCERS)
             or not all(isinstance(n, str) and n in PRODUCERS for n in needs) or len(set(needs)) != len(needs)):
         raise ValueError("请指定一个英文索引字段和一个目标，例如「统计 scheduler 相关文件的告警数量」。")
-    if (request.triage and needs != ["triage"]) or (not request.triage and "triage" in needs):
+    if mission:
+        required = {"triage", "count", "save"} | ({"verify"} if request.verify else set())
+        if set(needs) != required:
+            raise ValueError("分诊协作必须包含分诊、汇总及写入，并遵守核验要求")
+    elif (request.triage and needs != ["triage"]) or (not request.triage and "triage" in needs):
         raise ValueError("分诊能力与用户要求不符")
     if catalog is not None and not set(needs).issubset(catalog):
         raise ValueError("模型选择了当前 Guest 未注册的能力")

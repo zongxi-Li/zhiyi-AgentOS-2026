@@ -33,6 +33,8 @@ def team_snapshot(state, version, *, verified=False):
         if (role in ("summary", "counter") and state.get("retried")
                 and by_role.get("summary", {}).get("instance") == state["retried"]):
             parents = ("summary",)
+        if state.get("delegation") and role in ("summary", "counter", "writer"):
+            parents = (next(reversed(by_role)),)
         if serial and role in ("summary", "counter", "writer"):
             parents = (next(reversed(by_role)),) if by_role else ()
         for source in parents:
@@ -44,6 +46,11 @@ def team_snapshot(state, version, *, verified=False):
             edges.append(edge)
         by_role[role] = member
     snapshot = {"team": state["team"], "state": state["state"], "members": members, "edges": edges}
+    if state.get("delegation"):
+        snapshot["delegation"] = dict(state["delegation"])
+        if "counter" in by_role:
+            edges.append({"source": by_role["triage"]["instance"], "target": by_role["counter"]["instance"],
+                          "message_id": state["delegation"]["request"]})
     if verified and "queue" in state and state["state"] == "completed":
         snapshot["queue"] = [{"file_id": state["files"][i]["file_id"], "status": state["files"][i]["status"]}
                              for i in state["queue"]]
@@ -141,6 +148,11 @@ async def stream_guest_task(plan, context, config, session, text):
             revision = state.get("revision")
             previous = teams.get(state["team"], {})
             last = previous.get("revision", {})
+            if state.get("delegation") and not previous.get("delegation"):
+                link = state["delegation"]
+                label = {"accepted": "同意委派独立计数", "skipped": "无待处理项，保留单路汇总",
+                         "denied": "预算不足，拒绝核验并停止写入"}[link["decision"]]
+                write(f"分诊实例 {link['sender']} 发起协商 · IPC #{link['request']} · {label}")
             offer = state.get("replan")
             if offer and offer["choice"] != previous.get("replan", {}).get("choice"):
                 if not offer["can_verify"] and offer["choice"] != "pending":
@@ -195,11 +207,13 @@ async def stream_guest_task(plan, context, config, session, text):
         elif kind in ("result", "report"):
             if state.get("verified"):
                 write("交叉核验通过，汇总与独立计数结果一致。")
-            if state.get("retried") and any(m["role"] == "counter" for m in state["members"]):
+            if state.get("delegation") and state.get("retried"):
+                write(f"汇总实例 {state['retried']} 异常退出，由 ext_tally 接替一次。")
+            elif state.get("retried") and any(m["role"] == "counter" for m in state["members"]):
                 write(f"汇总实例 {state['retried']} 异常退出，已由独立计数接替。")
             for member in state["members"]:
                 retried = member["exit_code"] != 0
-                recovered = "独立计数已接替" if any(m["role"] == "counter" for m in state["members"]) else "汇总已重试"
+                recovered = "ext_tally 已接替" if state.get("delegation") else "独立计数已接替" if any(m["role"] == "counter" for m in state["members"]) else "汇总已重试"
                 finish(f"{root}-{member['instance']}", recovered if retried else "已释放执行域",
                        {**member, "team": state["team"], "message_id": state["message_id"]},
                        "TEAM_ROLE_RETRIED" if retried else None)
@@ -207,6 +221,11 @@ async def stream_guest_task(plan, context, config, session, text):
             write(f"\n**团队 {state['team']}**{ipc} · 已释放 {len(state['members'])} 个域")
             if kind == "report":
                 report = state["report"]
+                if state.get("delegation"):
+                    for i in state["queue"]:
+                        row = state["files"][i]
+                        advice = "优先排查告警" if row["status"] == "alert" else "核对原始记录，补全字段"
+                        write(f"- {row['name']} · {advice}")
                 write(f"已回读 `{report['name']}`（ID {report['file_id']}）\n\n```text\n{state['body']}```\n")
             else:
                 labels = {"pending": "仍有待办", "done": "全部完成", "matched": "命中", "ready": "正常", "alert": "告警", "unknown": "无法判定"}
@@ -253,7 +272,7 @@ async def stream_guest_task(plan, context, config, session, text):
                 tool_name=root_tool, arguments=scope, call_id=root,
                 session_id=context.session_id, workspace_id="rcore-guest",
                 approval_mode=context.approval_mode, emit=emit)
-            advanced = single and (plan.result == "queue" or bool(plan.provider) or bool(plan.graph) or bool(plan.adaptive) or plan.verify or plan.budget is not None or plan.min_alerts > 0)
+            advanced = single and (plan.mission or plan.result == "queue" or bool(plan.provider) or bool(plan.graph) or bool(plan.adaptive) or plan.verify or plan.budget is not None or plan.min_alerts > 0)
             target = demo_guest(verify=advanced) if plan.demo else nullcontext(provider.backend)
             async with target as backend:
                 task = Patrol(backend, plan, config, notify)
