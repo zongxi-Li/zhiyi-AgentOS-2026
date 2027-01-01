@@ -24,7 +24,7 @@ _BOUND_METHODS = {
     "shell.start", "shell.poll",
     "watch.start", "watch.status", "watch.cancel",
     "patrol.start", "patrol.poll", "patrol.cancel",
-    "team.graph", "team.admit", "team.resume", "team.replan", "team.plan", "team.start", "team.poll", "team.reply", "team.cancel",
+    "team.checklist", "team.graph", "team.admit", "team.resume", "team.replan", "team.plan", "team.start", "team.poll", "team.reply", "team.cancel",
 }
 
 

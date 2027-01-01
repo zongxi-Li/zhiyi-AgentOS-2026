@@ -223,7 +223,19 @@ async def test_preflight_rejects_missing_or_wrong_registry_before_sample_writes(
     ("p14", True, True), ("p14-fault", False, True), ("p14-fault", True, False), ("p14-disagree", True, False),
 ])
 async def test_guest_capability_selection(monkeypatch, image, cross, success):
-    if ENABLE_P147:
+    if ENABLE_P1413:
+        image = image.replace("p14", "p1413")
+    elif ENABLE_P1412:
+        image = image.replace("p14", "p1412")
+    elif ENABLE_P1411:
+        image = image.replace("p14", "p1411")
+    elif ENABLE_P1410:
+        image = image.replace("p14", "p1410")
+    elif ENABLE_P149:
+        image = image.replace("p14", "p149")
+    elif ENABLE_P148:
+        image = image.replace("p14", "p148")
+    elif ENABLE_P147:
         image = image.replace("p14", "p147")
     elif ENABLE_P146:
         image = image.replace("p14", "p146")
@@ -246,6 +258,11 @@ async def test_guest_capability_selection(monkeypatch, image, cross, success):
     assert ("writer" in members) == ("report" in team) == success
     assert bool(team.get("verified")) == (success and cross)
     assert "counter" in members
+    if ENABLE_P149:
+        for role, member in members.items():
+            assert member["program"] == f"team_{role}"
+            if success:
+                assert member["registered"] is True
     if not success:
         assert "已回读" not in output and "交叉核验通过" not in output
         if image.endswith("-disagree"):
@@ -291,7 +308,17 @@ async def test_budget_and_verification_constraints_are_not_chosen_by_the_model(m
 
 ENABLE_P146 = os.getenv("ZHIYI_P146_QEMU_TEST") == "1"
 ENABLE_P147 = os.getenv("ZHIYI_P147_QEMU_TEST") == "1"
-P147 = "rcore-oscode-guest:p147"
+ENABLE_P148 = os.getenv("ZHIYI_P148_QEMU_TEST") == "1"
+ENABLE_P149 = os.getenv("ZHIYI_P149_QEMU_TEST") == "1"
+ENABLE_P1410 = os.getenv("ZHIYI_P1410_QEMU_TEST") == "1"
+ENABLE_P1411 = os.getenv("ZHIYI_P1411_QEMU_TEST") == "1"
+ENABLE_P1412 = os.getenv("ZHIYI_P1412_QEMU_TEST") == "1"
+ENABLE_P1413 = os.getenv("ZHIYI_P1413_QEMU_TEST") == "1"
+P1412 = "rcore-oscode-guest:p1413" if ENABLE_P1413 else "rcore-oscode-guest:p1412"
+P1410 = P1412 if ENABLE_P1412 else ("rcore-oscode-guest:p1411" if ENABLE_P1411 else "rcore-oscode-guest:p1410")
+P149 = P1410 if ENABLE_P1410 else "rcore-oscode-guest:p149"
+P148 = P149 if ENABLE_P149 else "rcore-oscode-guest:p148"
+P147 = P148 if ENABLE_P148 else "rcore-oscode-guest:p147"
 P146 = P147 if ENABLE_P147 else "rcore-oscode-guest:p146"
 P145 = P146 if ENABLE_P146 else "rcore-oscode-guest:p145"
 ENABLE_P145 = os.getenv("ZHIYI_P145_QEMU_TEST") == "1"
@@ -641,6 +668,10 @@ async def test_discover_real_registry_before_planning(monkeypatch, readonly):
         boot = (await backend.call("system.ping"))["boot_id"]
         catalog = await planner.discover_team(backend, boot)
         assert ("save" in catalog) != readonly
+        if ENABLE_P149:
+            assert {a["program"] for a in catalog.values()} == {
+                "team_search", "team_audit", "team_counter", "team_summary",
+            } | (set() if readonly else {"team_writer"}) | ({"ext_triage"} if ENABLE_P1413 else set())
         if readonly:
             with pytest.raises(KernelAdapterError) as error:
                 await backend.call("team.start", dict(boot_id=boot, needs="save"), side_effect=True)
@@ -716,3 +747,283 @@ async def test_guest_validates_graph_on_preview_and_launch(monkeypatch):
                     await backend.call(method, params, side_effect=method == "team.start")
                 assert error.value.code == "TEAM_GRAPH"
         assert (await backend.call("team.graph", dict(args, graph="0,1,2,2,12")))["result"] == preview
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P148, reason="requires P14-8")
+@pytest.mark.parametrize("variant", ["", "-disagree", "-readonly"])
+async def test_checklist_project_reports(monkeypatch, variant):
+    monkeypatch.setattr(settings, "RCORE_VERIFY_DEMO_IMAGE", P148 + variant)
+    mock_planner(monkeypatch, "report", "atlas", capabilities=["count", "verify", "save"])
+    monkeypatch.setattr(guest, "decide", AsyncMock(return_value="atlas"))
+    events = await execute(make_runtime(monkeypatch), "演示：汇总 atlas 项目任务清单，交叉核验并保存报告",
+                           ApprovalDecision.ALLOW_ONCE, "atlas")
+    output = "".join(e.data.get("delta", "") for e in events)
+    assert events[-1].data["status"] == ("failed" if variant else "completed"), output
+    if variant == "-readonly":
+        assert "未注册报告写入能力" in output
+        return
+    snap = events[-1].data["toolExecutions"][-1]["activity"]["patrolTopology"]
+    team, = snap["teams"]
+    assert snap["profile"] == "checklist" and all(m["released"] for m in team["members"])
+    if variant:
+        assert "两路统计结果不一致" in output and not any(m["role"] == "writer" for m in team["members"])
+        return
+    assert "pending=1 done=1 unknown=0" in output and "project=atlas" in output
+    assert "release id=1 v2 pending" in output and "tests id=2 v2 done" in output
+    assert "other id=" not in output and team["verified"] and team["report"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P148, reason="requires P14-8")
+async def test_checklist_no_write(monkeypatch):
+    mock_planner(monkeypatch, "summary", "atlas")
+    monkeypatch.setattr(guest, "decide", AsyncMock(return_value="atlas"))
+    async with demo_guest() as backend:
+        for i, content in enumerate(["atlas\n- [X] Done", "atlas\n- [ ] Pending", "atlas\ninline - [x] Ignore",
+                                     "atlas\n- [x] A\n- [ ] B"]):
+            created = await backend.call("file.create", {"name": f"item{i}"}, side_effect=True)
+            await backend.call("file.write_text", {"file_id": created["result"]["file_id"],
+                                                  "content": content}, side_effect=True)
+        spy = AsyncMock(wraps=backend.call)
+        monkeypatch.setattr(backend, "call", spy)
+        events = await execute(make_runtime(monkeypatch, backend), "统计 atlas 项目任务清单，只读",
+                               ApprovalDecision.ALLOW_ONCE, "atlas")
+        output = "".join(e.data.get("delta", "") for e in events)
+        assert events[-1].data["status"] == "completed", output
+        assert "仍有待办 2 份，全部完成 1 份，无法判定 1 份" in output
+        assert "告警" not in output and "已回读" not in output
+        assert not any(c.args[0].startswith("file.") for c in spy.await_args_list)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P149, reason="requires P14-9")
+async def test_same_type_wrong_program_aborts_before_write(monkeypatch):
+    monkeypatch.setattr(settings, "RCORE_VERIFY_DEMO_IMAGE", P149 + "-mismatch")
+    mock_planner(monkeypatch, "report", capabilities=["verify", "save"])
+    monkeypatch.setattr(guest, "decide", AsyncMock(return_value="scheduler"))
+    events = await execute(make_runtime(monkeypatch), CROSS, ApprovalDecision.ALLOW_ONCE)
+    output = "".join(e.data.get("delta", "") for e in events)
+    assert events[-1].data["status"] == "failed", output
+    team, = events[-1].data["toolExecutions"][-1]["activity"]["patrolTopology"]["teams"]
+    assert not team.get("report") and not team.get("verified")
+    members = {m["role"]: m for m in team["members"]}
+    assert "writer" not in members and all(m["released"] for m in members.values())
+    assert members["counter"]["program"] == "team_counter" and not members["counter"]["registered"]
+    assert members["search"]["registered"] and members["audit"]["registered"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P1410, reason="requires P14-10")
+@pytest.mark.parametrize("variant,skip", [("", False), ("", True), ("-fault", False), ("-disagree", False)])
+async def test_forward_dependency_executes_counter_before_summary(monkeypatch, variant, skip):
+    monkeypatch.setattr(settings, "RCORE_VERIFY_DEMO_IMAGE", P1410 + variant)
+    mock_planner(monkeypatch, "report", capabilities=["verify", "save"],
+                 graph=dict(DIAMOND, count=["verify"], save=["count"]))
+    monkeypatch.setattr(guest, "decide", AsyncMock(return_value="scheduler"))
+    goal = "演示：统计 scheduler 告警，先独立计数再汇总，交叉核验，" + ("至少2条告警才" if skip else "") + "保存报告"
+    events = await execute(make_runtime(monkeypatch), goal, ApprovalDecision.ALLOW_ONCE)
+    output = "".join(e.data.get("delta", "") for e in events)
+    assert events[-1].data["status"] == ("failed" if variant else "completed"), output
+    snap = events[-1].data["toolExecutions"][-1]["activity"]["patrolTopology"]
+    assert snap["admission"]["counter_first"] and snap["admission"]["graph"] == "0,1,8,2,4"
+    team, = snap["teams"]
+    assert team["revision"]["phase"] == "serial" and team["revision"]["free"] > 1
+    members = team["members"]
+    assert [m["role"] for m in members] == ["search", "audit", "counter", "summary"] + (
+        [] if variant or skip else ["writer"])
+    assert bool(team.get("report")) == (not variant and not skip)
+    assert all(m["released"] for m in members)
+    ids = [m["instance"] for m in members]
+    assert [(e["source"], e["target"]) for e in team["edges"]] == list(zip(ids, ids[1:]))
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P1411, reason="requires P14-11")
+@pytest.mark.parametrize("last,variant", [("verify", ""), ("count", ""), ("save", ""), ("verify", "-disagree")])
+async def test_two_rounds_late_join(monkeypatch, last, variant):
+    monkeypatch.setattr(settings, "RCORE_VERIFY_DEMO_IMAGE", P1410 + variant)
+    model = mock_planner(monkeypatch, "report")
+    model.side_effect = [model.return_value, {"text": '{"choice":"count"}'}, {"text": json.dumps({"choice": last})}]
+    monkeypatch.setattr(guest, "decide", AsyncMock(return_value="scheduler"))
+    async with demo_guest(verify=True) as backend:
+        call = backend.call
+        await call("system.ping")
+        created = await call("file.create", {"name": "sample"}, side_effect=True)
+        await call("file.write_text", {"file_id": created["result"]["file_id"],
+                                       "content": "scheduler=ready"}, side_effect=True)
+        rounds = []
+
+        async def guarded(method, params=None, **kwargs):
+            if method == "team.replan":
+                rounds.append(params["round"])
+                with pytest.raises(KernelAdapterError):
+                    await call(method, dict(params, round=3 - params["round"]), **kwargs)
+            return await call(method, params, **kwargs)
+
+        monkeypatch.setattr(backend, "call", guarded)
+        events = await execute(make_runtime(monkeypatch, backend),
+                               "统计 scheduler 告警并保存报告，两轮自主重规划", ApprovalDecision.ALLOW_ONCE)
+        output = "".join(e.data.get("delta", "") for e in events)
+        ok = not variant and last != "save"
+        assert events[-1].data["status"] == ("completed" if ok else "failed"), output
+        assert rounds == ([1] if last == "save" else [1, 2]), output
+        team, = events[-1].data["toolExecutions"][-1]["activity"]["patrolTopology"]["teams"]
+        assert team["replan"]["round"] == 2 and model.await_count == 3
+        assert json.loads(model.await_args.kwargs["text"])["remaining_launches"] == 2
+        assert all(m["released"] for m in team["members"])
+        roles = [m["role"] for m in team["members"]]
+        assert roles.count("summary") == 1 and ("counter" in roles) == (last == "verify")
+        assert ("writer" in roles) == bool(team.get("report")) == ok
+
+
+def test_contract_closure_and_comparison_partner():
+    catalog = {key: {"inputs": list(deps), "role": role} for key, (role, deps) in planner.PRODUCERS.items()}
+    assert catalog["verify"]["inputs"] == ["check"]
+    assert planner.roles_for(("save", "verify"), catalog) == ("search", "audit", "summary", "counter", "writer")
+    catalog["check"]["inputs"] = ["count"]
+    with pytest.raises(ValueError, match="存在环"):
+        planner.roles_for(("save",), catalog)
+    del catalog["count"]
+    with pytest.raises(ValueError, match="缺失"):
+        planner.roles_for(("verify",), catalog)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P1411, reason="requires P14-11")
+@pytest.mark.parametrize("clause,variant,decisions", [
+    ("，最多用4个智能体", "", []), ("", "", ["verify"]), ("", "-fault", ["count"]),
+])
+async def test_two_rounds_stop_when_no_independent_choice(monkeypatch, clause, variant, decisions):
+    monkeypatch.setattr(settings, "RCORE_VERIFY_DEMO_IMAGE", P1410 + variant)
+    model = mock_planner(monkeypatch, "report")
+    model.side_effect = [model.return_value, *({"text": json.dumps({"choice": v})} for v in decisions)]
+    monkeypatch.setattr(guest, "decide", AsyncMock(return_value="scheduler"))
+    events = await execute(make_runtime(monkeypatch), ADAPT.replace("自主重规划", "两轮自主重规划") + clause,
+                           ApprovalDecision.ALLOW_ONCE)
+    output = "".join(e.data.get("delta", "") for e in events)
+    assert events[-1].data["status"] == "completed", output
+    team, = events[-1].data["toolExecutions"][-1]["activity"]["patrolTopology"]["teams"]
+    assert team["replan"]["round"] == 1 and model.await_count == 1 + len(decisions)
+    assert team.get("report") and all(m["released"] for m in team["members"])
+    assert bool(team.get("retried")) == bool(variant)
+    assert bool(team.get("verified")) == (decisions == ["verify"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P1412, reason="requires P14-12")
+@pytest.mark.parametrize("minimal", [False, True])
+async def test_extension_disk_discovery(monkeypatch, minimal):
+    monkeypatch.setattr(settings, "RCORE_VERIFY_DEMO_IMAGE", P1412 + ("-minimal" if minimal else ""))
+    async with demo_guest(verify=True) as backend:
+        boot = (await backend.call("system.ping"))["boot_id"]
+        catalog = await planner.discover_team(backend, boot)
+        assert catalog["count"].get("flags_v1", []) == ([] if minimal else ["ext_tally"])
+        args = dict(boot_id=boot, needs="count", budget=3, prefer=0)
+        for bad in ["../tally", "team_writer", "ext_tally", "unknown"] + (["tally"] if minimal else []):
+            with pytest.raises(KernelAdapterError):
+                await backend.call("team.admit", dict(args, provider=bad))
+            with pytest.raises(KernelAdapterError):
+                await backend.call("team.start", dict(args, expected="standard", provider=bad), side_effect=True)
+        with pytest.raises(KernelAdapterError):
+            await backend.call("team.admit", dict(args, needs="find", provider="tally"))
+        model = mock_planner(monkeypatch, "summary")
+        monkeypatch.setattr(guest, "decide", AsyncMock(return_value="scheduler"))
+        events = await execute(make_runtime(monkeypatch, backend), "仅按分类标记汇总 scheduler 告警，只读",
+                               ApprovalDecision.ALLOW_ONCE)
+        output = "".join(e.data.get("delta", "") for e in events)
+        if minimal:
+            assert not model.await_count and "没有匹配" in output
+            assert not any(e.event.value == "approval_required" for e in events)
+            return
+        assert events[-1].data["status"] == "completed", output
+        approval, = [e.data["approval"] for e in events if e.event.value == "approval_required"]
+        assert "ext_tally" in approval["operationSummary"]
+        team, = events[-1].data["toolExecutions"][-1]["activity"]["patrolTopology"]["teams"]
+        assert [m["program"] for m in team["members"]] == ["team_search", "team_audit", "ext_tally"]
+        assert all(m["registered"] and m["released"] for m in team["members"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P1412, reason="requires P14-12")
+@pytest.mark.parametrize("variant", ["", "-minimal", "-disagree"])
+async def test_extension_report(monkeypatch, variant):
+    monkeypatch.setattr(settings, "RCORE_VERIFY_DEMO_IMAGE", P1412 + variant)
+    mock_planner(monkeypatch, "report", capabilities=["verify", "save"])
+    monkeypatch.setattr(guest, "decide", AsyncMock(return_value="scheduler"))
+    events = await execute(make_runtime(monkeypatch), CROSS + "，使用汇总扩展 tally", ApprovalDecision.ALLOW_ONCE)
+    output = "".join(e.data.get("delta", "") for e in events)
+    assert events[-1].data["status"] == ("failed" if variant else "completed"), output
+    if variant == "-minimal":
+        assert "没有匹配" in output and "team_search" not in output
+        return
+    team, = events[-1].data["toolExecutions"][-1]["activity"]["patrolTopology"]["teams"]
+    assert team["members"][2]["program"] == "ext_tally"
+    assert bool(team.get("report")) == (not variant)
+    assert all(m["released"] for m in team["members"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("names", [["team_writer"], ["ext_x", "ext_x"], ["ext_../x"], [42], "ext_test"])
+async def test_extension_invalid_metadata(names):
+    backend = AsyncMock()
+    backend.features = {"team.registry"}
+    specs = [dict(capability=k, role=r, inputs=list(deps), output=planner.OUTPUT[k], domains=1, context_pages=4,
+                  permission=planner.CONTRACTS[k][0], action=planner.CONTRACTS[k][1], program="team_" + r)
+             for k, (r, deps) in planner.PRODUCERS.items() if k in ("find", "check", "count")]
+    backend.call.return_value = {"boot_id": "b", "result": {"version": 2, "agents": specs,
+                                                            "extensions": {"flags_v1": names}}}
+    with pytest.raises(ValueError, match="扩展"):
+        await planner.discover_team(backend, "b")
+
+
+TRIAGE = "演示：对 scheduler 告警进行分诊，列出待处理队列"
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P1413, reason="requires P14-13")
+@pytest.mark.parametrize("variant", ["", "-minimal", "-readonly"])
+async def test_triage_guest(monkeypatch, variant):
+    monkeypatch.setattr(settings, "RCORE_VERIFY_DEMO_IMAGE", P1412 + variant)
+    mock_planner(monkeypatch, "triage")
+    monkeypatch.setattr(guest, "decide", AsyncMock(return_value="scheduler"))
+    events = await execute(make_runtime(monkeypatch), TRIAGE, ApprovalDecision.ALLOW_ONCE)
+    output = "".join(e.data.get("delta", "") for e in events)
+    if variant == "-minimal":
+        assert events[-1].data["status"] == "failed" and "未安装告警分诊" in output, output
+        return
+    assert events[-1].data["status"] == "completed", output
+    team, = events[-1].data["toolExecutions"][-1]["activity"]["patrolTopology"]["teams"]
+    assert [m["program"] for m in team["members"]] == ["team_search", "team_audit", "ext_triage"]
+    assert all(m["registered"] and m["released"] for m in team["members"])
+    assert [x["status"] for x in team["queue"]] == ["alert", "unknown"], output
+    assert output.index("gamma") < output.index("alpha") and "beta" not in output
+    assert "report" not in team and len(team["edges"]) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not ENABLE_P1413, reason="requires P14-13")
+async def test_triage_admission_and_empty_queue(monkeypatch):
+    monkeypatch.setattr(settings, "RCORE_VERIFY_DEMO_IMAGE", P1412)
+    async with demo_guest(verify=True) as backend:
+        boot = (await backend.call("system.ping"))["boot_id"]
+        args = dict(boot_id=boot, budget=3, prefer=0, needs="triage")
+        for needs in ("triage,save", "count,triage", "triage,verify"):
+            with pytest.raises(KernelAdapterError):
+                await backend.call("team.admit", dict(args, needs=needs))
+        assert (await backend.call("team.admit", dict(args, budget=2)))["result"]["mode"] == "blocked_budget"
+        mock_planner(monkeypatch, "triage")
+        monkeypatch.setattr(guest, "decide", AsyncMock(return_value="scheduler"))
+        events = await execute(make_runtime(monkeypatch, backend), TRIAGE[3:], ApprovalDecision.ALLOW_ONCE)
+        output = "".join(e.data.get("delta", "") for e in events)
+        assert events[-1].data["status"] == "completed" and "本批没有待处理项" in output, output
+
+
+@pytest.mark.asyncio
+async def test_triage_is_explicit_and_read_only(monkeypatch):
+    for suffix in ("并保存报告", "并交叉核验", "并自主重规划", "并汇总"):
+        with pytest.raises(ValueError):
+            guest.parse_guest_task(TRIAGE + suffix)
+    mock_planner(monkeypatch, "triage")
+    with pytest.raises(ValueError, match="分诊能力"):
+        await planner.plan_team(guest.parse_guest_task("演示：查看 scheduler 告警"), {})
