@@ -1,0 +1,787 @@
+[
+  {
+    "case": "natural",
+    "model": "deepseek-flash",
+    "elapsed_s": 17.34,
+    "boot": "18f6865ea5055610",
+    "capabilities": [
+      "triage",
+      "count",
+      "save"
+    ],
+    "field": "scheduler",
+    "demo": true,
+    "team": {
+      "team": 3,
+      "state": "completed",
+      "members": [
+        {
+          "role": "search",
+          "pid": 3,
+          "instance": 3,
+          "domain_id": 2,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_search",
+          "registered": true
+        },
+        {
+          "role": "audit",
+          "pid": 4,
+          "instance": 4,
+          "domain_id": 3,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_audit",
+          "registered": true
+        },
+        {
+          "role": "triage",
+          "pid": 4,
+          "instance": 5,
+          "domain_id": 4,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "ext_triage",
+          "registered": true
+        },
+        {
+          "role": "summary",
+          "pid": 4,
+          "instance": 6,
+          "domain_id": 5,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_summary",
+          "registered": true
+        },
+        {
+          "role": "counter",
+          "pid": 4,
+          "instance": 7,
+          "domain_id": 6,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_counter",
+          "registered": true
+        },
+        {
+          "role": "writer",
+          "pid": 4,
+          "instance": 8,
+          "domain_id": 7,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_writer",
+          "registered": true
+        }
+      ],
+      "edges": [
+        {
+          "source": 3,
+          "target": 4,
+          "message_id": 9
+        },
+        {
+          "source": 4,
+          "target": 5
+        },
+        {
+          "source": 5,
+          "target": 6
+        },
+        {
+          "source": 6,
+          "target": 7
+        },
+        {
+          "source": 7,
+          "target": 8
+        },
+        {
+          "source": 5,
+          "target": 7,
+          "message_id": 14
+        }
+      ],
+      "delegation": {
+        "request": 14,
+        "sender": 5,
+        "decision": "accepted"
+      },
+      "queue": [
+        {
+          "file_id": 3,
+          "status": "alert"
+        },
+        {
+          "file_id": 1,
+          "status": "unknown"
+        }
+      ],
+      "verified": true,
+      "report": {
+        "file_id": 4,
+        "name": "run-3.txt"
+      }
+    }
+  },
+  {
+    "case": "auto",
+    "model": "deepseek-flash",
+    "elapsed_s": 33.234,
+    "boot": "18f685ed89a12aa0",
+    "capabilities": [
+      "triage",
+      "count",
+      "save"
+    ],
+    "field": "scheduler",
+    "demo": true,
+    "team": {
+      "team": 3,
+      "state": "completed",
+      "members": [
+        {
+          "role": "search",
+          "pid": 3,
+          "instance": 3,
+          "domain_id": 2,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_search",
+          "registered": true
+        },
+        {
+          "role": "audit",
+          "pid": 4,
+          "instance": 4,
+          "domain_id": 3,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_audit",
+          "registered": true
+        },
+        {
+          "role": "triage",
+          "pid": 4,
+          "instance": 5,
+          "domain_id": 4,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "ext_triage",
+          "registered": true
+        },
+        {
+          "role": "summary",
+          "pid": 4,
+          "instance": 6,
+          "domain_id": 5,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_summary",
+          "registered": true
+        },
+        {
+          "role": "counter",
+          "pid": 4,
+          "instance": 7,
+          "domain_id": 6,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_counter",
+          "registered": true
+        },
+        {
+          "role": "writer",
+          "pid": 4,
+          "instance": 8,
+          "domain_id": 7,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_writer",
+          "registered": true
+        }
+      ],
+      "edges": [
+        {
+          "source": 3,
+          "target": 4,
+          "message_id": 9
+        },
+        {
+          "source": 4,
+          "target": 5
+        },
+        {
+          "source": 5,
+          "target": 6
+        },
+        {
+          "source": 6,
+          "target": 7
+        },
+        {
+          "source": 7,
+          "target": 8
+        },
+        {
+          "source": 5,
+          "target": 7,
+          "message_id": 14
+        }
+      ],
+      "delegation": {
+        "request": 14,
+        "sender": 5,
+        "decision": "accepted"
+      },
+      "queue": [
+        {
+          "file_id": 3,
+          "status": "alert"
+        },
+        {
+          "file_id": 1,
+          "status": "unknown"
+        }
+      ],
+      "verified": true,
+      "report": {
+        "file_id": 4,
+        "name": "run-3.txt"
+      }
+    }
+  },
+  {
+    "case": "fixed",
+    "model": "deepseek-flash",
+    "elapsed_s": 32.345,
+    "boot": "18f685f353197400",
+    "capabilities": [
+      "triage",
+      "count",
+      "verify",
+      "save"
+    ],
+    "field": "scheduler",
+    "demo": true,
+    "team": {
+      "team": 3,
+      "state": "completed",
+      "members": [
+        {
+          "role": "search",
+          "pid": 3,
+          "instance": 3,
+          "domain_id": 2,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_search",
+          "registered": true
+        },
+        {
+          "role": "audit",
+          "pid": 4,
+          "instance": 4,
+          "domain_id": 3,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_audit",
+          "registered": true
+        },
+        {
+          "role": "triage",
+          "pid": 4,
+          "instance": 5,
+          "domain_id": 4,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "ext_triage",
+          "registered": true
+        },
+        {
+          "role": "summary",
+          "pid": 4,
+          "instance": 6,
+          "domain_id": 5,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_summary",
+          "registered": true
+        },
+        {
+          "role": "counter",
+          "pid": 4,
+          "instance": 7,
+          "domain_id": 6,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_counter",
+          "registered": true
+        },
+        {
+          "role": "writer",
+          "pid": 4,
+          "instance": 8,
+          "domain_id": 7,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_writer",
+          "registered": true
+        }
+      ],
+      "edges": [
+        {
+          "source": 3,
+          "target": 4,
+          "message_id": 9
+        },
+        {
+          "source": 4,
+          "target": 5
+        },
+        {
+          "source": 5,
+          "target": 6
+        },
+        {
+          "source": 6,
+          "target": 7
+        },
+        {
+          "source": 7,
+          "target": 8
+        },
+        {
+          "source": 5,
+          "target": 7,
+          "message_id": 14
+        }
+      ],
+      "delegation": {
+        "request": 14,
+        "sender": 5,
+        "decision": "accepted"
+      },
+      "queue": [
+        {
+          "file_id": 3,
+          "status": "alert"
+        },
+        {
+          "file_id": 1,
+          "status": "unknown"
+        }
+      ],
+      "verified": true,
+      "report": {
+        "file_id": 4,
+        "name": "run-3.txt"
+      }
+    }
+  },
+  {
+    "case": "storage",
+    "model": "deepseek-flash",
+    "elapsed_s": 18.762,
+    "boot": "18f6869349238940",
+    "capabilities": [
+      "triage",
+      "count",
+      "verify",
+      "save"
+    ],
+    "field": "storage",
+    "demo": true,
+    "team": {
+      "team": 3,
+      "state": "completed",
+      "members": [
+        {
+          "role": "search",
+          "pid": 3,
+          "instance": 3,
+          "domain_id": 2,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_search",
+          "registered": true
+        },
+        {
+          "role": "audit",
+          "pid": 4,
+          "instance": 4,
+          "domain_id": 3,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_audit",
+          "registered": true
+        },
+        {
+          "role": "triage",
+          "pid": 4,
+          "instance": 5,
+          "domain_id": 4,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "ext_triage",
+          "registered": true
+        },
+        {
+          "role": "summary",
+          "pid": 4,
+          "instance": 6,
+          "domain_id": 5,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_summary",
+          "registered": true
+        },
+        {
+          "role": "counter",
+          "pid": 4,
+          "instance": 7,
+          "domain_id": 6,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_counter",
+          "registered": true
+        },
+        {
+          "role": "writer",
+          "pid": 4,
+          "instance": 8,
+          "domain_id": 7,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_writer",
+          "registered": true
+        }
+      ],
+      "edges": [
+        {
+          "source": 3,
+          "target": 4,
+          "message_id": 9
+        },
+        {
+          "source": 4,
+          "target": 5
+        },
+        {
+          "source": 5,
+          "target": 6
+        },
+        {
+          "source": 6,
+          "target": 7
+        },
+        {
+          "source": 7,
+          "target": 8
+        },
+        {
+          "source": 5,
+          "target": 7,
+          "message_id": 14
+        }
+      ],
+      "delegation": {
+        "request": 14,
+        "sender": 5,
+        "decision": "accepted"
+      },
+      "queue": [
+        {
+          "file_id": 3,
+          "status": "alert"
+        },
+        {
+          "file_id": 1,
+          "status": "unknown"
+        }
+      ],
+      "verified": true,
+      "report": {
+        "file_id": 4,
+        "name": "run-3.txt"
+      }
+    }
+  },
+  {
+    "case": "fault",
+    "model": "deepseek-flash",
+    "elapsed_s": 35.838,
+    "boot": "18f6860a9843ffc0",
+    "capabilities": [
+      "triage",
+      "count",
+      "save"
+    ],
+    "field": "scheduler",
+    "demo": true,
+    "team": {
+      "team": 3,
+      "state": "completed",
+      "members": [
+        {
+          "role": "search",
+          "pid": 3,
+          "instance": 3,
+          "domain_id": 2,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_search",
+          "registered": true
+        },
+        {
+          "role": "audit",
+          "pid": 4,
+          "instance": 4,
+          "domain_id": 3,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_audit",
+          "registered": true
+        },
+        {
+          "role": "triage",
+          "pid": 4,
+          "instance": 5,
+          "domain_id": 4,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "ext_triage",
+          "registered": true
+        },
+        {
+          "role": "summary",
+          "pid": 4,
+          "instance": 6,
+          "domain_id": 5,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": -11,
+          "program": "team_summary",
+          "registered": true
+        },
+        {
+          "role": "summary",
+          "pid": 4,
+          "instance": 7,
+          "domain_id": 6,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "ext_tally",
+          "registered": true
+        },
+        {
+          "role": "counter",
+          "pid": 4,
+          "instance": 8,
+          "domain_id": 7,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_counter",
+          "registered": true
+        },
+        {
+          "role": "writer",
+          "pid": 4,
+          "instance": 9,
+          "domain_id": 8,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_writer",
+          "registered": true
+        }
+      ],
+      "edges": [
+        {
+          "source": 3,
+          "target": 4,
+          "message_id": 9
+        },
+        {
+          "source": 4,
+          "target": 5
+        },
+        {
+          "source": 5,
+          "target": 6
+        },
+        {
+          "source": 6,
+          "target": 7
+        },
+        {
+          "source": 7,
+          "target": 8
+        },
+        {
+          "source": 8,
+          "target": 9
+        },
+        {
+          "source": 5,
+          "target": 8,
+          "message_id": 14
+        }
+      ],
+      "delegation": {
+        "request": 14,
+        "sender": 5,
+        "decision": "accepted"
+      },
+      "queue": [
+        {
+          "file_id": 3,
+          "status": "alert"
+        },
+        {
+          "file_id": 1,
+          "status": "unknown"
+        }
+      ],
+      "verified": true,
+      "retried": 6,
+      "report": {
+        "file_id": 4,
+        "name": "run-3.txt"
+      }
+    }
+  },
+  {
+    "case": "denied",
+    "model": "deepseek-flash",
+    "elapsed_s": 12.808,
+    "boot": "18f68694e7328770",
+    "capabilities": [
+      "triage",
+      "count",
+      "save"
+    ],
+    "field": "scheduler",
+    "demo": true,
+    "team": {
+      "team": 3,
+      "state": "failed",
+      "members": [
+        {
+          "role": "search",
+          "pid": 3,
+          "instance": 3,
+          "domain_id": 2,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_search",
+          "registered": true
+        },
+        {
+          "role": "audit",
+          "pid": 4,
+          "instance": 4,
+          "domain_id": 3,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": 0,
+          "program": "team_audit",
+          "registered": true
+        },
+        {
+          "role": "triage",
+          "pid": 4,
+          "instance": 5,
+          "domain_id": 4,
+          "generation": 1,
+          "requested": false,
+          "released": true,
+          "exit_code": -13,
+          "program": "ext_triage",
+          "registered": true
+        }
+      ],
+      "edges": [
+        {
+          "source": 3,
+          "target": 4,
+          "message_id": 9
+        },
+        {
+          "source": 4,
+          "target": 5
+        }
+      ],
+      "delegation": {
+        "request": 14,
+        "sender": 5,
+        "decision": "denied"
+      }
+    }
+  }
+]
