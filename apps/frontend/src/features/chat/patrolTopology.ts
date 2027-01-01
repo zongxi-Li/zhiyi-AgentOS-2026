@@ -2,8 +2,10 @@ import type { GraphProjection } from '@/services/api/agentos'
 import type { Message } from '@/stores/chat'
 import { normalizeExecutionSummary } from './executionSummary'
 
-export const labels = { search: '检索', audit: '复核', summary: '汇总', counter: '独立计数', writer: '写入' }
+export const labels = { triage: '分诊', search: '检索', audit: '复核', summary: '汇总', counter: '独立计数', writer: '写入' }
 type Member = {
+  program?: string
+  registered?: boolean
   role: keyof typeof labels
   pid: number
   instance: number
@@ -21,7 +23,9 @@ export type PatrolTeam = {
   members: Member[]
   edges: Edge[]
   report?: { file_id: number; name: string }
+  queue?: { file_id: number; status: 'alert' | 'unknown' }[]
   replan?: {
+    round?: 1 | 2
     choice: 'pending' | 'count' | 'verify'
     can_verify: boolean
     free: number
@@ -36,10 +40,15 @@ export type PatrolTeam = {
     min_alerts: number
     skip_writer: boolean
   }
+  checklist?: { pending: number; done: number; unknown: number }
   verified?: boolean
   retried?: number
 }
-export function replanLabel(offer: NonNullable<PatrolTeam['replan']>, live: boolean) {
+export function replanLabel(offer: NonNullable<PatrolTeam['replan']>, live: boolean): string {
+  if (offer.round === 2) {
+    const decision = replanLabel({ ...offer, round: undefined }, live)
+    return '首轮单路汇总 · 第二轮' + decision
+  }
   if (offer.choice === 'pending') {
     if (!live) return '未确认后续计划'
     return offer.can_verify ? '宿主模型正在重规划' : '预算仅允许单路汇总'
@@ -49,8 +58,11 @@ export function replanLabel(offer: NonNullable<PatrolTeam['replan']>, live: bool
 }
 
 export type PatrolTopology = {
+  profile?: 'checklist'
   registry?: {
     capability: string
+    flags_v1?: string[]
+    program?: string
     role: Member['role']
     inputs: string[]
     output: string
@@ -63,7 +75,7 @@ export type PatrolTopology = {
   boot_id: string
   demo?: boolean
   field?: string
-  result?: 'files' | 'alerts' | 'summary' | 'report'
+  result?: 'queue' | 'files' | 'alerts' | 'summary' | 'report'
   roles?: Member['role'][]
   capabilities?: string[]
   admission?: {
@@ -75,21 +87,34 @@ export type PatrolTopology = {
     budget: number
     graph?: string
     serial_edge?: boolean
+    counter_first?: boolean
     fallback: 'counter' | null
   }
   listener?: { pid: number; file_id: number; version: number; status: string; reaped: boolean }
   teams: PatrolTeam[]
 }
 type Turn = Pick<Message, 'id' | 'executionSummary' | 'chatExecutionState'>
+export function roleLabels(snapshot?: PatrolTopology) {
+  return snapshot?.profile === 'checklist' ? { ...labels, audit: '清单分类' } : labels
+}
+
 export function plannedDependencies(snapshot?: PatrolTopology) {
+  const labels = roleLabels(snapshot)
   const roles = snapshot?.roles
   const masks = snapshot?.admission?.graph?.split(',')
-  if (!roles?.length || !masks || masks.length !== roles.length ||
-    masks.some((mask, i) => !/^\d+$/.test(mask) || Number(mask) >= 2 ** i)) return []
-  return roles.flatMap((role, i) => {
+  if (!roles?.length || roles.length > 5 || !masks || masks.length !== roles.length ||
+    masks.some(mask => !/^\d+$/.test(mask) || Number(mask) >= 2 ** roles.length)) return []
+  // Wire positions are stable capability IDs. Display by readiness, including forward references.
+  const lines: string[] = []
+  let done = 0
+  while (done !== (1 << roles.length) - 1) {
+    const i = masks.findIndex((mask, index) => !(done & (1 << index)) && !(Number(mask) & ~done))
+    if (i < 0) return []
     const parents = roles.filter((_, j) => Number(masks[i]) & (1 << j))
-    return parents.length ? [parents.map(p => labels[p]).join('、') + ' → ' + labels[role]] : []
-  })
+    if (parents.length) lines.push(parents.map(p => labels[p]).join('、') + ' → ' + labels[roles[i]])
+    done |= 1 << i
+  }
+  return lines
 }
 
 type Snapshot = { id: string; topology: PatrolTopology; status: string; legacy: boolean }
@@ -139,6 +164,7 @@ export function patrolSnapshots(messages: readonly Turn[]): Snapshot[] {
 }
 
 export function patrolGraph(run: Snapshot, team: PatrolTeam | undefined, live: boolean) {
+  const labels = roleLabels(run.topology)
   const { listener } = run.topology
   const phases: Record<string, string> = {}
   const graph: GraphProjection = {
@@ -155,7 +181,8 @@ export function patrolGraph(run: Snapshot, team: PatrolTeam | undefined, live: b
       phases[id] = m.exit_code != null ? (m.exit_code === 0 ? 'completed' : 'failed') : unfinished
       const state = m.released ? '域已释放' : m.requested ? '等待宿主模型' : '未确认释放'
       graph.nodes.push({ nodeId: id, nodeType: 'step', name: `${labels[m.role]} · PID ${m.pid} · 域 ${m.domain_id}`,
-        description: `实例 ${m.instance} · 代次 ${m.generation} · ${state}` + (m.exit_code == null ? '' : ' · 退出码 ' + m.exit_code)
+        description: (m.program ? `${m.program} · ${m.registered ? '已注册' : '未确认注册'} · ` : '') +
+          `实例 ${m.instance} · 代次 ${m.generation} · ${state}` + (m.exit_code == null ? '' : ' · 退出码 ' + m.exit_code)
           + (m.role === 'writer' && team.report ? ` · ${team.report.name}（文件 #${team.report.file_id}）` : '') })
     }
     const search = team.members.find(m => m.role === 'search')

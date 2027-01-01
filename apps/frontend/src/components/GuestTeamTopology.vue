@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { Message } from '@/stores/chat'
-import { labels, plannedDependencies, patrolGraph, patrolSnapshots, replanLabel } from '@/features/chat/patrolTopology'
+import { roleLabels, plannedDependencies, patrolGraph, patrolSnapshots, replanLabel } from '@/features/chat/patrolTopology'
 import AcgTopologyGraph from './agentos/AcgTopologyGraph.vue'
 import BrandEmpty from './common/BrandEmpty.vue'
 
@@ -12,6 +12,7 @@ const selectedTeam = ref<number>()
 const latest = computed(() => runs.value[runs.value.length - 1])
 const run = computed(() => runs.value.find(r => r.id === selectedRun.value) ?? latest.value)
 const snapshot = computed(() => run.value?.topology)
+const labels = computed(() => roleLabels(snapshot.value))
 const permissions = { index: '检索索引', snapshot: '读取授权快照', none: '无文件权限', new_report: '写入新报告' }
 const dependencies = computed(() => plannedDependencies(snapshot.value))
 const admission = computed(() => snapshot.value?.admission)
@@ -47,7 +48,7 @@ const status = computed(() => blocked.value ? '未启动' : live.value ? '实时
         <span v-if="snapshot.field">{{ snapshot.field }}</span>
         <select v-if="runs.length > 1" v-model="selectedRun" aria-label="选择协作任务">
           <option value="">最新任务</option>
-          <option v-for="(item, i) in runs.slice(0, -1)" :key="item.id" :value="item.id">{{ i + 1 }} · {{ item.topology.result ? targets[item.topology.result] : '巡检' }}</option>
+          <option v-for="(item, i) in runs.slice(0, -1)" :key="item.id" :value="item.id">{{ i + 1 }} · {{ item.topology.profile === 'checklist' ? '清单汇总' : item.topology.result ? targets[item.topology.result] : '巡检' }}</option>
         </select>
       </header>
       <div v-if="admission" class="admission" :class="{ limited: blocked || admission.mode === 'reduced' }">
@@ -75,6 +76,9 @@ const status = computed(() => blocked.value ? '未启动' : live.value ? '实时
               <template v-if="revision.waited && revision.free"> · 曾等待</template>
             </template>
           </div>
+          <div v-if="team?.checklist">
+            清单文件 · 待办 {{ team.checklist.pending }} · 全部完成 {{ team.checklist.done }} · 未判定 {{ team.checklist.unknown }}
+          </div>
           <div v-if="revision.min_alerts">
             <template v-if="!replan">本批告警 {{ revision.alerts }} 条 · </template>门槛 {{ revision.min_alerts }} 条 ·
             <b>{{ revision.skip_writer ? '跳过写入' : '达到写入门槛' }}</b>
@@ -89,15 +93,31 @@ const status = computed(() => blocked.value ? '未启动' : live.value ? '实时
         <button v-for="(t, index) in snapshot.teams" :key="t.team" type="button" :aria-pressed="t === team"
           @click="selectedTeam = t.team">第 {{ index + 1 }} 轮 · 团队 {{ t.team }}<template v-if="t.version"> · v{{ t.version }}</template></button>
       </nav>
+      <div v-if="team?.queue" class="registry">
+        <b>待处理队列 · {{ team.queue.length }} 项</b>
+        <div v-for="(item, index) in team.queue" :key="item.file_id">
+          {{ index + 1 }}. 文件 #{{ item.file_id }} · {{ item.status === 'alert' ? '告警' : '无法判定' }}
+        </div>
+      </div>
       <details v-if="dependencies.length" class="registry">
-        <summary>已校验依赖图 · {{ admission?.serial_edge ? '先汇总再核验' : snapshot.roles?.includes('counter') ? '允许并行核验' : '顺序执行' }}</summary>
+        <summary>已校验依赖图 · {{ admission?.counter_first ? '先独立计数再汇总' : admission?.serial_edge ? '先汇总再核验' : snapshot.roles?.includes('counter') ? '允许并行核验' : '顺序执行' }}</summary>
         <div v-for="edge in dependencies" :key="edge">{{ edge }}</div>
+      </details>
+      <details v-if="team?.members.some(m => m.program)" class="registry programs">
+        <summary>程序注册 · {{ team.members.filter(m => m.registered).length }} / {{ team.members.length }} 个实例已确认</summary>
+        <div v-for="m in team.members" :key="m.instance">
+          <code>{{ m.program }}</code>
+          <span>实例 {{ m.instance }} · 域 {{ m.domain_id }}</span>
+          <b>{{ m.registered ? '已注册' : '未确认' }}</b>
+        </div>
       </details>
       <details v-if="snapshot.registry?.length" class="registry">
         <summary>Guest 能力表 · {{ snapshot.registry.length }} 种可用</summary>
         <div v-for="spec in snapshot.registry" :key="spec.capability">
           <b>{{ labels[spec.role] }}</b> · {{ permissions[spec.permission] }}
           <span>{{ spec.domains }} 域 · {{ spec.context_pages }} 上下文页</span>
+          <code v-if="spec.program">{{ spec.program }}</code>
+          <span v-if="spec.flags_v1?.length">仅按分类标记汇总 · {{ spec.flags_v1.join('、') }}</span>
           <code>{{ spec.capability }} ({{ spec.inputs.join(', ') || spec.action }}) → {{ spec.output }}</code>
         </div>
       </details>
@@ -108,7 +128,7 @@ const status = computed(() => blocked.value ? '未启动' : live.value ? '实时
       <footer>
         <div v-if="team">
           <span>域已释放 <b>{{ released }} / {{ team.members.length }}</b></span>
-          <span v-if="ipc">检索 → 复核 <b>IPC #{{ ipc.message_id }}</b></span>
+          <span v-if="ipc">检索 → {{ labels.audit }} <b>IPC #{{ ipc.message_id }}</b></span>
           <span v-if="team.verified"><b>两路统计一致</b></span>
           <span v-if="team.retried">汇总实例 {{ team.retried }} 异常退出 · {{ team.members.some(m => m.role === 'counter') ? '独立计数接替' : '重试' }}</span>
           <span v-if="team.report">已回读 <b>{{ team.report.name }}</b></span>
@@ -144,6 +164,9 @@ button[aria-pressed=true] { color:var(--wb-accent); border-color:color-mix(in sr
 .registry div { margin-top:8px; line-height:1.6 }
 .registry span { margin-left:8px; color:var(--text-muted) }
 .registry code { display:block; font-size:11px }
+.programs div { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px }
+.programs code { min-width:12ch }
+.programs span { margin:0; flex:1 }
 .canvas { flex:1 0 370px; min-width:0; overflow:hidden; border-radius:10px; border:1px solid var(--border-light) }
 footer { font-size:11px; color:var(--text-muted); line-height:1.65 }
 footer div { font-size:12px; color:var(--text-secondary) }

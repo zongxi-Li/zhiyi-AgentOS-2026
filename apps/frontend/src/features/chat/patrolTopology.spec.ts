@@ -15,8 +15,22 @@ const root = { stage: 'tool:kernel.patrol.start:task', status: 'running', descri
   activity: { kind: 'kernel_operation', patrolTopology: topology } }
 
 describe('Guest team projection', () => {
+  it('projects an independent triage worker and its ordered queue', () => {
+    const team: PatrolTopology['teams'][number] = { ...topology.teams[0],
+      members: [...topology.teams[0].members, { ...member, instance: 6, domain_id: 4, role: 'triage' }],
+      edges: [...topology.teams[0].edges, { source: 5, target: 6 }],
+      queue: [{ file_id: 3, status: 'alert' }, { file_id: 1, status: 'unknown' }] }
+    const snapshot: PatrolTopology = { boot_id: 'triage', result: 'queue', teams: [team] }
+    const task = { ...root, stage: 'tool:kernel.team.start:triage',
+      activity: { ...root.activity, patrolTopology: snapshot } }
+    const [run] = patrolSnapshots([{ id: 1, executionSummary: [task] }])
+    expect(run.topology.teams[0].queue?.map(row => row.file_id)).toEqual([3, 1])
+    expect(patrolGraph(run, team, false).graph.nodes[2].name).toContain('分诊')
+  })
+
   it('distinguishes model choices, budget restrictions and interrupted planning', () => {
     const offer = { free: 63, matches: 2, unknown: 0, can_verify: true, choice: 'pending' as const }
+    expect(replanLabel({ ...offer, round: 2, choice: 'verify' }, false)).toContain('首轮单路汇总 · 第二轮模型追加独立计数')
     expect(replanLabel(offer, true)).toContain('正在重规划')
     expect(replanLabel(offer, false)).toContain('未确认')
     expect(replanLabel({ ...offer, choice: 'verify' }, false)).toContain('追加独立计数')
@@ -30,8 +44,29 @@ describe('Guest team projection', () => {
     expect(plannedDependencies(run)).toEqual(['检索 → 复核', '复核 → 汇总', '复核 → 独立计数', '汇总、独立计数 → 写入'])
     run.admission!.graph = '0,1,2,4,8'
     expect(plannedDependencies(run)[2]).toBe('汇总 → 独立计数')
+    run.admission!.graph = '0,1,8,2,4'
+    expect(plannedDependencies(run)).toEqual(['检索 → 复核', '复核 → 独立计数', '独立计数 → 汇总', '汇总 → 写入'])
     run.admission!.graph = '0,1,8,4,8'
     expect(plannedDependencies(run)).toEqual([])
+  })
+
+  it('renders project classification without relabeling other teams', () => {
+    const single: PatrolTopology = { boot_id: 'project', result: 'summary', profile: 'checklist', teams: topology.teams }
+    const task = { ...root, stage: 'tool:kernel.team.start:project',
+      activity: { ...root.activity, patrolTopology: single } }
+    const [run] = patrolSnapshots([{ id: 1, executionSummary: [task] }])
+    expect(patrolGraph(run, single.teams[0], false).graph.nodes[1].name).toContain('清单分类')
+  })
+
+  it('preserves registration evidence independently of PID reuse', () => {
+    const [run] = patrolSnapshots([{ id: 1, executionSummary: [root] }])
+    const team = { ...topology.teams[0], members: [
+      { ...member, program: 'team_summary', registered: true, role: 'summary' as const },
+      { ...member, instance: 10, program: 'team_counter', registered: false, role: 'counter' as const },
+    ] }
+    const nodes = patrolGraph(run, team, false).graph.nodes
+    expect(nodes.find(n => n.nodeId === '4')?.description).toContain('team_summary · 已注册')
+    expect(nodes.find(n => n.nodeId === '10')?.description).toContain('team_counter · 未确认注册')
   })
 
   it('keeps an admission refusal without fabricating a team or a listener', () => {
