@@ -15,6 +15,25 @@ const root = { stage: 'tool:kernel.patrol.start:task', status: 'running', descri
   activity: { kind: 'kernel_operation', patrolTopology: topology } }
 
 describe('Guest team projection', () => {
+  it('preserves delegation and distinguishes failed and replacement instances sharing a PID', () => {
+    const team: PatrolTopology['teams'][number] = { team: 2, state: 'completed', retried: 6,
+      delegation: { sender: 5, request: 14, decision: 'accepted' },
+      members: [{ ...member, role: 'triage', instance: 5 },
+        { ...member, role: 'summary', instance: 6, exit_code: -11 },
+        { ...member, role: 'summary', instance: 7, program: 'ext_tally' },
+        { ...member, role: 'counter', instance: 8 }],
+      edges: [{ source: 5, target: 6 }, { source: 6, target: 7 }, { source: 7, target: 8 },
+        { source: 5, target: 8, message_id: 14 }] }
+    const task = { ...root, stage: 'tool:kernel.team.start:mission',
+      activity: { ...root.activity, patrolTopology: { boot_id: 'mission', result: 'report' as const, teams: [team] } } }
+    const [run] = patrolSnapshots([{ id: 1, executionSummary: [task] }])
+    const view = patrolGraph(run, team, false)
+    expect(run.topology.teams[0].delegation?.request).toBe(14)
+    expect(view.phases['6']).toBe('failed')
+    expect(view.phases['7']).toBe('completed')
+    expect(view.graph.edges.some(e => e.sourceId === '5' && e.targetId === '8')).toBe(true)
+  })
+
   it('projects an independent triage worker and its ordered queue', () => {
     const team: PatrolTopology['teams'][number] = { ...topology.teams[0],
       members: [...topology.teams[0].members, { ...member, instance: 6, domain_id: 4, role: 'triage' }],

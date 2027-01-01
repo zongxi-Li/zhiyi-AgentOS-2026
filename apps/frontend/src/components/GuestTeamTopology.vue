@@ -63,6 +63,7 @@ const status = computed(() => blocked.value ? '未启动' : live.value ? '实时
         <p v-if="admission.mode === 'reduced'">按允许的预算省略独立计数，保留汇总和其他必需步骤。</p>
         <p v-else-if="admission.mode === 'blocked_budget'">当前预算无法完成必需步骤，未创建团队。</p>
         <p v-else-if="admission.mode === 'blocked_domains'">请等待其他团队释放执行域后再试。</p>
+        <p v-else-if="admission.fallback === 'ext_tally' && !team?.retried">汇总异常时可由 ext_tally 接替一次。</p>
         <p v-else-if="admission.fallback && !team?.retried && !snapshot.priority">汇总异常退出时，独立计数可接替一次。</p>
         <div v-if="revision" class="revision">
           <div v-if="replan">
@@ -93,6 +94,10 @@ const status = computed(() => blocked.value ? '未启动' : live.value ? '实时
         <button v-for="(t, index) in snapshot.teams" :key="t.team" type="button" :aria-pressed="t === team"
           @click="selectedTeam = t.team">第 {{ index + 1 }} 轮 · 团队 {{ t.team }}<template v-if="t.version"> · v{{ t.version }}</template></button>
       </nav>
+      <div v-if="team?.delegation" class="registry">
+        <b>分诊协商 · IPC #{{ team.delegation.request }}</b>
+        <div>实例 {{ team.delegation.sender }} · {{ { accepted: '已委派独立计数', skipped: '队列为空，保留单路汇总', denied: '预算不足，停止写入' }[team.delegation.decision] }}</div>
+      </div>
       <div v-if="team?.queue" class="registry">
         <b>待处理队列 · {{ team.queue.length }} 项</b>
         <div v-for="(item, index) in team.queue" :key="item.file_id">
@@ -130,7 +135,7 @@ const status = computed(() => blocked.value ? '未启动' : live.value ? '实时
           <span>域已释放 <b>{{ released }} / {{ team.members.length }}</b></span>
           <span v-if="ipc">检索 → {{ labels.audit }} <b>IPC #{{ ipc.message_id }}</b></span>
           <span v-if="team.verified"><b>两路统计一致</b></span>
-          <span v-if="team.retried">汇总实例 {{ team.retried }} 异常退出 · {{ team.members.some(m => m.role === 'counter') ? '独立计数接替' : '重试' }}</span>
+          <span v-if="team.retried">汇总实例 {{ team.retried }} 异常退出 · {{ team.members.some(m => m.program === 'ext_tally') ? 'ext_tally 接替' : team.delegation ? '等待替代' : team.members.some(m => m.role === 'counter') ? '独立计数接替' : '重试' }}</span>
           <span v-if="team.report">已回读 <b>{{ team.report.name }}</b></span>
         </div>
         <p v-else-if="snapshot.listener">文件 #{{ snapshot.listener.file_id }} · v{{ snapshot.listener.version }} · {{ snapshot.listener.status }} · 暂无团队回执</p>

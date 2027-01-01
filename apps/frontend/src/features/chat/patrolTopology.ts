@@ -23,6 +23,7 @@ export type PatrolTeam = {
   members: Member[]
   edges: Edge[]
   report?: { file_id: number; name: string }
+  delegation?: { request: number; sender: number; decision: 'accepted' | 'skipped' | 'denied' }
   queue?: { file_id: number; status: 'alert' | 'unknown' }[]
   replan?: {
     round?: 1 | 2
@@ -88,7 +89,7 @@ export type PatrolTopology = {
     graph?: string
     serial_edge?: boolean
     counter_first?: boolean
-    fallback: 'counter' | null
+    fallback: 'counter' | 'ext_tally' | null
   }
   listener?: { pid: number; file_id: number; version: number; status: string; reaped: boolean }
   teams: PatrolTeam[]
