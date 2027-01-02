@@ -1126,3 +1126,60 @@ def test_mission_natural_intent_preserves_mandatory_verification():
     assert request.triage and request.save and not request.verify and not request.demo
     assert guest.parse_guest_task(goal.replace("必要时", "必须")).verify
     assert not guest.parse_guest_task("查看 scheduler 告警，不要生成处理建议报告").save
+
+def planning_registry():
+    catalog = {key: {} for key in planner.PRODUCERS}
+    catalog["triage"]["mission_v1"] = True
+    catalog["count"]["flags_v1"] = ["ext_tally"]
+    return catalog
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("goal, capabilities, budget", [
+    ("对 cache 告警分诊并汇总，按需委派核验，保存处理建议报告，最多用6个智能体",
+     ("triage", "count", "save"), 6),
+    ("对 cache 告警分诊并汇总，交叉核验，保存处理建议报告",
+     ("triage", "count", "verify", "save"), None),
+    ("对 cache 告警进行分诊，列出待处理队列", ("triage",), None),
+    ("汇总 cache 项目任务清单，交叉核验并保存报告", ("count", "verify", "save"), None),
+    ("汇总 cache 项目任务清单，只读", ("count",), None),
+])
+async def test_determinate_planning(monkeypatch, goal, capabilities, budget):
+    generate = AsyncMock(side_effect=AssertionError("unexpected model call"))
+    monkeypatch.setattr(planner, "generate_with_runtime_model", generate)
+    req = guest.parse_guest_task(goal)
+    plan = await planner.plan_team(req, {}, planning_registry())
+    assert plan.field == "cache" and plan.capabilities == capabilities and plan.budget == budget
+    assert ("writer" in plan.roles) == req.save
+    generate.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing", ["save", "verify", "count"])
+async def test_determinate_plan_still_checks_catalog(monkeypatch, missing):
+    catalog = planning_registry()
+    del catalog[missing]
+    generate = AsyncMock(side_effect=AssertionError("invalid registry"))
+    monkeypatch.setattr(planner, "generate_with_runtime_model", generate)
+    req = guest.parse_guest_task("汇总 cache 项目任务清单，交叉核验并保存报告")
+    with pytest.raises(ValueError, match="未注册"):
+        await planner.plan_team(req, {}, catalog)
+    generate.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_field_uses_validated_model_plan(monkeypatch):
+    req = guest.parse_guest_task("对 cache 相关记录中的 disk 告警进行分诊")
+    generate = AsyncMock(return_value={"text": '{"field":"other","capabilities":["triage"]}'})
+    monkeypatch.setattr(planner, "generate_with_runtime_model", generate)
+    with pytest.raises(ValueError, match="字段"):
+        await planner.plan_team(req, {}, planning_registry())
+    generate.assert_awaited_once()
+
+
+@pytest.mark.parametrize("change", [{"adaptive": "speed"}, {"graph_mode": "reverse"},
+                                    {"provider": "tally"}, {"demo": True}, {"prefer": True}])
+def test_complex_plans_keep_model_path(change):
+    from dataclasses import replace
+    req = guest.parse_guest_task("汇总 cache 项目任务清单")
+    assert planner._determinate_plan(replace(req, **change), ["cache"], planning_registry()) is None

@@ -458,6 +458,24 @@ def compile_graph(plan, graph, mode):
     return replace(plan, graph=",".join(rows), serial_edge=actual != "parallel", counter_first=reverse)
 
 
+def _determinate_plan(request: TeamRequest, candidates: list[str], catalog):
+    """Skip inference only when the field and all requested capabilities are fixed."""
+    if (not catalog or request.demo or request.graph_mode or request.adaptive
+            or request.provider or request.prefer or request.min_alerts or len(set(candidates)) != 1):
+        return None
+    if request.triage:
+        needs = ["triage", "count"] if request.save else ["triage"]
+    elif request.checklist and re.search(r"统计|汇总", request.goal):
+        needs = ["count"]
+    else:
+        return None
+    if request.verify:
+        needs.append("verify")
+    if request.save:
+        needs.append("save")
+    return {"field": candidates[0], "capabilities": needs}
+
+
 async def plan_team(request: TeamRequest, config: dict, catalog=None) -> TeamPlan:
     if request.triage and not request.demo and "triage" not in (catalog or {}):
         raise ValueError("当前 Guest 未安装告警分诊能力")
@@ -475,32 +493,34 @@ async def plan_team(request: TeamRequest, config: dict, catalog=None) -> TeamPla
         raise ValueError("需要一个英文索引字段，例如「统计 scheduler 相关文件的告警数量」。")
     if len(set(candidates)) > 1 and re.search(r"[a-zA-Z0-9_]\s*(?:和|与|或|、|以及)\s*[a-zA-Z0-9_]", request.goal):
         raise ValueError("本次只能检索一个字段，请分别发起团队任务。")
-    policy = POLICY
     mission = request.triage and request.save
-    if mission:
-        policy = ('本次是告警分诊与处理建议报告。只输出 JSON 对象，键为 capabilities 和 field。'
-                  'field 必须是 candidates 中的字段。capabilities 必须同时包含 triage、count 和 save。'
-                  '仅当 verify_requested 为 true 时加 verify。按需委派由 Guest 在执行时决定。')
-    elif request.triage:
-        policy = ('本次仅做只读告警分诊。只输出 JSON，格式为 {"capabilities":["triage"],"field":"字段"}。'
-                  '从 candidates 选择一个原始字段。不得增加其他能力、参数或路径。')
-    if request.graph_mode:
-        policy = POLICY.replace("键为 capabilities 和 field", "键为 capabilities、field 和 graph") + "\n" + GRAPH_POLICY
-    if request.checklist:
-        policy += ("\n本次为项目任务清单汇总。field 选择项目关键词。必须包含 count，按文件统计仍有待办、"
-                   "全部完成、无法判定。交叉核验和写入仍严格按 verify_requested、save_requested 选择。")
-    if request.graph_mode == "reverse":
-        policy += '\n本次必须先独立计数再汇总。graph 使用 "verify":["check"],"count":["verify"]。'
-    response = await asyncio.wait_for(generate_with_runtime_model(
-        text=json.dumps({"goal": task, "candidates": candidates, "save_requested": request.save,
-                         "verify_requested": request.verify,
-                         **({"available_agents": list(catalog.values())} if catalog else {})},
-                        ensure_ascii=False),
-        context=[{"role": "system", "content": policy}], **config), 40)
-    try:
-        data = json.loads(response["text"])
-    except (KeyError, TypeError, ValueError):
-        raise ValueError("模型没有返回有效的团队计划") from None
+    data = _determinate_plan(request, candidates, catalog)
+    if data is None:
+        policy = POLICY
+        if mission:
+            policy = ('本次是告警分诊与处理建议报告。只输出 JSON 对象，键为 capabilities 和 field。'
+                      'field 必须是 candidates 中的字段。capabilities 必须同时包含 triage、count 和 save。'
+                      '仅当 verify_requested 为 true 时加 verify。按需委派由 Guest 在执行时决定。')
+        elif request.triage:
+            policy = ('本次仅做只读告警分诊。只输出 JSON，格式为 {"capabilities":["triage"],"field":"字段"}。'
+                      '从 candidates 选择一个原始字段。不得增加其他能力、参数或路径。')
+        if request.graph_mode:
+            policy = POLICY.replace("键为 capabilities 和 field", "键为 capabilities、field 和 graph") + "\n" + GRAPH_POLICY
+        if request.checklist:
+            policy += ("\n本次为项目任务清单汇总。field 选择项目关键词。必须包含 count，按文件统计仍有待办、"
+                       "全部完成、无法判定。交叉核验和写入仍严格按 verify_requested、save_requested 选择。")
+        if request.graph_mode == "reverse":
+            policy += '\n本次必须先独立计数再汇总。graph 使用 "verify":["check"],"count":["verify"]。'
+        response = await asyncio.wait_for(generate_with_runtime_model(
+            text=json.dumps({"goal": task, "candidates": candidates, "save_requested": request.save,
+                             "verify_requested": request.verify,
+                             **({"available_agents": list(catalog.values())} if catalog else {})},
+                            ensure_ascii=False),
+            context=[{"role": "system", "content": policy}], **config), 40)
+        try:
+            data = json.loads(response["text"])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("模型没有返回有效的团队计划") from None
     keys = {"capabilities", "field", "graph"} if request.graph_mode else {"capabilities", "field"}
     if not isinstance(data, dict) or set(data) != keys:
         raise ValueError("团队计划包含未知操作或缺少字段")
